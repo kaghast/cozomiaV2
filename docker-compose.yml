@@ -9,6 +9,7 @@ services:
       POSTGRES_USER: cozomia
       POSTGRES_PASSWORD: cozomia
       POSTGRES_DB: cozomia
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=tr-TR
     ports: ['54329:5432']
     volumes: [dev-postgres:/var/lib/postgresql/data]
     healthcheck:

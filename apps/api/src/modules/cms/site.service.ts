@@ -12,7 +12,7 @@ import { AppException } from '../../common/http/app-exception.js';
 import { MailJobs } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { pepperedHash } from '../../common/security/crypto.js';
-import { AuditService, pageMeta } from '../system/index.js';
+import { AuditService, OutboxService, pageMeta } from '../system/index.js';
 import { pagePath } from './content.helpers.js';
 import { MediaService } from './media.service.js';
 import { RevalidateService } from './revalidate.service.js';
@@ -32,6 +32,7 @@ export class SiteService {
     private readonly mail: MailJobs,
     private readonly audit: AuditService,
     private readonly revalidate: RevalidateService,
+    private readonly outbox: OutboxService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -133,7 +134,8 @@ export class SiteService {
     if (!form?.isActive) throw AppException.notFound('Form bulunamadı.');
     const spam = Boolean(input.website);
     const policy = await this.prisma.setting.findUnique({ where: { key: 'privacy.policyVersion' } });
-    const submission = await this.prisma.formSubmission.create({
+    const submission = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.formSubmission.create({
       data: {
         formId: form.id,
         status: spam ? 'SPAM' : 'NEW',
@@ -148,7 +150,13 @@ export class SiteService {
         policyVersion: typeof policy?.value === 'string' ? policy.value : 'unversioned',
         ipHash: ip ? pepperedHash(ip, this.config.HASH_PEPPER) : null,
       },
+      });
+      if (!spam) {
+        await this.outbox.add(tx, { aggregateType: 'form_submission', aggregateId: row.id, type: 'cms.form.submitted', payload: { submissionId: row.id } });
+      }
+      return row;
     });
+    if (!spam) await this.outbox.kick();
     if (!spam && form.notifyEmail) {
       const adminUrl = `${this.config.WEB_ORIGIN}/yonetim/formlar/${submission.id}`;
       await this.mail.queue({

@@ -1,12 +1,14 @@
 import 'reflect-metadata';
 import { type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { type Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { type Server, type ServerOptions } from 'socket.io';
 import { AppModule } from './app.module.js';
 import { type AppConfig } from './config/env.js';
 import { ProblemDetailsFilter } from './common/http/problem.filter.js';
@@ -52,6 +54,7 @@ export async function createApp(config: AppConfig, logger: Logger): Promise<INes
     exposedHeaders: ['x-request-id'],
     maxAge: 600,
   });
+  app.useWebSocketAdapter(new CorsIoAdapter(app, config.corsOrigins));
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalFilters(new ProblemDetailsFilter(logger));
   app.enableShutdownHooks();
@@ -71,4 +74,23 @@ export function buildOpenApiDocument(app: INestApplication) {
     .addCookieAuth('cz_at')
     .build();
   return SwaggerModule.createDocument(app, doc);
+}
+
+/** Socket.IO with the same origin allow-list as HTTP (cookies are sent cross-site to api.*). */
+class CorsIoAdapter extends IoAdapter {
+  constructor(
+    app: INestApplication,
+    private readonly origins: string[],
+  ) {
+    super(app);
+  }
+
+  override createIOServer(port: number | undefined, options?: ServerOptions): Server {
+    return super.createIOServer(port, {
+      ...(options as ServerOptions),
+      cors: { origin: this.origins, credentials: true },
+      // Small payloads only; the agent channel never uploads.
+      maxHttpBufferSize: 64 * 1024,
+    } as ServerOptions) as Server;
+  }
 }

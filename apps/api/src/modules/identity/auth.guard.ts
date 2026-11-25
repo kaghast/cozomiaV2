@@ -61,7 +61,8 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  private async authenticate(token: string, via: AuthUser['via']): Promise<AuthUser | null> {
+  /** Resolves an access token to a user (also used by the Socket.IO handshake). */
+  async authenticate(token: string, via: AuthUser['via']): Promise<AuthUser | null> {
     const claims = await this.tokens.verifyAccess(token);
     if (!claims) return null;
     const ctx = await this.access.forUser(claims.sub);

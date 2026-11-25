@@ -36,7 +36,7 @@ Last updated: 2026-11-25
 | Assessment | `/assessments/templates`, `/assessments`, `POST /assessments/:id/attempts`, `PUT /attempts/:id/answers`, `POST /attempts/:id/submit`, `/assessments/reports/pre-post?programId=`, `/assessments/reports/export?format=xlsx` | `assessments.*` / enrolled |
 | Commerce | `GET/POST /cart`, `/cart/items`, `POST /orders`, `POST /orders/:id/payment-attempts`, `POST /payments/iyzico/callback` (public, token-based), `POST /payments/iyzico/webhook`, `GET /orders/:id/status`, admin `/commerce/orders`, `/commerce/payments`, `/commerce/abandoned-checkouts`, `POST /commerce/payments/:id/refunds` | self / `payments.*` |
 | CRM | `/crm/contacts`, `/crm/contacts/:id/timeline`, `/crm/companies`, `/crm/leads`, `/crm/pipelines`, `/crm/tasks`, `/crm/notes`, `/crm/tags`, `/crm/export` | `crm.*` |
-| Analytics | `POST /collect` (public, consent-gated), `/analytics/realtime`, `/analytics/traffic`, `/analytics/funnels`, `/analytics/education`, `/analytics/revenue` | `analytics.read` |
+| Analytics | `POST /collect` (public, consent-gated; events `page_view`, `page_leave`, `cta_click`, `heartbeat`, `form_submit`, `sign_up`), `GET /analytics/traffic`, `GET /analytics/funnel?from&to&source&device`; realtime via `/agent` socket; later `/analytics/education`, `/analytics/revenue` | `analytics.read` |
 | Communication | `/inbox/conversations`, `/inbox/conversations/:id/messages`, `/inbox/conversations/:id/assign`, `/chat/invitation-rules`, `GET/POST /webhooks/whatsapp` (verify + receive), `/whatsapp/templates` (sync) | `chat.*`, `whatsapp.*` |
 | System | `/system/users`, `/system/roles`, `/system/permissions`, `/system/settings`, `/system/integrations`, `/system/audit-logs`, `/system/jobs`, `/system/search?q=` , `/privacy/requests` | `settings.manage`, `users.manage`, `audit.read`, `privacy.manage` |
 | Health | `GET /health/live`, `/health/ready` | public (internal) |
@@ -46,10 +46,10 @@ Last updated: 2026-11-25
 | Namespace | Client → server | Server → client |
 |---|---|---|
 | `/visitor` | `presence:hello {visitorId, path}`, `presence:navigate`, `chat:start`, `chat:message`, `invite:accept/dismiss` | `chat:message`, `chat:agent-typing`, `invite:offer`, `agents:online` |
-| `/agent` | `inbox:join`, `chat:message`, `chat:typing`, `conversation:assign`, `visitor:invite` | `visitors:snapshot/delta`, `conversation:new/updated`, `message:new`, `whatsapp:status` |
+| `/agent` | (Phase 5: `inbox:join`, `chat:message`, `chat:typing`, `conversation:assign`, `visitor:invite`) | **implemented:** `presence:snapshot {at, count, visitors[]}`, `error:auth {code}`; Phase 5: `conversation:new/updated`, `message:new`, `whatsapp:status` |
 | `/user` | `notifications:ack` | `notification:new`, `session:reminder` |
 
-All namespaces authenticate in the handshake (JWT or visitor token signed by the API) and re-check permissions per event.
+All namespaces authenticate in the handshake (access-token cookie, `auth.token` bearer, or visitor token signed by the API) and re-check permissions per event. `/agent` today: `analytics.read` required, re-checked every 60 s; on `error:auth` the web client refreshes its session once and reconnects (ADR-028).
 
 ## 4. Permission catalog (initial)
 

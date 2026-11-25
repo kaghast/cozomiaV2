@@ -5,6 +5,7 @@ import { registerSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { trackConversion } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 import { ResendVerification } from './resend-verification';
 import { useApiForm } from './use-api-form';
@@ -19,6 +20,7 @@ export function RegisterForm() {
 
   const onSubmit = handle(async (values) => {
     await api('/auth/register', { method: 'POST', body: values, noRefresh: true });
+    trackConversion('sign_up');
     setDoneFor(values.email);
   });
 

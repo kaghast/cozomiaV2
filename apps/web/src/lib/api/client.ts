@@ -14,7 +14,7 @@ function readCookie(name: string): string | undefined {
 let refreshing: Promise<boolean> | null = null;
 
 /** One refresh at a time; concurrent 401s wait for the same rotation. */
-function refreshSession(): Promise<boolean> {
+export function refreshSession(): Promise<boolean> {
   refreshing ??= fetch(`${API_PUBLIC_URL}/api/v1/auth/refresh`, {
     method: 'POST',
     credentials: 'include',

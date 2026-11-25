@@ -59,6 +59,9 @@ export const envSchema = z
     S3_PUBLIC_BASE_URL: z.string().optional(),
     MEDIA_MAX_MB: z.coerce.number().int().min(1).max(100).default(15),
 
+    /** Raw web analytics (sessions + events) are deleted after this many days (SECURITY.md §retention: 13 months). */
+    ANALYTICS_RETENTION_DAYS: z.coerce.number().int().min(30).default(395),
+
     OPENAPI_ENABLED: bool.default(true),
     SEED_ADMIN_EMAIL: z.string().optional(),
   })

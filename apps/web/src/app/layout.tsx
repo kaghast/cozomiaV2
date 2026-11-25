@@ -3,7 +3,9 @@ import { type Metadata, type Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 import { Providers } from '@/components/providers';
+import { Tracker } from '@/components/site/tracker';
 import { SITE_URL } from '@/lib/env';
 
 // Provisional typefaces (self-hosted by next/font, no runtime requests to Google).
@@ -41,7 +43,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {t('skipToContent')}
         </a>
         <NextIntlClientProvider messages={messages}>
-          <Providers>{children}</Providers>
+          <Providers>
+            {children}
+            {/* Consent-gated; inert until the visitor accepts analytics. */}
+            <Suspense fallback={null}>
+              <Tracker />
+            </Suspense>
+          </Providers>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -40,14 +40,16 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [ ] Nonce/hash-based CSP compatible with ISR (see ADR-027)
 - [ ] Publish the remaining legal pages once legal counsel delivers the texts (owner)
 
-## Phase 2 — CRM & analytics
-- [ ] Contacts, companies, tags, notes, tasks, owners; global search
-- [ ] Pipelines (individual/corporate), custom stages, leads board (kanban) + history
-- [ ] Activity timeline (partitioned), filters, export CSV/XLSX
-- [ ] Tracker (consent-gated), `/collect`, visitor/session model, worker ingestion, GeoIP
-- [ ] Realtime dashboard (Socket.IO `/agent`), live visitors list with current page
-- [ ] Rollups, traffic reports, conversion funnels with date/source/program filters
-- [ ] Anonymous → authenticated identity linking (scenario 17), CRM timeline tests (16)
+## Phase 2 — CRM & analytics ✅ implemented 2026-11-25
+- [x] Contacts, companies, tags, notes, tasks, owners; global search (permission-scoped sections)
+- [x] Pipelines (individual/corporate), custom stages, leads board (kanban; stage select / next-stage buttons) + stage history, lost reason
+- [x] Activity timeline (CRM activities + linked web events), filters, export CSV/XLSX (audited, formula-injection safe)
+- [x] Tracker (consent-gated), `/collect`, visitor/session model, worker ingestion, coarse UA parsing (no raw UA stored)
+- [x] Realtime live visitors (Socket.IO `/agent`, heartbeat presence in Redis / memory), `Yönetim → Canlı ziyaretçiler`
+- [x] Traffic report + conversion funnel (sessions → engaged → CTA → form → sign-up) with date/source/device filters
+- [x] Raw analytics retention sweep (`ANALYTICS_RETENTION_DAYS`, default 395) — ADR-028
+- [x] Anonymous → authenticated identity linking (scenario 17), CRM timeline tests (16); form submissions → contact + lead + consent record (closes D12)
+- [ ] Deferred (ADR-028): monthly partitions, daily rollup tables, GeoIP (needs MaxMind licence, D-11), program filter on funnels (needs Phase 3/4 catalog), drag-and-drop on the leads board
 
 ## Phase 3 — E-commerce & payments
 - [ ] Products, prices, coupons, cohorts with capacity

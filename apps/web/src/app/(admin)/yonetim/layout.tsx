@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AdminNav, type NavItem } from '@/components/admin/admin-nav';
+import { GlobalSearch } from '@/components/admin/global-search';
 import { LogoutButton } from '@/components/logout-button';
 import { Wordmark } from '@/components/wordmark';
 import { can, getMe } from '@/lib/api/server';
@@ -37,7 +38,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/yonetim/menuler', label: 'Menüler', group: 'İçerik', show: can(me, 'content.read') },
     { href: '/yonetim/yonlendirmeler', label: 'Yönlendirmeler', group: 'İçerik', show: can(me, 'seo.manage') },
     { href: '/yonetim/site-ayarlari', label: 'Site ayarları', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/kisiler', label: 'Kişiler', group: 'CRM', show: can(me, 'crm.read') },
+    { href: '/yonetim/kurumlar', label: 'Kurumlar', group: 'CRM', show: can(me, 'crm.read') },
+    { href: '/yonetim/firsatlar', label: 'Fırsatlar', group: 'CRM', show: can(me, 'crm.read') },
+    { href: '/yonetim/gorevler', label: 'Görevler', group: 'CRM', show: can(me, 'crm.read') },
+    { href: '/yonetim/etkinlikler', label: 'Etkinlik akışı', group: 'CRM', show: can(me, 'crm.read') },
     { href: '/yonetim/formlar', label: 'Form gönderimleri', group: 'CRM', show: can(me, 'crm.read') },
+    { href: '/yonetim/canli', label: 'Canlı ziyaretçiler', group: 'Analitik', show: can(me, 'analytics.read') },
+    { href: '/yonetim/analitik', label: 'Web analitiği', group: 'Analitik', show: can(me, 'analytics.read') },
     { href: '/yonetim/kullanicilar', label: t('admin.nav.users'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/roller', label: t('admin.nav.roles'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/denetim-kayitlari', label: t('admin.nav.audit'), group: t('admin.nav.groupSystem'), show: can(me, 'audit.read') },
@@ -54,6 +62,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </aside>
       <div className="flex min-w-0 flex-col">
         <header className="flex h-16 items-center justify-end gap-3 border-b border-line px-6">
+          <div className="mr-auto flex-1">
+            <GlobalSearch />
+          </div>
           <Button asChild variant="ghost" size="sm">
             <Link href="/">{t('common.backToSite')}</Link>
           </Button>

@@ -5,6 +5,7 @@ import { Button, Checkbox } from '@cozomia/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { API_PUBLIC_URL } from '@/lib/env';
+import { CONSENT_CHANGED_EVENT, clearAnalyticsIdentifiers } from './consent-events';
 
 const COOKIE = 'cz_consent';
 export const OPEN_CONSENT_EVENT = 'cz:open-consent';
@@ -67,6 +68,8 @@ export function ConsentBanner({ cookiePolicyHref, privacyNoticeHref }: { cookieP
       body: JSON.stringify({ consentId: consent.id, analytics: a, marketing: m, policyVersion: COOKIE_CONSENT_VERSION }),
       keepalive: true,
     }).catch(() => undefined);
+    if (!a) clearAnalyticsIdentifiers();
+    window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
     setOpen(false);
   };
 

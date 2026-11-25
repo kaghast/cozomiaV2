@@ -126,6 +126,7 @@ export class AuthService {
       }
     });
     this.access.invalidateUser(record.userId);
+    await this.outbox.kick();
   }
 
   async resendVerification(email: string): Promise<void> {
@@ -179,9 +180,13 @@ export class AuthService {
     return this.withAccess(rotated.userId, rotated);
   }
 
-  async logout(refreshToken: string | undefined, familyId?: string): Promise<void> {
+  async logout(refreshToken: string | undefined, familyId?: string, userId?: string): Promise<void> {
     if (refreshToken) await this.sessions.revokeByToken(refreshToken);
     else if (familyId) await this.sessions.revokeFamily(familyId, 'LOGOUT');
+    if (userId) {
+      await this.outbox.add(this.prisma, { aggregateType: 'user', aggregateId: userId, type: 'identity.user.logged_out', payload: { userId } });
+      void this.outbox.kick().catch(() => undefined);
+    }
   }
 
   async forgotPassword(email: string): Promise<void> {
@@ -210,10 +215,12 @@ export class AuthService {
       });
       await this.sessions.revokeAllForUser(current.id, 'PASSWORD_RESET', undefined, tx);
       await this.audit.record({ actorUserId: current.id, action: 'auth.password.reset', entityType: 'user', entityId: current.id }, tx);
+      await this.outbox.add(tx, { aggregateType: 'user', aggregateId: current.id, type: 'identity.user.password_reset', payload: { userId: current.id } });
       return updated;
     });
     this.access.invalidateUser(user.id);
     await this.mail.queue(passwordChangedMail(user.email));
+    await this.outbox.kick();
   }
 
   async changePassword(userId: string, currentFamilyId: string, input: ChangePasswordInput): Promise<void> {

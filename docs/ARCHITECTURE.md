@@ -142,6 +142,8 @@ Socket.IO on the API with the **Redis adapter** (horizontal scaling ready). Name
 
 Presence lives in Redis (TTL keys, sorted sets per page); durable data (messages, page views) goes to PostgreSQL.
 
+> **Phase 2 state (ADR-028):** only `/agent` exists (live visitors feed). Visitor presence comes from HTTP heartbeats to `/collect`, not a `/visitor` socket; replicas poll the shared presence store instead of using the Redis adapter, which is added with chat in Phase 5.
+
 ## 7. Analytics pipeline
 
 1. Browser loads the tracker **only after analytics consent** (strictly-necessary chat/session cookies excepted, documented in the cookie policy).
@@ -151,6 +153,8 @@ Presence lives in Redis (TTL keys, sorted sets per page); durable data (messages
 5. Dashboards read rollups + Redis presence; raw events are retained per the retention policy then dropped by partition.
 
 This keeps analytics writes off the transactional hot path and allows a later move to ClickHouse/Timescale without changing the collector.
+
+> **Phase 2 state (ADR-028):** events are sent with `fetch(keepalive)`; no IP is stored and GeoIP is not active yet (licence pending); tables are not partitioned and reports read raw tables (BRIN-indexed); rollups are deferred; raw data is removed by a retention sweep.
 
 ## 8. Payments (iyzico Checkout Form)
 

@@ -35,6 +35,7 @@ x-api-env: &api-env
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
   S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
   MEDIA_MAX_MB: ${MEDIA_MAX_MB:-15}
+  ANALYTICS_RETENTION_DAYS: ${ANALYTICS_RETENTION_DAYS:-395}
 
 services:
   postgres:
@@ -44,6 +45,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-cozomia}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB:-cozomia}
+      # Turkish-aware lower()/ILIKE/sorting (İ/i, I/ı). Only applies when the volume is first initialized.
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=tr-TR
       TZ: UTC
     volumes:
       - postgres-data:/var/lib/postgresql/data

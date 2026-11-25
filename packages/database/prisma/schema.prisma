@@ -46,6 +46,16 @@ model User {
   pagesAuthored      Page[]
   revisionsCreated   ContentRevision[]
   formSubmissionsHandled FormSubmission[]
+  crmContact             Contact?           @relation("ContactUser")
+  contactsOwned          Contact[]          @relation("ContactOwner")
+  companiesOwned         Company[]          @relation("CompanyOwner")
+  crmNotes               CrmNote[]          @relation("NoteAuthor")
+  tasksAssigned          CrmTask[]          @relation("TaskAssignee")
+  tasksCreated           CrmTask[]          @relation("TaskCreator")
+  leadsOwned             Lead[]             @relation("LeadOwner")
+  stageChanges           LeadStageHistory[] @relation("StageChanger")
+  crmActivitiesActed     CrmActivity[]      @relation("ActivityActor")
+  visitors               Visitor[]          @relation("VisitorUser")
 
   // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
   @@index([email])
@@ -215,6 +225,8 @@ model ConsentRecord {
   id            String         @id @default(uuid(7)) @db.Uuid
   userId        String?        @map("user_id") @db.Uuid
   visitorId     String?        @map("visitor_id") @db.Uuid
+  /// CRM person the consent belongs to (set for form submitters without an account, and for users).
+  contactId     String?        @map("contact_id") @db.Uuid
   purpose       ConsentPurpose
   granted       Boolean
   policyVersion String         @map("policy_version") @db.VarChar(32)
@@ -223,9 +235,11 @@ model ConsentRecord {
   evidence      Json?
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
 
   @@index([userId, purpose, createdAt(sort: Desc)])
+  @@index([contactId, purpose, createdAt(sort: Desc)])
   @@index([visitorId, purpose, createdAt(sort: Desc)])
   @@map("consent_records")
 }
@@ -678,4 +692,380 @@ model FormSubmission {
   @@index([status, createdAt(sort: Desc)])
   @@index([email])
   @@map("form_submissions")
+}
+
+// ───────────────────────────── CRM (Phase 2) ─────────────────────────────
+// Contact is the CRM person record; a User (login) links to at most one Contact.
+
+enum ContactType {
+  INDIVIDUAL
+  CORPORATE
+}
+
+enum ContactLifecycle {
+  LEAD
+  PROSPECT
+  CUSTOMER
+  ALUMNI
+}
+
+model Company {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  name      String    @db.VarChar(200)
+  taxNumber String?   @map("tax_number") @db.VarChar(20)
+  taxOffice String?   @map("tax_office") @db.VarChar(120)
+  sector    String?   @db.VarChar(120)
+  size      String?   @db.VarChar(40)
+  website   String?   @db.VarChar(300)
+  email     String?   @db.VarChar(254)
+  phone     String?   @db.VarChar(30)
+  address   String?   @db.VarChar(500)
+  ownerId   String?   @map("owner_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  owner    User?      @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  contacts Contact[]
+  leads    Lead[]
+  notes    CrmNote[]
+  tasks    CrmTask[]
+
+  @@index([name])
+  @@map("companies")
+}
+
+model Contact {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  userId         String?          @unique @map("user_id") @db.Uuid
+  type           ContactType      @default(INDIVIDUAL)
+  firstName      String           @map("first_name") @db.VarChar(80)
+  lastName       String           @default("") @map("last_name") @db.VarChar(80)
+  /// Lower-cased. One live contact per e-mail (partial unique index in SQL).
+  email          String?          @db.VarChar(254)
+  phone          String?          @db.VarChar(20)
+  companyId      String?          @map("company_id") @db.Uuid
+  jobTitle       String?          @map("job_title") @db.VarChar(120)
+  leadSource     String?          @map("lead_source") @db.VarChar(60)
+  lifecycle      ContactLifecycle @default(LEAD)
+  ownerId        String?          @map("owner_id") @db.Uuid
+  lastActivityAt DateTime?        @map("last_activity_at") @db.Timestamptz(3)
+  anonymizedAt   DateTime?        @map("anonymized_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?        @map("deleted_at") @db.Timestamptz(3)
+
+  user       User?           @relation("ContactUser", fields: [userId], references: [id], onDelete: SetNull)
+  owner      User?           @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  company    Company?        @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  tags       ContactTag[]
+  notes      CrmNote[]
+  tasks      CrmTask[]
+  leads      Lead[]
+  activities CrmActivity[]
+  visitors   Visitor[]
+  consents   ConsentRecord[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([lifecycle, lastActivityAt(sort: Desc)])
+  @@index([ownerId])
+  @@index([companyId])
+  @@map("contacts")
+}
+
+model CustomerTag {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique @db.VarChar(60)
+  color     String   @default("neutral") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  contacts ContactTag[]
+
+  @@map("customer_tags")
+}
+
+model ContactTag {
+  contactId String @map("contact_id") @db.Uuid
+  tagId     String @map("tag_id") @db.Uuid
+
+  contact Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag     CustomerTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, tagId])
+  @@index([tagId])
+  @@map("contact_tags")
+}
+
+model CrmNote {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  contactId String?  @map("contact_id") @db.Uuid
+  companyId String?  @map("company_id") @db.Uuid
+  leadId    String?  @map("lead_id") @db.Uuid
+  authorId  String?  @map("author_id") @db.Uuid
+  body      String
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lead    Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author  User?    @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([contactId, createdAt(sort: Desc)])
+  @@index([companyId, createdAt(sort: Desc)])
+  @@index([leadId, createdAt(sort: Desc)])
+  @@map("crm_notes")
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model CrmTask {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  title       String       @db.VarChar(200)
+  description String?
+  dueAt       DateTime?    @map("due_at") @db.Timestamptz(3)
+  status      TaskStatus   @default(OPEN)
+  priority    TaskPriority @default(NORMAL)
+  assigneeId  String?      @map("assignee_id") @db.Uuid
+  createdById String?      @map("created_by_id") @db.Uuid
+  contactId   String?      @map("contact_id") @db.Uuid
+  companyId   String?      @map("company_id") @db.Uuid
+  leadId      String?      @map("lead_id") @db.Uuid
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assignee  User?    @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User?    @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([assigneeId, status, dueAt])
+  @@index([contactId])
+  @@index([leadId])
+  @@map("crm_tasks")
+}
+
+enum PipelineKind {
+  INDIVIDUAL
+  CORPORATE
+}
+
+enum StageCategory {
+  OPEN
+  WON
+  LOST
+  ARCHIVED
+}
+
+model Pipeline {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  name      String       @db.VarChar(120)
+  kind      PipelineKind
+  isDefault Boolean      @default(false) @map("is_default")
+  position  Int          @default(0)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  stages PipelineStage[]
+  leads  Lead[]
+
+  @@map("pipelines")
+}
+
+model PipelineStage {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  pipelineId  String        @map("pipeline_id") @db.Uuid
+  name        String        @db.VarChar(80)
+  position    Int
+  category    StageCategory @default(OPEN)
+  probability Int           @default(0)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  leads    Lead[]
+  fromHist LeadStageHistory[] @relation("FromStage")
+  toHist   LeadStageHistory[] @relation("ToStage")
+
+  @@index([pipelineId, position])
+  @@map("pipeline_stages")
+}
+
+model Lead {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  title           String    @db.VarChar(200)
+  contactId       String    @map("contact_id") @db.Uuid
+  companyId       String?   @map("company_id") @db.Uuid
+  pipelineId      String    @map("pipeline_id") @db.Uuid
+  stageId         String    @map("stage_id") @db.Uuid
+  valueMinor      BigInt?   @map("value_minor")
+  currency        String    @default("TRY") @db.Char(3)
+  expectedCloseAt DateTime? @map("expected_close_at") @db.Date
+  ownerId         String?   @map("owner_id") @db.Uuid
+  source          String?   @db.VarChar(60)
+  lostReason      String?   @map("lost_reason") @db.VarChar(300)
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  contact  Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  company  Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  pipeline Pipeline           @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
+  stage    PipelineStage      @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  owner    User?              @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  history  LeadStageHistory[]
+  notes    CrmNote[]
+  tasks    CrmTask[]
+
+  @@index([pipelineId, stageId])
+  @@index([contactId])
+  @@index([ownerId])
+  @@map("leads")
+}
+
+model LeadStageHistory {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  leadId      String   @map("lead_id") @db.Uuid
+  fromStageId String?  @map("from_stage_id") @db.Uuid
+  toStageId   String   @map("to_stage_id") @db.Uuid
+  changedById String?  @map("changed_by_id") @db.Uuid
+  changedAt   DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  lead      Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fromStage PipelineStage? @relation("FromStage", fields: [fromStageId], references: [id], onDelete: SetNull)
+  toStage   PipelineStage  @relation("ToStage", fields: [toStageId], references: [id], onDelete: Cascade)
+  changedBy User?          @relation("StageChanger", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, changedAt])
+  @@map("lead_stage_history")
+}
+
+enum ActivityChannel {
+  WEB
+  PORTAL
+  ADMIN
+  SYSTEM
+  EMAIL
+  CHAT
+  WHATSAPP
+  PAYMENT
+}
+
+/// CRM timeline. Website page views live in analytics_events and are merged in at query time.
+/// Not partitioned yet (Prisma migrate drift with partitions) — BRIN index + retention job (ADR-028).
+model CrmActivity {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  occurredAt    DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  contactId     String?         @map("contact_id") @db.Uuid
+  visitorId     String?         @map("visitor_id") @db.Uuid
+  type          String          @db.VarChar(64)
+  channel       ActivityChannel
+  subjectType   String?         @map("subject_type") @db.VarChar(40)
+  subjectId     String?         @map("subject_id") @db.VarChar(64)
+  pageUrl       String?         @map("page_url") @db.VarChar(500)
+  metadata      Json?
+  actorUserId   String?         @map("actor_user_id") @db.Uuid
+  /// Outbox event that produced this row (idempotent at-least-once delivery).
+  sourceEventId String?         @unique @map("source_event_id") @db.Uuid
+
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  actor   User?    @relation("ActivityActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([contactId, occurredAt(sort: Desc)])
+  @@index([type, occurredAt(sort: Desc)])
+  @@index([occurredAt], map: "crm_activities_occurred_brin", type: Brin)
+  @@map("crm_activities")
+}
+
+// ───────────────────────────── Analytics (Phase 2) ─────────────────────────────
+// First-party, consent-gated. Pseudonymous visitor ids; no IP, no full user agent stored.
+
+enum DeviceType {
+  DESKTOP
+  MOBILE
+  TABLET
+  BOT
+  UNKNOWN
+}
+
+model Visitor {
+  id          String   @id @db.Uuid
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  /// Set only after the visitor logs in (with analytics consent) — identity linking.
+  userId      String?  @map("user_id") @db.Uuid
+  contactId   String?  @map("contact_id") @db.Uuid
+  linkedAt    DateTime? @map("linked_at") @db.Timestamptz(3)
+
+  user     User?            @relation("VisitorUser", fields: [userId], references: [id], onDelete: SetNull)
+  contact  Contact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  sessions VisitorSession[]
+
+  @@index([contactId])
+  @@index([lastSeenAt])
+  @@map("visitors")
+}
+
+model VisitorSession {
+  id           String     @id @db.Uuid
+  visitorId    String     @map("visitor_id") @db.Uuid
+  startedAt    DateTime   @map("started_at") @db.Timestamptz(3)
+  lastSeenAt   DateTime   @map("last_seen_at") @db.Timestamptz(3)
+  entryPath    String     @map("entry_path") @db.VarChar(500)
+  exitPath     String?    @map("exit_path") @db.VarChar(500)
+  referrerHost String?    @map("referrer_host") @db.VarChar(255)
+  utmSource    String?    @map("utm_source") @db.VarChar(100)
+  utmMedium    String?    @map("utm_medium") @db.VarChar(100)
+  utmCampaign  String?    @map("utm_campaign") @db.VarChar(150)
+  device       DeviceType @default(UNKNOWN)
+  browser      String?    @db.VarChar(40)
+  os           String?    @db.VarChar(40)
+  pageViews    Int        @default(0) @map("page_views")
+  userId       String?    @map("user_id") @db.Uuid
+
+  visitor Visitor          @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  events  AnalyticsEvent[]
+
+  @@index([startedAt])
+  @@index([visitorId, startedAt(sort: Desc)])
+  @@index([startedAt], map: "visitor_sessions_started_brin", type: Brin)
+  @@map("visitor_sessions")
+}
+
+model AnalyticsEvent {
+  /// Client-generated id (lets a later page_leave update the matching page_view).
+  id          String   @id @db.Uuid
+  occurredAt  DateTime @map("occurred_at") @db.Timestamptz(3)
+  sessionId   String   @map("session_id") @db.Uuid
+  visitorId   String   @map("visitor_id") @db.Uuid
+  /// page_view | cta_click | form_submit | sign_up (heartbeat/page_leave are never stored as rows)
+  type        String   @db.VarChar(40)
+  path        String   @db.VarChar(500)
+  title       String?  @db.VarChar(200)
+  label       String?  @db.VarChar(120)
+  durationMs  Int?     @map("duration_ms")
+  properties  Json?
+
+  session VisitorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([visitorId, occurredAt(sort: Desc)])
+  @@index([sessionId, type])
+  @@index([type, occurredAt])
+  @@index([path])
+  @@index([occurredAt], map: "analytics_events_occurred_brin", type: Brin)
+  @@map("analytics_events")
 }

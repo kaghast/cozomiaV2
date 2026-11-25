@@ -148,7 +148,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const token = body.refreshToken ?? (req.cookies as Record<string, string | undefined>)[COOKIES.refresh];
-    await this.auth.logout(token, req.user?.sessionFamilyId);
+    await this.auth.logout(token, req.user?.sessionFamilyId, req.user?.id);
     clearAuthCookies(res, this.config);
     return { data: { status: 'logged_out' } };
   }

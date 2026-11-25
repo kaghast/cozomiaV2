@@ -58,15 +58,15 @@ export function Button({ className, variant, size, asChild, loading, disabled, c
 const controlBase =
   'w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-subtle transition-colors focus-visible:outline-2 focus-visible:outline-focus focus-visible:border-transparent aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-60';
 
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: React.ComponentProps<'input'>) {
   return <input className={cn(controlBase, 'h-10', className)} {...props} />;
 }
 
-export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
   return <textarea className={cn(controlBase, 'min-h-24 py-2', className)} {...props} />;
 }
 
-export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, ...props }: React.ComponentProps<'select'>) {
   return <select className={cn(controlBase, 'h-10 pr-8', className)} {...props} />;
 }
 

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useApiForm } from '@/components/auth/use-api-form';
+import { trackConversion } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 
 export function ContactForm({ formKey, showCompany }: { formKey: string; showCompany: boolean }) {
@@ -22,6 +23,7 @@ export function ContactForm({ formKey, showCompany }: { formKey: string; showCom
       body: { ...values, pagePath: pathname },
       noRefresh: true,
     });
+    trackConversion('form_submit', formKey);
     setDone(res.data.message);
     form.reset();
   });

@@ -20,6 +20,7 @@ jobs:
           POSTGRES_USER: cozomia
           POSTGRES_PASSWORD: cozomia
           POSTGRES_DB: cozomia_test
+          POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=tr-TR
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U cozomia" --health-interval 5s --health-timeout 5s --health-retries 10

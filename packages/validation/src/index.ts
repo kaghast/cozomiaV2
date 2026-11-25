@@ -4,3 +4,4 @@ export * from './users.js';
 export * from './rich-text.js';
 export * from './blocks.js';
 export * from './cms.js';
+export * from './crm.js';

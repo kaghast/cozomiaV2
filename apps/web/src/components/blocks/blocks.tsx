@@ -88,12 +88,14 @@ function CtaLink({ link, variant = 'primary', size = 'lg' }: { link: { label: st
   return (
     <Button asChild variant={variant} size={size}>
       {external ? (
-        <a href={link.href} rel="noopener noreferrer" target="_blank">
+        <a href={link.href} rel="noopener noreferrer" target="_blank" data-track="cta">
           {link.label}
           <ArrowUpRight aria-hidden="true" />
         </a>
       ) : (
-        <Link href={link.href}>{link.label}</Link>
+        <Link href={link.href} data-track="cta">
+          {link.label}
+        </Link>
       )}
     </Button>
   );
@@ -209,7 +211,9 @@ function Cta({ data }: { data: BlockData<'CTA'> }) {
           {data.text ? <p className="mt-4 text-lg leading-relaxed opacity-80">{data.text}</p> : null}
         </div>
         <Button asChild size="lg" variant="outline" className="border-transparent bg-paper text-ink hover:bg-paper/90">
-          <Link href={data.cta.href}>{data.cta.label}</Link>
+          <Link href={data.cta.href} data-track="cta">
+            {data.cta.label}
+          </Link>
         </Button>
       </div>
     </section>
