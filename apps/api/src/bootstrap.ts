@@ -12,7 +12,9 @@ import { type AppConfig } from './config/env.js';
 import { ProblemDetailsFilter } from './common/http/problem.filter.js';
 import { PinoNestLogger } from './common/logging/logger.js';
 
-export const API_PREFIX = 'api/v1';
+import { API_PREFIX_PATH as API_PREFIX } from './common/storage/paths.js';
+
+export { API_PREFIX };
 
 /** Builds the fully configured HTTP application (used by main.ts and integration tests). */
 export async function createApp(config: AppConfig, logger: Logger): Promise<INestApplication> {

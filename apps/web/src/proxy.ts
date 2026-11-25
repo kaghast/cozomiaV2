@@ -32,7 +32,44 @@ function cookieValues(setCookies: string[]): Map<string, string> {
  * 2. Coarse route protection — no session cookies at all → login. The authoritative checks
  *    (valid session, permissions) happen in layouts via /me and, above all, in the API.
  */
+/* ───────────── CMS redirects (cached in memory, refreshed every 60 s) ───────────── */
+
+type RedirectMap = Map<string, { to: string; status: number }>;
+let redirectCache: { at: number; map: RedirectMap } | null = null;
+
+async function redirectMap(): Promise<RedirectMap> {
+  if (redirectCache && Date.now() - redirectCache.at < 60_000) return redirectCache.map;
+  try {
+    const token = process.env.INTERNAL_API_TOKEN;
+    const res = await fetch(`${API_INTERNAL_URL}/api/v1/public/redirects`, {
+      headers: token ? { 'x-internal-token': token } : {},
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) {
+      const { data } = (await res.json()) as { data: { fromPath: string; toPath: string; statusCode: number }[] };
+      redirectCache = { at: Date.now(), map: new Map(data.map((r) => [r.fromPath, { to: r.toPath, status: r.statusCode }])) };
+    }
+  } catch {
+    // API unavailable: keep serving with the last known map.
+  }
+  return redirectCache?.map ?? new Map();
+}
+
+function isAppRoute(path: string) {
+  return /^\/(api|yonetim|hesabim|giris|kayit|sifremi-unuttum|sifre-sifirla|eposta-dogrula|onizleme)(\/|$)/.test(path);
+}
+
 export async function proxy(req: NextRequest) {
+  const path0 = req.nextUrl.pathname;
+  if (!isAppRoute(path0)) {
+    const hit = (await redirectMap()).get(path0.length > 1 ? path0.replace(/\/$/, '') : path0);
+    if (hit) {
+      const target = hit.to.startsWith('/') ? new URL(hit.to + req.nextUrl.search, req.url) : new URL(hit.to);
+      return NextResponse.redirect(target, hit.status);
+    }
+  }
+
   const access = req.cookies.get(COOKIES.access)?.value;
   const refresh = req.cookies.get(COOKIES.refresh)?.value;
   const path = req.nextUrl.pathname;

@@ -31,6 +31,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const items: NavItem[] = [
     { href: '/yonetim', label: t('admin.nav.overview'), group: null, show: true },
+    { href: '/yonetim/sayfalar', label: 'Sayfalar', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/blog', label: 'Blog', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/medya', label: 'Medya', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/menuler', label: 'Menüler', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/yonlendirmeler', label: 'Yönlendirmeler', group: 'İçerik', show: can(me, 'seo.manage') },
+    { href: '/yonetim/site-ayarlari', label: 'Site ayarları', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/formlar', label: 'Form gönderimleri', group: 'CRM', show: can(me, 'crm.read') },
     { href: '/yonetim/kullanicilar', label: t('admin.nav.users'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/roller', label: t('admin.nav.roles'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/denetim-kayitlari', label: t('admin.nav.audit'), group: t('admin.nav.groupSystem'), show: can(me, 'audit.read') },

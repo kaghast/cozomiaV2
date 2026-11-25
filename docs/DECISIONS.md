@@ -70,3 +70,21 @@ All server-side requests from the web container share its IP, which would merge 
 
 ### ADR-021 Dependency supply-chain policy — ACCEPTED
 pnpm 12's `minimumReleaseAge` is kept on: versions published in the last 24 h are not installed (e.g. NestJS 12.6.0 instead of 12.6.1 on 2026-11-25). Install scripts run only for packages listed in `allowBuilds` (prisma, argon2, @swc/core, msgpackr-extract, @parcel/watcher, embedded-postgres); `@scarf/scarf` telemetry is denied.
+
+### ADR-022 Draft working copy + immutable published revisions — ACCEPTED (Phase 1)
+Editors always edit a working copy (translation row + blocks). Publishing writes an append-only `content_revisions` snapshot; the public API serves only the revision referenced by `published_revision_id` (or a due scheduled revision, promoted lazily on read and by a 1-minute timer). One mechanism gives drafts of live pages, scheduling, revision history, restore (which first saves the current working copy as a restore point), and a live slug (`published_slug`, unique per locale) independent of the draft slug. Slug changes on publish create automatic 301 redirects.
+
+### ADR-023 Storage drivers and API-proxied uploads — ACCEPTED (Phase 1)
+No object-storage provider is chosen yet, so `StorageService` supports `local` (disk + Docker volume, served by the API with immutable caching) and `s3` (any S3-compatible store, public base URL/CDN). Uploads go through the API (≤ MEDIA_MAX_MB, in memory) instead of presigned PUTs so every file is content-validated and re-encoded before it is stored. Large video goes to the video provider (ADR-012). The S3 driver is implemented but not yet exercised against a real bucket.
+
+### ADR-024 Blocks: varchar type + shared Zod schema + editor descriptors — ACCEPTED (Phase 1)
+`page_blocks.type` is a varchar validated by `BLOCK_SCHEMAS` (not a DB enum), so adding a block needs no migration. The admin form for every block is generated from `BLOCK_DESCRIPTORS`; API field errors (`blocks.2.data.items.0.title`) map back onto the generated fields. Blocks are re-validated at publish time.
+
+### ADR-025 Caching model for the public site — ACCEPTED (Phase 1)
+CMS reads use `fetch(..., { next: { tags: ['cms'], revalidate: 300 } })`; the API triggers `revalidateTag('cms', { expire: 0 })` through a queued job after any content change. CMS pages and posts are ISR (generated on first request). The home page and sitemap render per request (`connection()`) because the API is unreachable during `next build` in Docker; their data still comes from the tagged cache. Segment config values must be literals.
+
+### ADR-026 FAQ and testimonials inline in blocks for 1A — ACCEPTED
+1A stores FAQ/testimonial items inside their blocks (fully editable and rendered; FAQ emits FAQPage JSON-LD). Reusable entity collections (FAQ, testimonials, events, projects, services) shared across pages are Phase 1B.
+
+### ADR-027 CSP nonces deferred — ACCEPTED
+A nonce-based CSP needs a per-request nonce, which forces dynamic rendering of every page and defeats ISR; Next's inline RSC payload scripts need nonces or 'unsafe-inline'. The site ships the other security headers now; a hash-based or nonce-with-PPR approach is evaluated in Phase 1B/6. Risk is limited because all CMS content renders through allow-lists (no raw HTML anywhere).

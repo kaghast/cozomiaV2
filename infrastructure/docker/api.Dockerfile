@@ -44,7 +44,7 @@ COPY --from=build /repo/packages/validation/dist packages/validation/dist
 COPY --from=build /repo/packages/database/dist packages/database/dist
 COPY --from=build /repo/packages/database/prisma packages/database/prisma
 COPY --from=build /repo/packages/database/prisma.config.ts packages/database/prisma.config.ts
-RUN chown -R node:node /repo
+RUN mkdir -p /data/storage && chown -R node:node /repo /data/storage
 USER node
 WORKDIR /repo/apps/api
 EXPOSE 4000

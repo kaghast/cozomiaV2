@@ -43,6 +43,22 @@ export const envSchema = z
     SMTP_URL: z.string().optional(),
     MAIL_FROM: z.string().default('Cozomia <no-reply@cozomia.com>'),
 
+    /** Where the web app's server can be reached from the API (on-demand ISR revalidation). */
+    WEB_INTERNAL_URL: z.string().optional(),
+
+    /** local = files on disk (single host; mount a volume) | s3 = any S3-compatible store. */
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_LOCAL_DIR: z.string().default('.local/storage'),
+    S3_ENDPOINT: z.string().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_BUCKET: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_FORCE_PATH_STYLE: bool.default(true),
+    /** Public base URL for objects under public/ (CDN or bucket website). Required with s3. */
+    S3_PUBLIC_BASE_URL: z.string().optional(),
+    MEDIA_MAX_MB: z.coerce.number().int().min(1).max(100).default(15),
+
     OPENAPI_ENABLED: bool.default(true),
     SEED_ADMIN_EMAIL: z.string().optional(),
   })
@@ -52,6 +68,10 @@ export const envSchema = z
         ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'required in production' });
       if (env.MAIL_TRANSPORT !== 'smtp')
         ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'must be smtp in production' });
+    }
+    if (env.STORAGE_DRIVER === 's3') {
+      for (const k of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_BASE_URL'] as const)
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when STORAGE_DRIVER=s3' });
     }
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL)
       ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'required when MAIL_TRANSPORT=smtp' });

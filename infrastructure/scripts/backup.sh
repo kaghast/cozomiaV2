@@ -28,6 +28,11 @@ backup_once() {
   fi
   rclone delete --min-age "${RETENTION}d" "backup:${BACKUP_BUCKET}/daily"
   rm -f "$file"
+  # Uploaded media (local storage driver). Not encrypted: everything under public/ is public anyway;
+  # private/ files must move to an encrypted target before Phase 4 (LMS) stores private material.
+  if [ -n "${MEDIA_DIR:-}" ] && [ -d "$MEDIA_DIR" ]; then
+    rclone sync "$MEDIA_DIR" "backup:${BACKUP_BUCKET}/media" --exclude "private/**"
+  fi
   date +%s > /tmp/backup-ok
   echo "[backup] done ${stamp}"
 }

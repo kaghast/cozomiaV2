@@ -15,6 +15,7 @@
     "openapi": "node --env-file-if-exists=../../.env dist/openapi.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1176.0",
     "@cozomia/database": "workspace:*",
     "@cozomia/shared": "workspace:*",
     "@cozomia/validation": "workspace:*",
@@ -34,6 +35,7 @@
     "pino-http": "11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "^0.34.5",
     "zod": "4.6.7"
   },
   "devDependencies": {

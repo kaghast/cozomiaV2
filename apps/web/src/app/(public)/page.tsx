@@ -1,32 +1,25 @@
-import { Button } from '@cozomia/ui';
-import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { type Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { CmsPage } from '@/components/content/cms-page';
+import { getPage, getSite } from '@/lib/cms';
+import { buildMetadata } from '@/lib/seo';
+
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const [page, site] = await Promise.all([getPage(''), getSite()]);
+  if (!page) return {};
+  const meta = buildMetadata({ site, ...page, title: site.settings.siteName, path: '/', ogImage: page.ogImageId ? page.media[page.ogImageId] : null });
+  return { ...meta, title: { absolute: page.seoTitle || site.settings.siteName } };
+}
 
 /**
- * Interim home page (Phase 0). In Phase 1 the home page is rendered from CMS blocks.
- * It states plainly that content is coming instead of showing fake sections.
+ * Rendered per request (not at build time, when the API is unreachable inside Docker);
+ * the CMS data itself comes from the tagged fetch cache, so this stays cheap.
  */
 export default async function HomePage() {
-  const t = await getTranslations();
-  return (
-    <section className="mx-auto grid max-w-6xl gap-10 px-6 py-24 md:grid-cols-[1.4fr_1fr] md:py-32">
-      <div>
-        <p className="text-sm font-medium uppercase tracking-[0.18em] text-muted">{t('common.tagline')}</p>
-        <h1 className="font-display mt-6 text-5xl leading-[1.05] font-medium md:text-7xl">{t('home.title')}</h1>
-        <p className="mt-8 max-w-xl text-lg leading-relaxed text-muted">{t('home.lead')}</p>
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Button asChild size="lg">
-            <Link href="/kayit">{t('common.register')}</Link>
-          </Button>
-          <Button asChild size="lg" variant="outline">
-            <Link href="/giris">{t('common.login')}</Link>
-          </Button>
-        </div>
-      </div>
-      <aside className="self-end border-l border-line pl-6 text-sm leading-relaxed text-muted">
-        <p>{t('home.status')}</p>
-        <p className="mt-4">{t('home.contactNote')}</p>
-      </aside>
-    </section>
-  );
+  await connection();
+  const [page, site] = await Promise.all([getPage(''), getSite()]);
+  if (!page) notFound();
+  return <CmsPage page={page} site={site} />;
 }

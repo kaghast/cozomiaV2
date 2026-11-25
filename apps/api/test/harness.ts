@@ -27,10 +27,10 @@ export async function createHarness(): Promise<Harness> {
   const url = process.env.TEST_DATABASE_URL!;
   const db = createPrismaClient({ url, max: 2 });
   await db.$executeRawUnsafe(
-    `TRUNCATE users, roles, permissions, sessions, verification_tokens, outbox_events, background_job_logs, settings RESTART IDENTITY CASCADE`,
+    `TRUNCATE users, roles, permissions, sessions, verification_tokens, outbox_events, background_job_logs, settings, pages, page_translations, page_blocks, posts, post_translations, taxonomies, media, media_variants, navigation_menus, navigation_items, redirects, form_definitions, form_submissions RESTART IDENTITY CASCADE`,
   );
   // audit_logs / consent_records are append-only (triggers); TRUNCATE bypasses row triggers.
-  await db.$executeRawUnsafe(`TRUNCATE audit_logs, consent_records`);
+  await db.$executeRawUnsafe(`TRUNCATE audit_logs, consent_records, content_revisions`);
   await seed(db);
   await db.$disconnect();
 
@@ -45,6 +45,7 @@ export async function createHarness(): Promise<Harness> {
     OPENAPI_ENABLED: 'false',
     LOG_LEVEL: 'fatal',
     WEB_ORIGIN: 'http://localhost:3000',
+    STORAGE_LOCAL_DIR: process.env.TEST_STORAGE_DIR ?? '../../.local/test-storage',
   });
   const app = await createApp(config, createLogger('fatal'));
   await app.init();

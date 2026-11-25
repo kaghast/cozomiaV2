@@ -85,6 +85,13 @@ KVKK "special categories" (health, religion, biometrics, etc.) are **not collect
 | Log redaction, no headers/query strings in access logs | Done | `common/logging/logger.ts`, `bootstrap.ts` |
 | Append-only audit log & consent records (DB triggers) | Done, tested | migration `init_identity_system` |
 | Helmet headers (API), security headers (web) | Done | `bootstrap.ts`, `next.config.ts` |
-| Nonce-based CSP for the web app | **Not yet** | debt — Phase 1 |
+| Nonce-based CSP for the web app | **Deferred** | ADR-027 (conflicts with ISR) |
+| Upload validation: content sniffing, re-encode, EXIF/GPS stripping, size cap while receiving, SVG refused | Done, tested | `modules/cms/media.service.ts` |
+| Rich text allow-list (validated on save, allow-list renderer, safe hrefs only) | Done, tested | `validation/rich-text.ts`, `web/components/content/rich-text.tsx` |
+| Open-redirect and loop protection for CMS redirects | Done, tested | `validation/cms.ts`, `redirects.service.ts` |
+| Public form spam controls (honeypot, per-IP limit) | Done, tested | `site.service.ts`, `public.controller.ts` |
+| Cookie consent before non-essential cookies; consent evidence stored | Done, tested | `consent-banner.tsx`, `consent_records` |
+| Third-party video loads only on click (youtube-nocookie / Vimeo dnt) | Done | `video-embed.tsx` |
+| Form submissions visible only with CRM permissions; IP stored only as peppered hash | Done, tested | `cms.controllers.ts` |
 | Staff 2FA | **Not yet** | Phase 6 |
 | Field-level encryption helper | **Not yet** | needed from Phase 3 (TCKN) |

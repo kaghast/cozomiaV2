@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { type Request } from 'express';
 import { safeEqual } from '../security/crypto.js';
@@ -16,12 +16,25 @@ export class ClientIpThrottlerGuard extends ThrottlerGuard {
   protected override async getTracker(req: Record<string, unknown>): Promise<string> {
     return clientIp(req as unknown as Request);
   }
+
+  /**
+   * The web server's own requests on no visitor's behalf (ISR page generation, sitemap) carry
+   * the internal token but no forwarded IP; they are trusted and not rate limited.
+   */
+  protected override async shouldSkip(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<Request>();
+    return isTrustedServerRequest(req) && !req.headers['x-forwarded-for'];
+  }
+}
+
+export function isTrustedServerRequest(req: Request): boolean {
+  const secret = process.env.INTERNAL_API_TOKEN;
+  const presented = req.headers[INTERNAL_TOKEN_HEADER];
+  return Boolean(secret && secret.length >= 32 && typeof presented === 'string' && safeEqual(presented, secret));
 }
 
 export function clientIp(req: Request): string {
-  const secret = process.env.INTERNAL_API_TOKEN;
-  const presented = req.headers[INTERNAL_TOKEN_HEADER];
-  if (secret && secret.length >= 32 && typeof presented === 'string' && safeEqual(presented, secret)) {
+  if (isTrustedServerRequest(req)) {
     const forwarded = req.headers['x-forwarded-for'];
     const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
     if (first) return first;

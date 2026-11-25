@@ -16,6 +16,7 @@ import {
   permissionModule,
 } from '@cozomia/shared';
 import { createPrismaClient, type DbClient } from './index.js';
+import { seedContent } from './seed-content.js';
 
 const DEFAULT_SETTINGS: Record<string, unknown> = {
   'site.name': 'Cozomia',
@@ -55,6 +56,8 @@ export async function seed(db: DbClient, adminEmail?: string): Promise<void> {
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     await db.setting.upsert({ where: { key }, create: { key, value: value as never }, update: {} });
   }
+
+  await seedContent(db);
 
   if (adminEmail) {
     const email = adminEmail.trim().toLowerCase();

@@ -16,7 +16,7 @@ One Coolify **Docker Compose** resource built from this repository: `infrastruct
 | `postgres` | `postgres:17-alpine` | no | 5432 | `postgres-data` | `pg_isready` |
 | `redis` | `redis:8-alpine` (AOF, password, `noeviction`) | no | 6379 | `redis-data` | `redis-cli ping` |
 | `migrate` | `api.Dockerfile` → `prisma migrate deploy` (one-shot) | no | — | — | excluded (`exclude_from_hc`) |
-| `api` | `infrastructure/docker/api.Dockerfile` | **yes** `https://api.<domain>` | 4000 | — | `GET /api/v1/health/ready` |
+| `api` | `infrastructure/docker/api.Dockerfile` | **yes** `https://api.<domain>` | 4000 | `media-data` (uploads, `STORAGE_DRIVER=local`) | `GET /api/v1/health/ready` |
 | `worker` | same image, `node dist/worker.js` | no | — | — | heartbeat file < 60 s old |
 | `web` | `infrastructure/docker/web.Dockerfile` (Next standalone) | **yes** `https://<domain>` | 3000 | — | `GET /api/health` |
 | `backup` | `infrastructure/docker/backup.Dockerfile` | no | — | — | last backup < 26 h |
@@ -50,6 +50,7 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
    | `SMTP_URL` | `smtps://user:pass@smtp.provider.com:465` |
    | `MAIL_FROM` | `Cozomia <no-reply@cozomia.com>` |
    | `BACKUP_*` | see §6 |
+   | `STORAGE_DRIVER` | `local` (default; uploads on the `media-data` volume) or `s3` with `S3_*` and `S3_PUBLIC_BASE_URL` |
 
    `NEXT_PUBLIC_*` values are derived from `API_PUBLIC_URL`/`WEB_ORIGIN` and passed as **build args** — changing a public URL requires a rebuild, not just a restart.
 5. **Deploy.** Watch the `migrate` logs: it must end with "All migrations have been successfully applied".
@@ -96,7 +97,7 @@ The `backup` service runs `pg_dump -Fc` daily at `BACKUP_HOUR` (Istanbul time), 
    `AGE_IDENTITY_FILE=/path/key.txt infrastructure/scripts/restore.sh backup:<bucket>/daily/cozomia-<stamp>.dump.age`
 5. Drill: restore the latest backup to staging **quarterly** and record the date in DEVELOPMENT-STATUS.md.
 
-Redis is not a system of record. Object storage backups are added with the media library (Phase 1).
+Uploaded media on the `media-data` volume (local storage driver) is synced to `BACKUP_BUCKET/media` by the same job. With `STORAGE_DRIVER=s3`, enable versioning/replication on the bucket instead. Redis is not a system of record.
 
 ## 7. Environment variable reference
 

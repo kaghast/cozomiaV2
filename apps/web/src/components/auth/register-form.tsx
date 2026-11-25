@@ -60,7 +60,7 @@ export function RegisterForm() {
           <span>
             {t.rich('privacyAck', {
               link: (chunks) => (
-                <Link href="/kvkk/aydinlatma-metni" target="_blank" className="underline underline-offset-4">
+                <Link href="/kvkk-aydinlatma-metni" target="_blank" className="underline underline-offset-4">
                   {chunks}
                 </Link>
               ),

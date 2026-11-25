@@ -1,0 +1,263 @@
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, createUser, type Harness, mobileLogin } from './harness.js';
+
+let h: Harness;
+let editor: string; // CONTENT_MANAGER bearer
+let crm: string; // CRM_MANAGER bearer
+let student: string;
+let admin: string;
+
+const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+const para = (t: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
+
+beforeAll(async () => {
+  h = await createHarness();
+  await createUser(h, 'editor@example.com', ['CONTENT_MANAGER']);
+  await createUser(h, 'crm@example.com', ['CRM_MANAGER']);
+  await createUser(h, 'student@example.com', ['STUDENT']);
+  await createUser(h, 'admin@example.com', ['SUPER_ADMIN']);
+  editor = `${(await mobileLogin(h, 'editor@example.com')).accessToken}`;
+  crm = `${(await mobileLogin(h, 'crm@example.com')).accessToken}`;
+  student = `${(await mobileLogin(h, 'student@example.com')).accessToken}`;
+  admin = `${(await mobileLogin(h, 'admin@example.com')).accessToken}`;
+});
+afterAll(async () => {
+  await h.close();
+});
+
+async function createPage(slug: string, heading = 'İlk başlık') {
+  const res = await h
+    .http()
+    .post('/api/v1/cms/pages')
+    .set(auth(editor))
+    .send({ title: `Sayfa ${slug}`, slug, blocks: [{ type: 'CTA', data: { heading, cta: { label: 'Yaz', href: '/iletisim' } } }] })
+    .expect(201);
+  return res.body.data as { id: string };
+}
+
+describe('CMS permissions', () => {
+  it('blocks anonymous and student access to the CMS', async () => {
+    await h.http().get('/api/v1/cms/pages').expect(401);
+    await h.http().get('/api/v1/cms/pages').set(auth(student)).expect(403);
+    await h.http().post('/api/v1/cms/pages').set(auth(student)).send({ title: 'x', slug: 'x' }).expect(403);
+  });
+
+  it('separates content and CRM permissions', async () => {
+    await h.http().get('/api/v1/cms/form-submissions').set(auth(editor)).expect(403);
+    await h.http().get('/api/v1/cms/form-submissions').set(auth(crm)).expect(200);
+    await h.http().post('/api/v1/cms/pages').set(auth(crm)).send({ title: 'x', slug: 'x' }).expect(403);
+    // Content managers edit content but not site-wide settings.
+    await h.http().put('/api/v1/cms/settings').set(auth(editor)).send({ siteName: 'X' }).expect(403);
+  });
+});
+
+describe('Pages: draft → publish → edit → republish', () => {
+  it('serves only published revisions', async () => {
+    const page = await createPage('hakkinda-test');
+    await h.http().get('/api/v1/public/pages?slug=hakkinda-test').expect(404);
+
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({}).expect(200);
+    const live = await h.http().get('/api/v1/public/pages?slug=hakkinda-test').expect(200);
+    expect(live.body.data.blocks[0].data.heading).toBe('İlk başlık');
+
+    // Editing changes the working copy only.
+    await h
+      .http()
+      .put(`/api/v1/cms/pages/${page.id}`)
+      .set(auth(editor))
+      .send({ title: 'Sayfa', slug: 'hakkinda-test', blocks: [{ type: 'CTA', data: { heading: 'Yeni başlık', cta: { label: 'Yaz', href: '/iletisim' } } }] })
+      .expect(200);
+    const still = await h.http().get('/api/v1/public/pages?slug=hakkinda-test').expect(200);
+    expect(still.body.data.blocks[0].data.heading).toBe('İlk başlık');
+    const admin_ = await h.http().get(`/api/v1/cms/pages/${page.id}`).set(auth(editor)).expect(200);
+    expect(admin_.body.data.status).toBe('PUBLISHED');
+    expect(admin_.body.data.hasUnpublishedChanges).toBe(true);
+
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({}).expect(200);
+    const updated = await h.http().get('/api/v1/public/pages?slug=hakkinda-test').expect(200);
+    expect(updated.body.data.blocks[0].data.heading).toBe('Yeni başlık');
+  });
+
+  it('creates a 301 redirect when a published slug changes', async () => {
+    const page = await createPage('eski-adres');
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({}).expect(200);
+    await h.http().put(`/api/v1/cms/pages/${page.id}`).set(auth(editor)).send({ title: 'T', slug: 'yeni-adres', blocks: [] }).expect(200);
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({}).expect(200);
+
+    await h.http().get('/api/v1/public/pages?slug=eski-adres').expect(404);
+    await h.http().get('/api/v1/public/pages?slug=yeni-adres').expect(200);
+    const redirects = await h.http().get('/api/v1/public/redirects').expect(200);
+    expect(redirects.body.data).toContainEqual({ fromPath: '/eski-adres', toPath: '/yeni-adres', statusCode: 301 });
+  });
+
+  it('schedules publication and goes live once due', async () => {
+    const page = await createPage('zamanli');
+    const publishAt = new Date(Date.now() + 3600_000).toISOString();
+    const res = await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({ publishAt }).expect(200);
+    expect(res.body.data.status).toBe('SCHEDULED');
+    await h.http().get('/api/v1/public/pages?slug=zamanli').expect(404);
+
+    // Time passes…
+    await h.prisma.pageTranslation.updateMany({ where: { pageId: page.id }, data: { scheduledAt: new Date(Date.now() - 1000) } });
+    await h.http().get('/api/v1/public/pages?slug=zamanli').expect(200);
+    const after = await h.http().get(`/api/v1/cms/pages/${page.id}`).set(auth(editor)).expect(200);
+    expect(after.body.data.status).toBe('PUBLISHED');
+    expect(after.body.data.scheduledAt).toBeNull();
+  });
+
+  it('restores an earlier revision into the working copy', async () => {
+    const page = await createPage('surumlu', 'Sürüm 1');
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({ note: 'v1' }).expect(200);
+    await h.http().put(`/api/v1/cms/pages/${page.id}`).set(auth(editor)).send({ title: 'T', slug: 'surumlu', blocks: [{ type: 'CTA', data: { heading: 'Sürüm 2', cta: { label: 'a', href: '/b' } } }] }).expect(200);
+    const detail = await h.http().get(`/api/v1/cms/pages/${page.id}`).set(auth(editor)).expect(200);
+    const v1 = detail.body.data.revisions.find((r: { note: string }) => r.note === 'v1');
+    const restored = await h.http().post(`/api/v1/cms/pages/${page.id}/revisions/${v1.id}/restore`).set(auth(editor)).expect(200);
+    expect(restored.body.data.blocks[0].data.heading).toBe('Sürüm 1');
+    expect(restored.body.data.revisions[0].kind).toBe('RESTORE_POINT');
+  });
+
+  it('validates slugs and block data', async () => {
+    const reserved = await h.http().post('/api/v1/cms/pages').set(auth(editor)).send({ title: 'x', slug: 'yonetim' }).expect(422);
+    expect(reserved.body.errors[0].path).toBe('slug');
+    await createPage('ikiz');
+    const dup = await h.http().post('/api/v1/cms/pages').set(auth(editor)).send({ title: 'x', slug: 'ikiz' }).expect(409);
+    expect(dup.body.errors[0].path).toBe('slug');
+    const bad = await h
+      .http()
+      .post('/api/v1/cms/pages')
+      .set(auth(editor))
+      .send({ title: 'x', slug: 'kotu-blok', blocks: [{ type: 'CTA', data: { heading: 'h', cta: { label: 'x', href: 'javascript:alert(1)' } } }] })
+      .expect(422);
+    expect(bad.body.errors.map((e: { path: string }) => e.path)).toContain('blocks.0.data.cta.href');
+  });
+
+  it('protects the home page and serves it at the empty slug', async () => {
+    const home = await h.http().get('/api/v1/public/pages?slug=').expect(200);
+    expect(home.body.data.isHome).toBe(true);
+    expect(home.body.data.path).toBe('/');
+    const list = await h.http().get('/api/v1/cms/pages?pageSize=50').set(auth(editor)).expect(200);
+    const homeRow = list.body.data.find((p: { isHome: boolean }) => p.isHome);
+    await h.http().post(`/api/v1/cms/pages/${homeRow.id}/unpublish`).set(auth(editor)).expect(409);
+    await h.http().delete(`/api/v1/cms/pages/${homeRow.id}`).set(auth(editor)).expect(409);
+  });
+});
+
+describe('Media library', () => {
+  it('re-encodes images, strips metadata and creates variants', async () => {
+    const png = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: '#336699' } })
+      .withMetadata({ exif: { IFD0: { Copyright: 'secret-location' } } })
+      .jpeg()
+      .toBuffer();
+    const res = await h.http().post('/api/v1/cms/media').set(auth(editor)).attach('file', png, 'kapak.jpg').field('alt', 'Mavi kapak').expect(201);
+    const m = res.body.data;
+    expect(m.kind).toBe('IMAGE');
+    expect(m.alt).toBe('Mavi kapak');
+    expect(Object.keys(m.variants).sort()).toEqual(['lg', 'md', 'sm']);
+    expect(m.variants.sm.width).toBe(640);
+
+    const file = await h.http().get(new URL(m.url).pathname).expect(200);
+    expect(file.headers['content-type']).toBe('image/jpeg');
+    const meta = await sharp(file.body as Buffer).metadata();
+    expect(meta.exif).toBeUndefined();
+  });
+
+  it('accepts PDFs and rejects other file types by content', async () => {
+    await h.http().post('/api/v1/cms/media').set(auth(editor)).attach('file', Buffer.from('%PDF-1.7\n%test'), 'brosur.pdf').expect(201);
+    const fake = await h.http().post('/api/v1/cms/media').set(auth(editor)).attach('file', Buffer.from('<svg onload=alert(1)>'), 'resim.png').expect(415);
+    expect(fake.body.code).toBe('VALIDATION_FAILED');
+    await h.http().post('/api/v1/cms/media').set(auth(student)).attach('file', Buffer.from('%PDF-1.7'), 'x.pdf').expect(403);
+  });
+
+  it('refuses to delete media used on a live page', async () => {
+    const img = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#000' } }).png().toBuffer();
+    const media = (await h.http().post('/api/v1/cms/media').set(auth(editor)).attach('file', img, 'x.png').expect(201)).body.data;
+    const page = (
+      await h
+        .http()
+        .post('/api/v1/cms/pages')
+        .set(auth(editor))
+        .send({ title: 'Görselli', slug: 'gorselli', blocks: [{ type: 'HERO', data: { title: 'H', mediaId: media.id, layout: 'split' } }] })
+        .expect(201)
+    ).body.data;
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({}).expect(200);
+    const live = await h.http().get('/api/v1/public/pages?slug=gorselli').expect(200);
+    expect(live.body.data.media[media.id].variants.sm.url).toContain('/media/files/');
+    const del = await h.http().delete(`/api/v1/cms/media/${media.id}`).set(auth(editor)).expect(409);
+    expect(del.body.title).toContain('Görselli');
+  });
+});
+
+describe('Blog', () => {
+  it('publishes posts and filters by category', async () => {
+    const cat = (await h.http().post('/api/v1/cms/taxonomies').set(auth(editor)).send({ kind: 'CATEGORY', name: 'Veri görselleştirme', slug: 'veri-gorsellestirme' }).expect(201)).body.data;
+    const post = (
+      await h
+        .http()
+        .post('/api/v1/cms/posts')
+        .set(auth(editor))
+        .send({ title: 'İlk yazı', slug: 'ilk-yazi', body: para('Merhaba dünya '.repeat(300)), categoryIds: [cat.id] })
+        .expect(201)
+    ).body.data;
+    await h.http().get('/api/v1/public/posts/ilk-yazi').expect(404);
+    await h.http().post(`/api/v1/cms/posts/${post.id}/publish`).set(auth(editor)).send({}).expect(200);
+
+    const one = await h.http().get('/api/v1/public/posts/ilk-yazi').expect(200);
+    expect(one.body.data.readingMinutes).toBeGreaterThanOrEqual(3);
+    expect(one.body.data.author.name).toBe('Test Kullanıcı');
+    const list = await h.http().get('/api/v1/public/posts?category=veri-gorsellestirme').expect(200);
+    expect(list.body.data.map((p: { slug: string }) => p.slug)).toEqual(['ilk-yazi']);
+    const none = await h.http().get('/api/v1/public/posts?category=baska').expect(200);
+    expect(none.body.meta.total).toBe(0);
+
+    const sitemap = await h.http().get('/api/v1/public/sitemap').expect(200);
+    const paths = sitemap.body.data.map((e: { path: string }) => e.path);
+    expect(paths).toEqual(expect.arrayContaining(['/', '/iletisim', '/blog/ilk-yazi']));
+    expect(paths).not.toContain('/hakkimizda'); // seeded as draft
+  });
+});
+
+describe('Navigation, forms and consent', () => {
+  it('omits links to unpublished pages from public navigation', async () => {
+    const site = await h.http().get('/api/v1/public/site').expect(200);
+    const header = site.body.data.navigation.HEADER.map((i: { href: string }) => i.href);
+    expect(header).toEqual(['/blog', '/iletisim']);
+    expect(site.body.data.settings.siteName).toBe('Cozomia');
+  });
+
+  it('stores submissions, flags honeypot spam silently and notifies staff', async () => {
+    await h
+      .http()
+      .put(`/api/v1/cms/forms/${(await h.prisma.formDefinition.findUniqueOrThrow({ where: { key: 'contact' } })).id}`)
+      .set(auth(admin))
+      .send({ title: 'Genel iletişim', successMessage: 'Teşekkürler!', notifyEmail: 'ekip@example.com', isActive: true })
+      .expect(200);
+    h.mail.outbox.length = 0;
+    const body = { name: 'Ayşe Y', email: 'ayse@example.com', message: 'Kurumsal eğitim hakkında bilgi almak istiyorum.', privacyAck: true };
+
+    const ok = await h.http().post('/api/v1/public/forms/contact/submissions').send(body).expect(201);
+    expect(ok.body.data.message).toBe('Teşekkürler!');
+    const spam = await h.http().post('/api/v1/public/forms/contact/submissions').send({ ...body, website: 'http://spam' }).expect(201);
+    expect(spam.body).toEqual(ok.body);
+    await h.jobs.drain();
+    expect(h.mail.outbox.filter((m) => m.to === 'ekip@example.com')).toHaveLength(1);
+
+    const list = await h.http().get('/api/v1/cms/form-submissions').set(auth(crm)).expect(200);
+    expect(list.body.meta.total).toBe(1); // spam hidden by default
+    const spamList = await h.http().get('/api/v1/cms/form-submissions?status=SPAM').set(auth(crm)).expect(200);
+    expect(spamList.body.meta.total).toBe(1);
+    await h.http().post('/api/v1/public/forms/olmayan/submissions').send(body).expect(404);
+    await h.http().post('/api/v1/public/forms/contact/submissions').send({ ...body, privacyAck: false }).expect(422);
+  });
+
+  it('records cookie consent choices', async () => {
+    const consentId = crypto.randomUUID();
+    await h.http().post('/api/v1/public/consents').send({ consentId, analytics: false, marketing: false, policyVersion: '2026-01' }).expect(201);
+    const rows = await h.prisma.consentRecord.findMany({ where: { visitorId: consentId } });
+    expect(rows.map((r) => [r.purpose, r.granted]).sort()).toEqual([
+      ['ANALYTICS', false],
+      ['MARKETING', false],
+      ['NECESSARY', true],
+    ]);
+  });
+});

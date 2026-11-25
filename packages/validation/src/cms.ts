@@ -1,0 +1,184 @@
+import { z } from 'zod';
+import { blockInputSchema } from './blocks.js';
+import { emailSchema } from './auth.js';
+import { pageQuerySchema } from './common.js';
+import { richTextSchema, safeHrefSchema } from './rich-text.js';
+
+/** URL-safe slug: lowercase ASCII, digits and hyphens (Turkish characters are transliterated). */
+export const slugSchema = z
+  .string()
+  .trim()
+  .min(1, 'Kısa ad (slug) gerekli.')
+  .max(160)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Yalnızca küçük harf, rakam ve tire kullanın.');
+
+const TR_MAP: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', i: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+
+export function slugify(input: string): string {
+  return input
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıiöşüâîû]/g, (c) => TR_MAP[c] ?? c)
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 160);
+}
+
+const seoFields = {
+  seoTitle: z.string().trim().max(200).optional().nullable(),
+  seoDescription: z.string().trim().max(320, 'Açıklama en fazla 320 karakter.').optional().nullable(),
+  noindex: z.boolean().default(false),
+};
+
+/* ───────────── Pages ───────────── */
+
+export const pageTemplateSchema = z.enum(['DEFAULT', 'LANDING', 'LEGAL']);
+
+export const pageUpsertSchema = z.object({
+  title: z.string().trim().min(1, 'Başlık gerekli.').max(200),
+  slug: slugSchema,
+  template: pageTemplateSchema.default('DEFAULT'),
+  ogImageId: z.uuid().optional().nullable(),
+  ...seoFields,
+  blocks: z.array(blockInputSchema).max(60, 'Bir sayfada en fazla 60 blok olabilir.').default([]),
+});
+export type PageUpsertInput = z.input<typeof pageUpsertSchema>;
+
+export const publishSchema = z.object({
+  /** Omit to publish now; a future date schedules publication. */
+  publishAt: z.coerce.date().optional(),
+  note: z.string().trim().max(200).optional(),
+});
+export type PublishInput = z.input<typeof publishSchema>;
+
+export const contentListQuerySchema = pageQuerySchema.extend({
+  status: z.enum(['DRAFT', 'PUBLISHED', 'SCHEDULED', 'ARCHIVED']).optional(),
+});
+
+/* ───────────── Posts ───────────── */
+
+export const postUpsertSchema = z.object({
+  title: z.string().trim().min(1, 'Başlık gerekli.').max(200),
+  slug: slugSchema,
+  excerpt: z.string().trim().max(500).optional().nullable(),
+  body: richTextSchema,
+  coverMediaId: z.uuid().optional().nullable(),
+  isFeatured: z.boolean().default(false),
+  categoryIds: z.array(z.uuid()).max(10).default([]),
+  tagIds: z.array(z.uuid()).max(30).default([]),
+  ...seoFields,
+});
+export type PostUpsertInput = z.input<typeof postUpsertSchema>;
+
+export const taxonomyUpsertSchema = z.object({
+  kind: z.enum(['CATEGORY', 'TAG']),
+  name: z.string().trim().min(1, 'Ad gerekli.').max(120),
+  slug: slugSchema,
+  description: z.string().trim().max(500).optional().nullable(),
+});
+export type TaxonomyUpsertInput = z.input<typeof taxonomyUpsertSchema>;
+
+/* ───────────── Media ───────────── */
+
+export const mediaUpdateSchema = z.object({
+  alt: z.string().trim().max(300).optional().nullable(),
+  caption: z.string().trim().max(500).optional().nullable(),
+});
+export const mediaListQuerySchema = pageQuerySchema.extend({ kind: z.enum(['IMAGE', 'DOCUMENT']).optional() });
+
+/* ───────────── Navigation & redirects ───────────── */
+
+export const navigationItemSchema = z
+  .object({
+    label: z.string().trim().min(1, 'Etiket gerekli.').max(80),
+    pageId: z.uuid().optional().nullable(),
+    url: safeHrefSchema.optional().nullable(),
+    openInNewTab: z.boolean().default(false),
+  })
+  .refine((i) => Boolean(i.pageId) !== Boolean(i.url), { message: 'Bir sayfa veya bağlantı seçin (ikisi birden değil).', path: ['url'] });
+
+export const navigationUpdateSchema = z.object({ items: z.array(navigationItemSchema).max(30) });
+export type NavigationUpdateInput = z.input<typeof navigationUpdateSchema>;
+
+const pathSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^\/[^\s?#]*$/, 'Yol / ile başlamalı, boşluk, ? veya # içermemeli.');
+
+export const redirectUpsertSchema = z
+  .object({
+    fromPath: pathSchema,
+    toPath: z.string().trim().max(500).refine((v) => /^(\/(?!\/)|https:\/\/)/.test(v), 'Hedef / veya https:// ile başlamalı.'),
+    statusCode: z.union([z.literal(301), z.literal(302)]).default(301),
+  })
+  .refine((r) => r.fromPath !== r.toPath, { message: 'Kaynak ve hedef aynı olamaz.', path: ['toPath'] });
+export type RedirectUpsertInput = z.input<typeof redirectUpsertSchema>;
+
+/* ───────────── Site settings ───────────── */
+
+export const siteSettingsSchema = z.object({
+  siteName: z.string().trim().min(1).max(80),
+  tagline: z.string().trim().max(200).default(''),
+  defaultSeoDescription: z.string().trim().max(320).default(''),
+  defaultOgImageId: z.uuid().optional().nullable(),
+  contactEmail: z.union([emailSchema, z.literal('')]).default(''),
+  contactPhone: z.string().trim().max(30).default(''),
+  address: z.string().trim().max(300).default(''),
+  social: z
+    .object({
+      instagram: z.union([z.url(), z.literal('')]).default(''),
+      linkedin: z.union([z.url(), z.literal('')]).default(''),
+      youtube: z.union([z.url(), z.literal('')]).default(''),
+      x: z.union([z.url(), z.literal('')]).default(''),
+    })
+    .default({ instagram: '', linkedin: '', youtube: '', x: '' }),
+});
+export type SiteSettings = z.output<typeof siteSettingsSchema>;
+export type SiteSettingsInput = z.input<typeof siteSettingsSchema>;
+
+/* ───────────── Forms & consent (public) ───────────── */
+
+export const formSubmissionSchema = z.object({
+  name: z.string().trim().min(2, 'Adınızı girin.').max(160),
+  email: emailSchema,
+  phone: z
+    .string()
+    .trim()
+    .max(20)
+    .regex(/^\+?[0-9 ()-]{7,20}$/, 'Geçerli bir telefon numarası girin.')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  company: z.string().trim().max(160).optional(),
+  subject: z.string().trim().max(200).optional(),
+  message: z.string().trim().min(10, 'Mesajınız en az 10 karakter olmalı.').max(5000),
+  privacyAck: z.literal(true, { error: 'Aydınlatma metnini onaylamanız gerekiyor.' }),
+  marketingConsent: z.boolean().default(false),
+  pagePath: z.string().max(500).optional(),
+  /** Honeypot: real users never fill this hidden field. */
+  website: z.string().max(200).optional(),
+});
+export type FormSubmissionInput = z.input<typeof formSubmissionSchema>;
+
+export const formSubmissionStatusSchema = z.object({
+  status: z.enum(['NEW', 'IN_PROGRESS', 'DONE', 'SPAM']),
+  internalNote: z.string().trim().max(2000).optional().nullable(),
+});
+
+export const formDefinitionUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  successMessage: z.string().trim().min(1).max(500),
+  notifyEmail: z.union([emailSchema, z.literal('')]).optional().nullable(),
+  isActive: z.boolean(),
+});
+
+export const COOKIE_CONSENT_VERSION = '2026-01';
+
+export const consentSubmitSchema = z.object({
+  consentId: z.uuid(),
+  analytics: z.boolean(),
+  marketing: z.boolean(),
+  policyVersion: z.string().max(32),
+});
+export type ConsentSubmitInput = z.input<typeof consentSubmitSchema>;

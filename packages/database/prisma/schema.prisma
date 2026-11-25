@@ -41,6 +41,11 @@ model User {
   verificationTokens VerificationToken[]
   consentRecords     ConsentRecord[]
   auditLogs          AuditLog[]
+  mediaUploaded      Media[]
+  postsAuthored      Post[]
+  pagesAuthored      Page[]
+  revisionsCreated   ContentRevision[]
+  formSubmissionsHandled FormSubmission[]
 
   // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
   @@index([email])
@@ -293,4 +298,384 @@ model BackgroundJobLog {
   @@index([queue, createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
   @@map("background_job_logs")
+}
+
+// ───────────────────────────── CMS (Phase 1) ─────────────────────────────
+// Publishing model: editors change the working copy (translation row + blocks). Publishing
+// writes an immutable ContentRevision snapshot; the public site reads only published (or due
+// scheduled) revisions. See docs/DECISIONS.md ADR-022.
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+enum PageTemplate {
+  DEFAULT
+  LANDING
+  LEGAL
+}
+
+model Page {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  template  PageTemplate @default(DEFAULT)
+  /// Exactly one page is the home page (partial unique index in SQL).
+  isHome    Boolean      @default(false) @map("is_home")
+  authorId  String?      @map("author_id") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  author       User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  translations PageTranslation[]
+
+  @@map("pages")
+}
+
+model PageTranslation {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  pageId                String        @map("page_id") @db.Uuid
+  locale                String        @default("tr") @db.VarChar(10)
+  title                 String        @db.VarChar(200)
+  slug                  String        @db.VarChar(160)
+  seoTitle              String?       @map("seo_title") @db.VarChar(200)
+  seoDescription        String?       @map("seo_description") @db.VarChar(320)
+  ogImageId             String?       @map("og_image_id") @db.Uuid
+  noindex               Boolean       @default(false)
+  status                ContentStatus @default(DRAFT)
+  hasUnpublishedChanges Boolean       @default(true) @map("has_unpublished_changes")
+  publishedRevisionId   String?       @map("published_revision_id") @db.Uuid
+  publishedSlug         String?       @map("published_slug") @db.VarChar(160)
+  publishedAt           DateTime?     @map("published_at") @db.Timestamptz(3)
+  scheduledRevisionId   String?       @map("scheduled_revision_id") @db.Uuid
+  scheduledAt           DateTime?     @map("scheduled_at") @db.Timestamptz(3)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  page    Page        @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  blocks  PageBlock[]
+  ogImage Media?      @relation("PageOgImage", fields: [ogImageId], references: [id], onDelete: SetNull)
+
+  @@unique([pageId, locale])
+  @@unique([locale, slug])
+  @@unique([locale, publishedSlug])
+  @@index([status])
+  @@map("page_translations")
+}
+
+model PageBlock {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  translationId String   @map("translation_id") @db.Uuid
+  /// Block type key (HERO, RICH_TEXT, ...); data is validated by the block's Zod schema in @cozomia/validation.
+  type          String   @db.VarChar(40)
+  position      Int
+  data          Json
+  isVisible     Boolean  @default(true) @map("is_visible")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  translation PageTranslation @relation(fields: [translationId], references: [id], onDelete: Cascade)
+
+  @@index([translationId, position])
+  @@map("page_blocks")
+}
+
+enum RevisionEntity {
+  PAGE
+  POST
+}
+
+enum RevisionKind {
+  PUBLISH
+  SCHEDULE
+  RESTORE_POINT
+}
+
+/// Append-only snapshots of a translation (fields + blocks/body). Published content is served from here.
+model ContentRevision {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  entityType    RevisionEntity @map("entity_type")
+  translationId String         @map("translation_id") @db.Uuid
+  locale        String         @db.VarChar(10)
+  kind          RevisionKind
+  snapshot      Json
+  note          String?        @db.VarChar(200)
+  createdById   String?        @map("created_by_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, translationId, createdAt(sort: Desc)])
+  @@map("content_revisions")
+}
+
+model Post {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  authorId     String?   @map("author_id") @db.Uuid
+  coverMediaId String?   @map("cover_media_id") @db.Uuid
+  isFeatured   Boolean   @default(false) @map("is_featured")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  author       User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  cover        Media?            @relation("PostCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  translations PostTranslation[]
+  categories   PostCategory[]
+  tags         PostTag[]
+
+  @@map("posts")
+}
+
+model PostTranslation {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  postId                String        @map("post_id") @db.Uuid
+  locale                String        @default("tr") @db.VarChar(10)
+  title                 String        @db.VarChar(200)
+  slug                  String        @db.VarChar(160)
+  excerpt               String?       @db.VarChar(500)
+  /// Rich text as a TipTap/ProseMirror JSON document (rendered through an allow-list).
+  body                  Json
+  readingMinutes        Int           @default(1) @map("reading_minutes")
+  seoTitle              String?       @map("seo_title") @db.VarChar(200)
+  seoDescription        String?       @map("seo_description") @db.VarChar(320)
+  noindex               Boolean       @default(false)
+  status                ContentStatus @default(DRAFT)
+  hasUnpublishedChanges Boolean       @default(true) @map("has_unpublished_changes")
+  publishedRevisionId   String?       @map("published_revision_id") @db.Uuid
+  publishedSlug         String?       @map("published_slug") @db.VarChar(160)
+  publishedAt           DateTime?     @map("published_at") @db.Timestamptz(3)
+  scheduledRevisionId   String?       @map("scheduled_revision_id") @db.Uuid
+  scheduledAt           DateTime?     @map("scheduled_at") @db.Timestamptz(3)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, locale])
+  @@unique([locale, slug])
+  @@unique([locale, publishedSlug])
+  @@index([status, publishedAt(sort: Desc)])
+  @@map("post_translations")
+}
+
+enum TaxonomyKind {
+  CATEGORY
+  TAG
+}
+
+/// Blog categories and tags (same shape; `kind` separates them).
+model Taxonomy {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  kind      TaxonomyKind
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  translations   TaxonomyTranslation[]
+  postCategories PostCategory[]
+  postTags       PostTag[]
+
+  @@index([kind])
+  @@map("taxonomies")
+}
+
+model TaxonomyTranslation {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  taxonomyId  String       @map("taxonomy_id") @db.Uuid
+  kind        TaxonomyKind
+  locale      String       @default("tr") @db.VarChar(10)
+  name        String       @db.VarChar(120)
+  slug        String       @db.VarChar(160)
+  description String?      @db.VarChar(500)
+
+  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
+
+  @@unique([taxonomyId, locale])
+  @@unique([kind, locale, slug])
+  @@map("taxonomy_translations")
+}
+
+model PostCategory {
+  postId     String @map("post_id") @db.Uuid
+  taxonomyId String @map("taxonomy_id") @db.Uuid
+
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
+
+  @@id([postId, taxonomyId])
+  @@index([taxonomyId])
+  @@map("post_categories")
+}
+
+model PostTag {
+  postId     String @map("post_id") @db.Uuid
+  taxonomyId String @map("taxonomy_id") @db.Uuid
+
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
+
+  @@id([postId, taxonomyId])
+  @@index([taxonomyId])
+  @@map("post_tags")
+}
+
+enum MediaBucket {
+  PUBLIC
+  PRIVATE
+}
+
+enum MediaKind {
+  IMAGE
+  DOCUMENT
+}
+
+model MediaFolder {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  media Media[]
+
+  @@map("media_folders")
+}
+
+model Media {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  bucket       MediaBucket @default(PUBLIC)
+  kind         MediaKind
+  /// Key of the stored (re-encoded, metadata-stripped) original.
+  storageKey   String      @map("storage_key") @db.VarChar(400)
+  originalName String      @map("original_name") @db.VarChar(255)
+  mime         String      @db.VarChar(100)
+  size         Int
+  width        Int?
+  height       Int?
+  checksum     String      @db.VarChar(64)
+  alt          String?     @db.VarChar(300)
+  caption      String?     @db.VarChar(500)
+  folderId     String?     @map("folder_id") @db.Uuid
+  uploadedById String?     @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  folder     MediaFolder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  uploadedBy User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  variants   MediaVariant[]
+  pageOg     PageTranslation[] @relation("PageOgImage")
+  postCovers Post[]            @relation("PostCover")
+
+  @@index([kind, createdAt(sort: Desc)])
+  @@index([folderId])
+  @@map("media")
+}
+
+model MediaVariant {
+  mediaId    String @map("media_id") @db.Uuid
+  /// sm (640w), md (1280w), lg (1920w) WebP renditions.
+  variant    String @db.VarChar(16)
+  storageKey String @map("storage_key") @db.VarChar(400)
+  width      Int
+  height     Int
+  size       Int
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, variant])
+  @@map("media_variants")
+}
+
+model NavigationMenu {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// HEADER | FOOTER
+  key       String   @unique @db.VarChar(32)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items NavigationItem[]
+
+  @@map("navigation_menus")
+}
+
+model NavigationItem {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  menuId       String  @map("menu_id") @db.Uuid
+  locale       String  @default("tr") @db.VarChar(10)
+  position     Int
+  label        String  @db.VarChar(80)
+  /// Internal page link (survives slug changes) or an explicit URL/path.
+  pageId       String? @map("page_id") @db.Uuid
+  url          String? @db.VarChar(500)
+  openInNewTab Boolean @default(false) @map("open_in_new_tab")
+
+  menu NavigationMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@index([menuId, locale, position])
+  @@map("navigation_items")
+}
+
+model Redirect {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  fromPath    String    @unique @map("from_path") @db.VarChar(500)
+  toPath      String    @map("to_path") @db.VarChar(500)
+  statusCode  Int       @default(301) @map("status_code")
+  /// Created automatically when a published slug changes.
+  isAutomatic Boolean   @default(false) @map("is_automatic")
+  hitCount    Int       @default(0) @map("hit_count")
+  lastHitAt   DateTime? @map("last_hit_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("redirects")
+}
+
+model FormDefinition {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  /// e.g. contact, corporate-training
+  key            String   @unique @db.VarChar(64)
+  title          String   @db.VarChar(120)
+  successMessage String   @map("success_message") @db.VarChar(500)
+  notifyEmail    String?  @map("notify_email") @db.VarChar(254)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  submissions FormSubmission[]
+
+  @@map("form_definitions")
+}
+
+enum FormSubmissionStatus {
+  NEW
+  IN_PROGRESS
+  DONE
+  SPAM
+}
+
+model FormSubmission {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  formId           String               @map("form_id") @db.Uuid
+  status           FormSubmissionStatus @default(NEW)
+  name             String               @db.VarChar(160)
+  email            String               @db.VarChar(254)
+  phone            String?              @db.VarChar(20)
+  company          String?              @db.VarChar(160)
+  subject          String?              @db.VarChar(200)
+  message          String
+  pagePath         String?              @map("page_path") @db.VarChar(500)
+  marketingConsent Boolean              @default(false) @map("marketing_consent")
+  policyVersion    String               @map("policy_version") @db.VarChar(32)
+  ipHash           String?              @map("ip_hash") @db.VarChar(64)
+  handledById      String?              @map("handled_by_id") @db.Uuid
+  internalNote     String?              @map("internal_note")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  form      FormDefinition @relation(fields: [formId], references: [id], onDelete: Restrict)
+  handledBy User?          @relation(fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([email])
+  @@map("form_submissions")
 }

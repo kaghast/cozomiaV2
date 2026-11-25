@@ -19,15 +19,26 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Tests: scenarios 1 (registration), 2 (login/logout), 18 (unauthorized admin access) + rotation, reset, rate limit — 29 passing
 
 ## Phase 1 — Public website & CMS
-- [ ] Media library (presigned upload, variants, folders, alt text)
-- [ ] Pages + block builder (drag-reorder, per-block Zod schema, preview, draft/scheduled/published, revisions + restore)
-- [ ] Navigation menus, redirects, SEO fields, sitemap.xml, robots.txt, structured data, OG images
-- [ ] Blog: posts, categories, tags, authors, rich text (TipTap)
-- [ ] FAQ, testimonials, events, projects, services
-- [ ] Public site pages rendered from CMS with ISR + on-demand revalidation; legal pages
-- [ ] Contact/lead forms → submissions (CRM link lands in Phase 2)
-- [ ] Cookie consent banner + consent records (needed before any analytics)
-- [ ] Tests: block CRUD/reorder, publish scheduling, revalidation, a11y checks on public pages
+
+### Phase 1A ✅ implemented 2026-11-25
+- [x] Media library: upload through the API (content-sniffed; JPEG/PNG/WebP/AVIF/PDF; SVG refused), metadata (EXIF/GPS) stripped, WebP renditions sm/md/lg, alt text & caption, usage check before delete; storage drivers `local` and `s3`
+- [x] Pages + block builder: 12 block types defined once (Zod schema + editor descriptor), add/reorder (buttons)/hide/delete, draft working copy, publish now / schedule / unpublish, immutable revisions + restore, preview, home-page selection
+- [x] Navigation menus (header/footer, page links survive slug changes), redirects (manual + automatic 301 on slug change, loop protection), SEO fields, `sitemap.xml`, robots, canonical + Open Graph metadata, JSON-LD (Organization, BlogPosting, FAQPage)
+- [x] Blog: posts, categories, tags, author, reading time, rich text (TipTap, allow-listed), category listing + pagination
+- [x] Public site rendered from the CMS with ISR + on-demand revalidation (API → web `/api/revalidate`); public pages no longer read cookies (debt D4 closed)
+- [x] Legal pages as CMS pages (KVKK notice published as marked draft; privacy/cookie/terms seeded as drafts)
+- [x] Contact & corporate-training forms → stored submissions (honeypot, rate limit, staff e-mail notification), admin follow-up screen (CRM permissions)
+- [x] Cookie consent banner (equal accept/reject, granular choices, server-side consent records, reopen from footer)
+- [x] Tests: 15 CMS integration tests (permissions, publish/draft isolation, scheduling, revisions, slug/redirects, block validation, media processing, blog, forms, consent) + validation unit tests
+
+### Phase 1B — remaining
+- [ ] Reusable collections as entities: FAQ, testimonials, events, projects, services (1A keeps FAQ/testimonials inline in blocks)
+- [ ] Drag-and-drop block reordering (1A: accessible up/down buttons)
+- [ ] Generated Open Graph images per page/post
+- [ ] Media folders in the UI, bulk upload progress, image focal point
+- [ ] Redirect hit counting
+- [ ] Nonce/hash-based CSP compatible with ISR (see ADR-027)
+- [ ] Publish the remaining legal pages once legal counsel delivers the texts (owner)
 
 ## Phase 2 — CRM & analytics
 - [ ] Contacts, companies, tags, notes, tasks, owners; global search

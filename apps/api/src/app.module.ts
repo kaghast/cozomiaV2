@@ -9,8 +9,10 @@ import { LoggingModule } from './common/logging/logger.js';
 import { MailModule } from './common/mail/mail.service.js';
 import { PrismaModule } from './common/prisma/prisma.service.js';
 import { RedisModule, RedisService } from './common/redis/redis.module.js';
+import { StorageModule } from './common/storage/storage.service.js';
 import { RedisThrottlerStorage } from './common/throttle/redis-throttler.storage.js';
 import { ClientIpThrottlerGuard } from './common/throttle/throttler.guard.js';
+import { CmsModule, CmsWorkerModule } from './modules/cms/cms.module.js';
 import { AuthGuard, IdentityModule } from './modules/identity/index.js';
 import { SystemCoreModule, SystemModule } from './modules/system/index.js';
 
@@ -23,6 +25,7 @@ function coreImports(config: AppConfig, logger: Logger) {
     RedisModule,
     JobsModule,
     MailModule,
+    StorageModule,
   ];
 }
 
@@ -42,6 +45,7 @@ export class AppModule {
         }),
         SystemModule,
         IdentityModule,
+        CmsModule,
       ],
       providers: [
         // Order matters: rate limiting runs before authentication.
@@ -61,7 +65,7 @@ export class WorkerModule {
   static forRoot(config: AppConfig, logger: Logger): DynamicModule {
     return {
       module: WorkerModule,
-      imports: [...coreImports(config, logger), SystemCoreModule],
+      imports: [...coreImports(config, logger), SystemCoreModule, CmsWorkerModule],
     };
   }
 }
