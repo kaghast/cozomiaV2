@@ -116,6 +116,8 @@ const PAGES: SeedPage[] = [
   { title: 'Gizlilik politikası', slug: 'gizlilik-politikasi', template: 'LEGAL', publish: false, blocks: [{ type: 'RICH_TEXT', data: { body: placeholder('Hukuk danışmanı tarafından hazırlanacak gizlilik politikası.') } }] },
   { title: 'Çerez politikası', slug: 'cerez-politikasi', template: 'LEGAL', publish: false, blocks: [{ type: 'RICH_TEXT', data: { body: placeholder('Kullanılan çerezler (zorunlu: oturum, güvenlik, çerez tercihi) ve süreleri.') } }] },
   { title: 'Kullanım koşulları', slug: 'kullanim-kosullari', template: 'LEGAL', publish: false, blocks: [{ type: 'RICH_TEXT', data: { body: placeholder('Hukuk danışmanı tarafından hazırlanacak kullanım koşulları.') } }] },
+  { title: 'Ön bilgilendirme formu', slug: 'on-bilgilendirme-formu', template: 'LEGAL', publish: false, blocks: [{ type: 'RICH_TEXT', data: { body: placeholder('Mesafeli Sözleşmeler Yönetmeliği kapsamında ön bilgilendirme formu (hukuk danışmanı hazırlayacak).') } }] },
+  { title: 'Mesafeli satış sözleşmesi', slug: 'mesafeli-satis-sozlesmesi', template: 'LEGAL', publish: false, blocks: [{ type: 'RICH_TEXT', data: { body: placeholder('Mesafeli satış sözleşmesi (hukuk danışmanı hazırlayacak).') } }] },
 ];
 
 const HEADER = ['hakkimizda', 'hizmetler', 'kurumsal-egitim', '/blog', 'iletisim'];

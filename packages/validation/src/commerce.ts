@@ -1,0 +1,249 @@
+import { z } from 'zod';
+import { pageQuerySchema, uuidSchema } from './common.js';
+
+/* ───────────── shared helpers ───────────── */
+
+const slug = z
+  .string()
+  .trim()
+  .min(1, 'Kısa ad gerekli.')
+  .max(200)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Yalnızca küçük harf, rakam ve tire kullanın.');
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null));
+/** Empty/null must be tried first: `z.coerce.date()` would turn null into 1970-01-01. */
+const optDate = z
+  .union([z.null(), z.literal(''), z.coerce.date()])
+  .optional()
+  .transform((v) => (v instanceof Date ? v : null));
+/** Money input in lira (e.g. 1499.90) → minor units (kuruş). */
+export const liraToMinor = z.coerce
+  .number({ error: 'Geçerli bir tutar girin.' })
+  .positive('Tutar sıfırdan büyük olmalı.')
+  .max(10_000_000)
+  .transform((v) => Math.round(v * 100));
+
+export const PROGRAM_KINDS = ['PROGRAM', 'WORKSHOP', 'SHORT_COURSE', 'CORPORATE', 'INDIVIDUAL'] as const;
+export const PROGRAM_KIND_LABELS: Record<(typeof PROGRAM_KINDS)[number], string> = {
+  PROGRAM: 'Program',
+  WORKSHOP: 'Atölye',
+  SHORT_COURSE: 'Kısa eğitim',
+  CORPORATE: 'Kurumsal',
+  INDIVIDUAL: 'Bireysel',
+};
+export const PROGRAM_DELIVERIES = ['SYNC', 'ASYNC', 'HYBRID'] as const;
+export const DELIVERY_LABELS: Record<(typeof PROGRAM_DELIVERIES)[number], string> = { SYNC: 'Canlı', ASYNC: 'Kendi hızında', HYBRID: 'Karma' };
+export const CATALOG_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+
+/* ───────────── catalog (admin) ───────────── */
+
+export const programUpsertSchema = z.object({
+  kind: z.enum(PROGRAM_KINDS).default('PROGRAM'),
+  delivery: z.enum(PROGRAM_DELIVERIES).default('SYNC'),
+  status: z.enum(CATALOG_STATUSES).default('DRAFT'),
+  title: z.string().trim().min(2, 'Başlık gerekli.').max(200),
+  slug,
+  summary: optText(500),
+  description: optText(20_000),
+  coverMediaId: uuidSchema.optional().nullable(),
+  durationMinutes: z.coerce.number().int().min(1).max(100_000).optional().nullable(),
+  level: optText(40),
+  seoTitle: optText(200),
+  seoDescription: optText(300),
+  /** Sellable product of the program. */
+  sku: z
+    .string()
+    .trim()
+    .min(2)
+    .max(60)
+    .regex(/^[A-Z0-9-]+$/, 'SKU yalnızca büyük harf, rakam ve tire içerebilir.'),
+  isPurchasable: z.boolean().default(true),
+  taxRateBp: z.coerce.number().int().min(0).max(10_000).default(2000),
+});
+export type ProgramUpsertInput = z.output<typeof programUpsertSchema>;
+
+export const cohortUpsertSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Dönem adı gerekli.').max(120),
+    capacity: z.coerce.number().int().min(1).max(100_000).optional().nullable(),
+    status: z.enum(['OPEN', 'CLOSED', 'CANCELLED']).default('OPEN'),
+    enrollmentOpensAt: optDate,
+    enrollmentClosesAt: optDate,
+    startsAt: optDate,
+    endsAt: optDate,
+  })
+  .refine((c) => !c.startsAt || !c.endsAt || c.endsAt >= c.startsAt, { path: ['endsAt'], message: 'Bitiş başlangıçtan önce olamaz.' })
+  .refine((c) => !c.enrollmentOpensAt || !c.enrollmentClosesAt || c.enrollmentClosesAt >= c.enrollmentOpensAt, {
+    path: ['enrollmentClosesAt'],
+    message: 'Kayıt kapanışı açılıştan önce olamaz.',
+  });
+export type CohortUpsertInput = z.output<typeof cohortUpsertSchema>;
+
+export const priceUpsertSchema = z
+  .object({
+    amount: liraToMinor,
+    cohortId: uuidSchema.optional().nullable(),
+    label: optText(80),
+    validFrom: optDate,
+    validTo: optDate,
+    isActive: z.boolean().default(true),
+  })
+  .refine((p) => !p.validFrom || !p.validTo || p.validTo > p.validFrom, { path: ['validTo'], message: 'Bitiş başlangıçtan sonra olmalı.' });
+export type PriceUpsertInput = z.output<typeof priceUpsertSchema>;
+
+export const programListQuerySchema = pageQuerySchema.extend({
+  status: z.enum(CATALOG_STATUSES).optional(),
+  kind: z.enum(PROGRAM_KINDS).optional(),
+});
+
+/* ───────────── coupons ───────────── */
+
+/** Coupon codes are ASCII; Turkish letters typed by buyers fold to their ASCII base (i/ı/İ → I). */
+const TR_FOLD: Record<string, string> = { ç: 'C', Ç: 'C', ğ: 'G', Ğ: 'G', ı: 'I', İ: 'I', i: 'I', ö: 'O', Ö: 'O', ş: 'S', Ş: 'S', ü: 'U', Ü: 'U' };
+export const normalizeCouponCode = (v: string) => v.replace(/\s+/g, '').replace(/[çÇğĞıİiöÖşŞüÜ]/g, (c) => TR_FOLD[c]!).toUpperCase();
+
+export const couponCodeSchema = z
+  .string()
+  .trim()
+  .min(3, 'Kupon kodu en az 3 karakter.')
+  .max(40)
+  .transform(normalizeCouponCode)
+  .pipe(z.string().regex(/^[A-Z0-9_-]+$/, 'Kupon kodu yalnızca harf, rakam, tire ve alt çizgi içerebilir.'));
+
+export const couponUpsertSchema = z
+  .object({
+    code: couponCodeSchema,
+    type: z.enum(['PERCENT', 'FIXED']),
+    /** PERCENT: 1–100; FIXED: lira (converted to minor). */
+    value: z.coerce.number().positive('Değer sıfırdan büyük olmalı.'),
+    maxRedemptions: z.coerce.number().int().min(1).optional().nullable(),
+    perUserLimit: z.coerce.number().int().min(1).optional().nullable(),
+    validFrom: optDate,
+    validTo: optDate,
+    productIds: z.array(uuidSchema).max(200).default([]),
+    isActive: z.boolean().default(true),
+  })
+  .refine((c) => c.type !== 'PERCENT' || (Number.isInteger(c.value) && c.value <= 100), { path: ['value'], message: 'Yüzde 1–100 arasında tam sayı olmalı.' })
+  .transform((c) => ({ ...c, value: c.type === 'FIXED' ? Math.round(c.value * 100) : c.value }));
+export type CouponUpsertInput = z.output<typeof couponUpsertSchema>;
+
+/* ───────────── cart & checkout ───────────── */
+
+export const cartAddSchema = z.object({
+  productId: uuidSchema,
+  cohortId: uuidSchema.optional().nullable(),
+  quantity: z.coerce.number().int().min(1).max(50).default(1),
+});
+export const cartUpdateSchema = z.object({ quantity: z.coerce.number().int().min(1).max(50) });
+export const cartCouponSchema = z.object({ code: couponCodeSchema });
+
+/** Turkish national id (TCKN) checksum. */
+export function isValidTckn(v: string): boolean {
+  if (!/^[1-9]\d{10}$/.test(v)) return false;
+  const d = [...v].map(Number);
+  const odd = d[0]! + d[2]! + d[4]! + d[6]! + d[8]!;
+  const even = d[1]! + d[3]! + d[5]! + d[7]!;
+  if ((((odd * 7 - even) % 10) + 10) % 10 !== d[9]) return false;
+  return d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10];
+}
+
+export const billingSchema = z
+  .object({
+    type: z.enum(['INDIVIDUAL', 'CORPORATE']),
+    fullName: z.string().trim().min(3, 'Ad soyad gerekli.').max(120),
+    email: z.email('Geçerli bir e-posta girin.').max(254).transform((v) => v.toLowerCase()),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ()-]{10,20}$/, 'Geçerli bir telefon numarası girin.'),
+    identityNumber: z.string().trim().optional(),
+    companyName: optText(200),
+    taxOffice: optText(120),
+    taxNumber: z.string().trim().optional(),
+    address: z.string().trim().min(10, 'Açık adres gerekli.').max(500),
+    city: z.string().trim().min(2, 'İl gerekli.').max(60),
+    district: optText(60),
+    zipCode: optText(10),
+    country: z.string().trim().min(2).max(60).default('Türkiye'),
+  })
+  .superRefine((b, ctx) => {
+    if (b.type === 'INDIVIDUAL' && !isValidTckn(b.identityNumber ?? ''))
+      ctx.addIssue({ code: 'custom', path: ['identityNumber'], message: 'Geçerli bir T.C. kimlik numarası girin.' });
+    if (b.type === 'CORPORATE') {
+      if (!b.companyName) ctx.addIssue({ code: 'custom', path: ['companyName'], message: 'Şirket unvanı gerekli.' });
+      if (!b.taxOffice) ctx.addIssue({ code: 'custom', path: ['taxOffice'], message: 'Vergi dairesi gerekli.' });
+      if (!/^\d{10}$/.test(b.taxNumber ?? '')) ctx.addIssue({ code: 'custom', path: ['taxNumber'], message: 'Vergi numarası 10 haneli olmalı.' });
+    }
+  });
+export type BillingInput = z.output<typeof billingSchema>;
+
+export const checkoutSchema = z.object({
+  billing: billingSchema,
+  /** Versions shown to the buyer; must equal the current ones. */
+  preInfoVersion: z.string().min(1).max(40),
+  distanceSalesVersion: z.string().min(1).max(40),
+  acceptPreInfo: z.literal(true, { error: 'Ön bilgilendirme formunu onaylamanız gerekiyor.' }),
+  acceptDistanceSales: z.literal(true, { error: 'Mesafeli satış sözleşmesini onaylamanız gerekiyor.' }),
+});
+export type CheckoutInput = z.output<typeof checkoutSchema>;
+
+/* ───────────── admin: orders, refunds, recovery ───────────── */
+
+export const ORDER_STATUSES = ['AWAITING_PAYMENT', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'CANCELLED', 'EXPIRED'] as const;
+export const ORDER_STATUS_LABELS: Record<(typeof ORDER_STATUSES)[number], string> = {
+  AWAITING_PAYMENT: 'Ödeme bekleniyor',
+  PAID: 'Ödendi',
+  PARTIALLY_REFUNDED: 'Kısmi iade',
+  REFUNDED: 'İade edildi',
+  CANCELLED: 'İptal',
+  EXPIRED: 'Süresi doldu',
+};
+export const ATTEMPT_STATUS_LABELS: Record<string, string> = {
+  CREATED: 'Oluşturuldu',
+  REDIRECTED: 'Ödeme sayfasında',
+  PROCESSING: 'Doğrulanıyor',
+  SUCCEEDED: 'Başarılı',
+  FAILED: 'Başarısız',
+  ABANDONED: 'Yarım bırakıldı',
+  CANCELLED: 'İptal',
+};
+
+export const orderListQuerySchema = pageQuerySchema.extend({
+  status: z.enum(ORDER_STATUSES).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  attention: z.coerce.boolean().optional(),
+});
+
+export const refundSchema = z.object({
+  reason: z.string().trim().min(3, 'İade nedeni gerekli.').max(500),
+  items: z
+    .array(z.object({ orderItemId: uuidSchema, amount: liraToMinor }))
+    .min(1, 'En az bir kalem seçin.')
+    .max(50),
+});
+export type RefundInput = z.output<typeof refundSchema>;
+
+export const RECOVERY_STATUSES = ['NEW', 'CONTACTED', 'RECOVERED', 'LOST', 'IGNORED'] as const;
+export const RECOVERY_STATUS_LABELS: Record<(typeof RECOVERY_STATUSES)[number], string> = {
+  NEW: 'Yeni',
+  CONTACTED: 'İletişime geçildi',
+  RECOVERED: 'Kazanıldı',
+  LOST: 'Kaybedildi',
+  IGNORED: 'Yok sayıldı',
+};
+export const recoveryActionSchema = z.object({ status: z.enum(RECOVERY_STATUSES), note: optText(1000) });
+export const abandonedQuerySchema = pageQuerySchema.extend({ status: z.enum(RECOVERY_STATUSES).optional() });
+
+export const invoiceUpdateSchema = z.object({
+  status: z.enum(['PENDING', 'ISSUED', 'FAILED']),
+  invoiceNumber: optText(60),
+});
+
+export const revenueQuerySchema = z.object({ from: z.coerce.date(), to: z.coerce.date() });

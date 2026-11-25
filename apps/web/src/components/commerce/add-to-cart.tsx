@@ -1,0 +1,72 @@
+'use client';
+
+import { Alert, Button } from '@cozomia/ui';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { api } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/errors';
+import { CART_CHANGED_EVENT, formatDate, formatTl, type PublicProgram } from '@/lib/commerce-types';
+
+/** Cohort choice + price + "add to cart". Availability is re-checked by the API on every step. */
+export function AddToCart({ program }: { program: PublicProgram }) {
+  const router = useRouter();
+  const options = program.cohorts;
+  const [cohortId, setCohortId] = useState<string | null>(options.find((c) => c.purchasable)?.id ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const selected = options.find((c) => c.id === cohortId) ?? null;
+  const price = options.length ? selected?.price : program.price;
+  const canBuy = Boolean(program.productId) && (options.length ? Boolean(selected?.purchasable) : program.purchasable);
+
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/cart/items', { method: 'POST', body: { productId: program.productId, cohortId, quantity: 1 } });
+      window.dispatchEvent(new Event(CART_CHANGED_EVENT));
+      router.push('/sepet');
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-5">
+      {options.length ? (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Dönem seçin</legend>
+          {options.map((c) => (
+            <label key={c.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-line p-3 has-[:checked]:border-ink has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+              <input type="radio" name="cohort" value={c.id} checked={cohortId === c.id} disabled={!c.purchasable} onChange={() => setCohortId(c.id)} className="mt-1 accent-[var(--cz-ink)]" />
+              <span className="grid gap-0.5 text-sm">
+                <span className="font-medium">{c.name}</span>
+                <span className="text-muted">
+                  {c.startsAt ? formatDate(c.startsAt) : 'Tarih yakında'}
+                  {c.seatsLeft !== null ? ` · ${c.seatsLeft ? `${c.seatsLeft} kontenjan` : 'Kontenjan doldu'}` : ''}
+                </span>
+                {!c.purchasable && c.seatsLeft !== 0 ? <span className="text-muted">Kayıtlar kapalı</span> : null}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+
+      {price ? (
+        <p className="flex items-baseline gap-3">
+          <span className="font-display text-4xl tabular-nums">{formatTl(price.amountMinor)}</span>
+          {'regularMinor' in price && typeof price.regularMinor === 'number' ? <s className="text-muted tabular-nums">{formatTl(price.regularMinor)}</s> : null}
+          {price.label ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs">{price.label}</span> : null}
+        </p>
+      ) : (
+        <p className="text-muted">Fiyat bilgisi yakında.</p>
+      )}
+      <p className="-mt-3 text-xs text-muted">KDV dahil.</p>
+
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <Button size="lg" onClick={add} loading={busy} disabled={!canBuy} data-track="cta" data-track-label="Sepete ekle">
+        {canBuy ? 'Sepete ekle' : 'Şu anda kayıt alınmıyor'}
+      </Button>
+    </div>
+  );
+}

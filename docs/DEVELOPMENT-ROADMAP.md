@@ -51,15 +51,17 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Anonymous → authenticated identity linking (scenario 17), CRM timeline tests (16); form submissions → contact + lead + consent record (closes D12)
 - [ ] Deferred (ADR-028): monthly partitions, daily rollup tables, GeoIP (needs MaxMind licence, D-11), program filter on funnels (needs Phase 3/4 catalog), drag-and-drop on the leads board
 
-## Phase 3 — E-commerce & payments
-- [ ] Products, prices, coupons, cohorts with capacity
-- [ ] Cart (anonymous → user merge), checkout with billing info, distance-sales/pre-info acceptance
-- [ ] Orders, payments, attempts, events; iyzico Checkout Form adapter (sandbox)
-- [ ] Callback + retrieve + verification, idempotent state machine, outbox → enrollment/CRM/notification
-- [ ] Reconciler job, abandoned-checkout screen with recovery workflow
-- [ ] Refunds (full/partial per item), admin payment screens, revenue report
-- [ ] `InvoiceProvider` interface (provider TBD)
-- [ ] Tests: success, failure, abandon, retry, duplicate callback, late success, refund (scenarios 6–10)
+## Phase 3 — E-commerce & payments ✅ implemented 2026-11-25
+- [x] Programs (minimal, ADR-007) + products, prices (cohort-specific, validity windows, early-bird), coupons (percent/fixed, limits, product scope), cohorts with capacity and enrollment windows
+- [x] Cart (anonymous cookie → user merge on login), live re-pricing and availability per line
+- [x] Checkout with billing info (individual TCKN encrypted at rest / corporate tax no), pre-information + distance-sales acceptance with versions, seat hold until `ORDER_HOLD_MINUTES`
+- [x] Orders, payments, attempts, append-only payment events; iyzico Checkout Form adapter (REST, IYZWSv2) + local fake provider
+- [x] Callback → server-side retrieve + verification (signature, amount, currency, basket, conversation), row-locked idempotent state machine, outbox → enrollment / CRM / e-mail / invoice
+- [x] Reconciler (backoff, abandon after timeout, late-success re-check, order expiry), abandoned-checkout screen with recovery statuses and notes
+- [x] Refunds (full/partial per item, enrollment revoked when an item is fully refunded), admin order screens with re-verify, revenue report
+- [x] `InvoiceProvider` interface; manual provider (finance marks e-Arşiv invoices issued) until D-13 is chosen
+- [x] Tests: success, failure, abandon, retry, duplicate callback, late success, refund, tamper, capacity, coupons, free order, cart merge (scenarios 6–10)
+- [ ] Owner/external: iyzico sandbox run (DEPLOYMENT.md §7a), live merchant keys, legal texts for the pre-information form and distance-sales contract, e-Arşiv provider
 
 ## Phase 4 — LMS
 - [ ] Program builder, curriculum tree editor (modules/lessons drag-reorder), materials, prerequisites, availability rules

@@ -34,6 +34,7 @@ export interface RequestOptions {
   body?: unknown;
   /** Skip the automatic refresh-and-retry (auth endpoints). */
   noRefresh?: boolean;
+  headers?: Record<string, string>;
 }
 
 /**
@@ -49,6 +50,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
         accept: 'application/json',
         ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
         [CSRF_HEADER]: decodeURIComponent(readCookie(COOKIES.csrf) ?? ''),
+        ...options.headers,
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });

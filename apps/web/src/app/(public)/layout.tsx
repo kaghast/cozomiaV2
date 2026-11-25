@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CartLink } from '@/components/commerce/cart-view';
 import { AccountMenu } from '@/components/site/account-menu';
 import { ConsentBanner, ConsentSettingsLink } from '@/components/site/consent-banner';
 import { MobileNav } from '@/components/site/mobile-nav';
@@ -42,6 +43,7 @@ export default async function PublicLayout({ children }: { children: React.React
             </nav>
           ) : null}
           <div className="flex items-center gap-2">
+            <CartLink />
             <div className="hidden items-center gap-2 sm:flex">
               <AccountMenu />
             </div>

@@ -25,6 +25,8 @@ const DEFAULT_SETTINGS: Record<string, unknown> = {
   'site.currency': 'TRY',
   'privacy.policyVersion': '2026-01',
   'payments.abandonTimeoutMinutes': 30,
+  /** Versions of the pre-information form and distance sales contract shown at checkout. */
+  'commerce.legalVersions': { preInfo: '2026-11-taslak', distanceSales: '2026-11-taslak' },
 };
 
 export async function seed(db: DbClient, adminEmail?: string): Promise<void> {

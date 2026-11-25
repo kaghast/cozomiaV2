@@ -14,6 +14,7 @@ import { RedisThrottlerStorage } from './common/throttle/redis-throttler.storage
 import { ClientIpThrottlerGuard } from './common/throttle/throttler.guard.js';
 import { AnalyticsModule, AnalyticsWorkerModule } from './modules/analytics/analytics.module.js';
 import { CmsModule, CmsWorkerModule } from './modules/cms/cms.module.js';
+import { CommerceModule, CommerceWorkerModule } from './modules/commerce/commerce.module.js';
 import { CrmModule } from './modules/crm/crm.module.js';
 import { AuthGuard, IdentityModule } from './modules/identity/index.js';
 import { SystemCoreModule, SystemModule } from './modules/system/index.js';
@@ -50,6 +51,7 @@ export class AppModule {
         CmsModule,
         CrmModule,
         AnalyticsModule,
+        CommerceModule,
       ],
       providers: [
         // Order matters: rate limiting runs before authentication.
@@ -69,7 +71,7 @@ export class WorkerModule {
   static forRoot(config: AppConfig, logger: Logger): DynamicModule {
     return {
       module: WorkerModule,
-      imports: [...coreImports(config, logger), SystemCoreModule, CmsWorkerModule, AnalyticsWorkerModule],
+      imports: [...coreImports(config, logger), SystemCoreModule, CmsWorkerModule, AnalyticsWorkerModule, CommerceWorkerModule],
     };
   }
 }

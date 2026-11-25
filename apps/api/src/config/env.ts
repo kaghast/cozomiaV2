@@ -62,6 +62,19 @@ export const envSchema = z
     /** Raw web analytics (sessions + events) are deleted after this many days (SECURITY.md §retention: 13 months). */
     ANALYTICS_RETENTION_DAYS: z.coerce.number().int().min(30).default(395),
 
+    /** AES-256-GCM key (base64, 32 bytes) for personal data at rest (TCKN, provider tokens). */
+    DATA_ENCRYPTION_KEY: z.string().optional(),
+
+    /** `fake` = local test payment page (never in production); `disabled` = site live, online payment not yet. */
+    PAYMENT_PROVIDER: z.enum(['iyzico', 'fake', 'disabled']).default('fake'),
+    IYZICO_API_KEY: z.string().optional(),
+    IYZICO_SECRET_KEY: z.string().optional(),
+    IYZICO_BASE_URL: z.url().default('https://sandbox-api.iyzipay.com'),
+    /** Seat hold: an unpaid order expires after this many minutes. */
+    ORDER_HOLD_MINUTES: z.coerce.number().int().min(5).max(24 * 60).default(30),
+    /** A checkout left on the provider page becomes ABANDONED after this (if reconciliation finds no payment). */
+    PAYMENT_ABANDON_MINUTES: z.coerce.number().int().min(5).max(24 * 60).default(30),
+
     OPENAPI_ENABLED: bool.default(true),
     SEED_ADMIN_EMAIL: z.string().optional(),
   })
@@ -71,11 +84,20 @@ export const envSchema = z
         ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'required in production' });
       if (env.MAIL_TRANSPORT !== 'smtp')
         ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'must be smtp in production' });
+      if (env.PAYMENT_PROVIDER === 'fake')
+        ctx.addIssue({ code: 'custom', path: ['PAYMENT_PROVIDER'], message: 'must be iyzico (or disabled) in production' });
+      if (!env.DATA_ENCRYPTION_KEY)
+        ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'required in production' });
     }
     if (env.STORAGE_DRIVER === 's3') {
       for (const k of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_BASE_URL'] as const)
         if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when STORAGE_DRIVER=s3' });
     }
+    if (env.DATA_ENCRYPTION_KEY && Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64').length !== 32)
+      ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'must be 32 bytes, base64 encoded (openssl rand -base64 32)' });
+    if (env.PAYMENT_PROVIDER === 'iyzico')
+      for (const k of ['IYZICO_API_KEY', 'IYZICO_SECRET_KEY'] as const)
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when PAYMENT_PROVIDER=iyzico' });
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL)
       ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'required when MAIL_TRANSPORT=smtp' });
   });

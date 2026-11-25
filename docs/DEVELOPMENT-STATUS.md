@@ -4,8 +4,8 @@ Last updated: 2026-11-25
 
 ## Current stage
 
-**Phase 2 — CRM & analytics: implemented and verified locally** (2026-11-25). Phase 0 and Phase 1A were completed earlier the same day.
-Next: Phase 3 (e-commerce & payments) or Phase 1B (remaining CMS collections) — owner's call.
+**Phase 3 — E-commerce & payments: implemented and verified locally** (2026-11-25), on branch `phase-3-commerce` (built on `phase-2-crm-analytics`; neither is merged into `main` yet, and the repository has no git remote).
+Next: Phase 4 (LMS) — or Phase 1B — owner's call. Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
 ## Verified
@@ -13,14 +13,16 @@ Still not done: first deploy to a real Coolify server.
 | Check | Result |
 |---|---|
 | `build`, `typecheck`, `lint` (all packages) | ✅ |
-| Tests | ✅ 72 passing — API 56 (incl. 15 CMS, 14 CRM/analytics, 3 realtime), validation 13, shared 3 |
-| Browser, local API + web | ✅ consent → tracker → **Canlı ziyaretçiler** updates live without reload (page, utm source, device); **Web analitiği** traffic report + conversion funnel with source/device filters; no console errors. CRM screens are covered by API integration tests; not re-walked in the browser in this pass |
-| Realtime auth | ✅ anonymous and non-`analytics.read` sockets refused; logged-out session disconnected on revalidation (tests) |
-| Docker images / Coolify deploy | ⚠️ not run (no Docker on this machine); CI builds images |
-| S3 storage driver | ⚠️ implemented, not run against a real bucket (local driver used) |
-| Worker + real Redis | ⚠️ not run (inline job mode + in-memory presence used); Redis presence code path untested locally |
+| Tests | ✅ 91 passing — API 72 (incl. 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 16, shared 3 |
+| Scenarios 6–10 | ✅ success, failure + retry, abandon + seat release, late success, duplicate callback, refund (partial/full), tampered response, capacity, coupons, free order, cart merge |
+| Browser, local API + web (fake provider) | ✅ admin creates a program, cohort (capacity 12) and price → `/egitimler` lists it → cart (KDV shown) → checkout with billing + contracts → test payment page: declined → result page with bank message → "Tekrar dene" → success → result page, cart cleared; admin order detail with both attempts and the full event log; revenue report; abandoned list excludes the recovered order |
+| iyzico sandbox | ⚠️ **not run** (no credentials) — adapter and signature scheme unverified against the real API |
+| Docker images / Coolify deploy | ⚠️ not run (no Docker on this machine) |
+| Worker + real Redis | ⚠️ not run (inline jobs; reconciler runs in the api process locally) |
 
-Critical scenarios covered: 1, 2, 16, 17, 18.
+Critical scenarios covered: 1, 2, 6–10, 16, 17, 18.
+
+Bugs found and fixed during Phase 3 (pre-existing): every timestamp was stored shifted by the DB session time zone (local Postgres runs Europe/Istanbul; now pinned to UTC — **local dev data written before this fix is off by 3 hours**); the outbox dispatcher's 5 s transaction timeout was too short for batches with handlers (now 60 s, batch 20).
 
 ## Decisions needed from the project owner
 
@@ -29,9 +31,12 @@ Critical scenarios covered: 1, 2, 16, 17, 18.
 3. **Legal texts**: KVKK notice (published, marked draft), privacy policy, cookie policy, terms (drafts) — need counsel.
 4. **Object storage**: keep local volume storage on the Coolify host, or choose an S3-compatible provider/CDN.
 5. **Notification e-mail** for form submissions (set per form in Yönetim → Site ayarları), plus SMTP provider.
-6. **MaxMind GeoLite2 licence key** (free account) if country/city in analytics is wanted (D-11). Until then no location data is collected.
-7. **Analytics retention** (default 13 months raw data) — confirm with counsel together with the cookie policy.
-8. Still open: Coolify server/domains, backup bucket + age key, video provider (ADR-012), invoicing (e-Arşiv).
+6. **iyzico**: sandbox keys for the staging test run, then the live merchant account (needs the company documents and published legal pages).
+7. **Legal texts for checkout**: pre-information form (`/on-bilgilendirme-formu`) and distance-sales contract (`/mesafeli-satis-sozlesmesi`) are seeded as drafts; publish them and bump the `commerce.legalVersions` setting (database row, no editor yet — D26) when counsel delivers.
+8. **e-Arşiv / invoicing provider** (D-13) — until then finance marks invoices issued by hand on each order.
+9. **MaxMind GeoLite2 licence key** (free account) if country/city in analytics is wanted (D-11). Until then no location data is collected.
+10. **Analytics retention** (default 13 months raw data) — confirm with counsel together with the cookie policy.
+11. Still open: Coolify server/domains, backup bucket + age key, video provider (ADR-012), invoicing (e-Arşiv).
 
 ## How to run locally
 
@@ -63,3 +68,7 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D21 | Socket.IO without Redis adapter (`/agent` polls shared presence) | add `@socket.io/redis-adapter` with chat in Phase 5 |
 | D22 | ICU `tr-TR` collation applies only to freshly initialized databases (compose `POSTGRES_INITDB_ARGS`) | production volume is created fresh; an older dev volume must be recreated (`pnpm db:local` creates ICU databases only when missing) |
 | D23 | Funnel has no program filter | Phase 3/4 (catalog exists then) |
+| D24 | Programs are single-language with a plain-text description | Phase 4 program builder (rich text, translations) |
+| D25 | Program seats are one per buyer (no multi-seat corporate purchase in the cart) | corporate sales stay manual via CRM leads; revisit with Phase 4 |
+| D26 | Legal-version strings are a database setting without an editor | small admin field when the legal texts arrive |
+| D27 | No e-mail for failed/abandoned payments to the buyer (staff follow up from the abandoned list) | Phase 5 notification center |

@@ -1,0 +1,258 @@
+import { type CohortUpsertInput, type PriceUpsertInput, type ProgramUpsertInput } from '@cozomia/validation';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@cozomia/database';
+import { AppException } from '../../common/http/app-exception.js';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { type MediaDto, MediaService } from '../cms/media.service.js';
+import { RevalidateService } from '../cms/revalidate.service.js';
+import { AuditService, pageMeta } from '../system/index.js';
+
+type Tx = Prisma.TransactionClient | PrismaService;
+
+/** Seats in use: live enrollments + seats held by unpaid, unexpired orders. */
+export async function seatsTaken(tx: Tx, cohortIds: string[], now = new Date(), excludeOrderId?: string): Promise<Map<string, number>> {
+  if (!cohortIds.length) return new Map();
+  const rows = await tx.$queryRaw<{ cohort_id: string; n: bigint }[]>`
+    SELECT cohort_id, sum(n)::bigint AS n FROM (
+      SELECT e.cohort_id, count(*) AS n FROM enrollments e
+      WHERE e.cohort_id = ANY(${cohortIds}::uuid[]) AND e.status IN ('ACTIVE', 'COMPLETED') GROUP BY e.cohort_id
+      UNION ALL
+      SELECT oi.cohort_id, sum(oi.quantity) AS n FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE oi.cohort_id = ANY(${cohortIds}::uuid[]) AND o.status = 'AWAITING_PAYMENT' AND o.expires_at > ${now}
+        ${excludeOrderId ? Prisma.sql`AND o.id <> ${excludeOrderId}::uuid` : Prisma.empty}
+      GROUP BY oi.cohort_id
+    ) t GROUP BY cohort_id`;
+  return new Map(rows.map((r) => [r.cohort_id, Number(r.n)]));
+}
+
+export function cohortOpen(c: { status: string; enrollmentOpensAt: Date | null; enrollmentClosesAt: Date | null }, now = new Date()) {
+  return c.status === 'OPEN' && (!c.enrollmentOpensAt || c.enrollmentOpensAt <= now) && (!c.enrollmentClosesAt || c.enrollmentClosesAt >= now);
+}
+
+/** Currently valid price: cohort-specific first, then the lowest (e.g. an early-bird price). */
+export function currentPrice<P extends { cohortId: string | null; amountMinor: number; isActive: boolean; validFrom: Date | null; validTo: Date | null }>(prices: P[], cohortId: string | null, now = new Date()): P | null {
+  const valid = prices.filter((p) => p.isActive && (!p.validFrom || p.validFrom <= now) && (!p.validTo || p.validTo > now) && (p.cohortId === null || p.cohortId === cohortId));
+  valid.sort((a, b) => Number(b.cohortId !== null) - Number(a.cohortId !== null) || a.amountMinor - b.amountMinor);
+  return valid[0] ?? null;
+}
+
+const programInclude = {
+  product: { include: { prices: { orderBy: { createdAt: 'asc' } } } },
+  cohorts: { orderBy: [{ startsAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }] },
+} satisfies Prisma.ProgramInclude;
+
+@Injectable()
+export class CatalogService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly media: MediaService,
+    private readonly revalidate: RevalidateService,
+  ) {}
+
+  private covers(rows: { coverMediaId: string | null }[]) {
+    return this.media.resolveMany(rows.flatMap((r) => (r.coverMediaId ? [r.coverMediaId] : [])));
+  }
+
+  /* ───────────── admin ───────────── */
+
+  async list(q: { page: number; pageSize: number; q?: string; status?: string; kind?: string }) {
+    const where: Prisma.ProgramWhereInput = {
+      deletedAt: null,
+      ...(q.status ? { status: q.status as 'DRAFT' } : {}),
+      ...(q.kind ? { kind: q.kind as 'PROGRAM' } : {}),
+      ...(q.q ? { OR: [{ title: { contains: q.q, mode: 'insensitive' } }, { product: { sku: { contains: q.q, mode: 'insensitive' } } }] } : {}),
+    };
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.program.count({ where }),
+      this.prisma.program.findMany({ where, orderBy: { updatedAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: programInclude }),
+    ]);
+    const taken = await seatsTaken(this.prisma, rows.flatMap((r) => r.cohorts.map((c) => c.id)));
+    const covers = await this.covers(rows);
+    return { data: rows.map((r) => this.adminView(r, taken, covers)), meta: pageMeta(q, total) };
+  }
+
+  async get(id: string) {
+    const p = await this.prisma.program.findFirst({ where: { id, deletedAt: null }, include: programInclude });
+    if (!p) throw AppException.notFound('Program bulunamadı.');
+    return this.adminView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p]));
+  }
+
+  async create(input: ProgramUpsertInput, actorId: string) {
+    const program = await this.prisma.$transaction(async (tx) => {
+      await this.assertUnique(tx, input);
+      const p = await tx.program.create({ data: { ...this.programData(input), publishedAt: input.status === 'PUBLISHED' ? new Date() : null } });
+      await tx.product.create({ data: { type: 'PROGRAM_SEAT', sku: input.sku, name: input.title, programId: p.id, isActive: input.isPurchasable, taxRateBp: input.taxRateBp } });
+      await this.audit.record({ actorUserId: actorId, action: 'catalog.program.create', entityType: 'program', entityId: p.id, after: input }, tx);
+      return p;
+    });
+    await this.revalidate.trigger('catalog');
+    return this.get(program.id);
+  }
+
+  async update(id: string, input: ProgramUpsertInput, actorId: string) {
+    const before = await this.get(id);
+    await this.prisma.$transaction(async (tx) => {
+      await this.assertUnique(tx, input, id);
+      await tx.program.update({
+        where: { id },
+        data: { ...this.programData(input), ...(input.status === 'PUBLISHED' && before.status !== 'PUBLISHED' ? { publishedAt: new Date() } : {}) },
+      });
+      await tx.product.upsert({
+        where: { programId: id },
+        create: { type: 'PROGRAM_SEAT', sku: input.sku, name: input.title, programId: id, isActive: input.isPurchasable, taxRateBp: input.taxRateBp },
+        update: { sku: input.sku, name: input.title, isActive: input.isPurchasable, taxRateBp: input.taxRateBp },
+      });
+      await this.audit.record({ actorUserId: actorId, action: 'catalog.program.update', entityType: 'program', entityId: id, before, after: input }, tx);
+    });
+    await this.revalidate.trigger('catalog');
+    return this.get(id);
+  }
+
+  async remove(id: string, actorId: string) {
+    const p = await this.get(id);
+    const sold = await this.prisma.orderItem.count({ where: { product: { programId: id } } });
+    // Sold programs are archived (orders keep their snapshots); unsold drafts are soft-deleted.
+    await this.prisma.$transaction(async (tx) => {
+      if (sold) await tx.program.update({ where: { id }, data: { status: 'ARCHIVED' } });
+      else await tx.program.update({ where: { id }, data: { deletedAt: new Date(), slug: `${p.slug}-silindi-${Date.now()}` } });
+      await tx.product.updateMany({ where: { programId: id }, data: { isActive: false, ...(sold ? {} : { deletedAt: new Date(), sku: `${p.product?.sku ?? 'X'}-DEL-${Date.now()}` }) } });
+      await this.audit.record({ actorUserId: actorId, action: sold ? 'catalog.program.archive' : 'catalog.program.delete', entityType: 'program', entityId: id, before: p }, tx);
+    });
+    await this.revalidate.trigger('catalog');
+    return { archived: Boolean(sold) };
+  }
+
+  async addCohort(programId: string, input: CohortUpsertInput, actorId: string) {
+    await this.get(programId);
+    const c = await this.prisma.programCohort.create({ data: { ...input, programId } });
+    await this.audit.record({ actorUserId: actorId, action: 'catalog.cohort.create', entityType: 'cohort', entityId: c.id, after: input });
+    await this.revalidate.trigger('catalog');
+    return c;
+  }
+
+  async updateCohort(id: string, input: CohortUpsertInput, actorId: string) {
+    const before = await this.prisma.programCohort.findUnique({ where: { id } });
+    if (!before) throw AppException.notFound('Dönem bulunamadı.');
+    if (input.capacity) {
+      const taken = (await seatsTaken(this.prisma, [id])).get(id) ?? 0;
+      if (input.capacity < taken) throw AppException.conflict(`Kapasite dolu koltuk sayısının (${taken}) altına indirilemez.`);
+    }
+    const c = await this.prisma.programCohort.update({ where: { id }, data: input });
+    await this.audit.record({ actorUserId: actorId, action: 'catalog.cohort.update', entityType: 'cohort', entityId: id, before, after: input });
+    await this.revalidate.trigger('catalog');
+    return c;
+  }
+
+  async removeCohort(id: string, actorId: string) {
+    const used = (await this.prisma.orderItem.count({ where: { cohortId: id } })) + (await this.prisma.enrollment.count({ where: { cohortId: id } }));
+    if (used) throw AppException.conflict('Bu dönemde sipariş veya kayıt var; silmek yerine kapatın ya da iptal edin.');
+    await this.prisma.programCohort.delete({ where: { id } });
+    await this.audit.record({ actorUserId: actorId, action: 'catalog.cohort.delete', entityType: 'cohort', entityId: id });
+    await this.revalidate.trigger('catalog');
+  }
+
+  async addPrice(programId: string, input: PriceUpsertInput, actorId: string) {
+    const p = await this.get(programId);
+    if (!p.product) throw AppException.conflict('Programın ürün kaydı yok.');
+    if (input.cohortId && !p.cohorts.some((c) => c.id === input.cohortId)) throw AppException.badRequest('VALIDATION_FAILED', 'Dönem bu programa ait değil.');
+    const { amount, ...rest } = input;
+    const price = await this.prisma.price.create({ data: { ...rest, amountMinor: amount, productId: p.product.id } });
+    await this.audit.record({ actorUserId: actorId, action: 'catalog.price.create', entityType: 'price', entityId: price.id, after: input });
+    await this.revalidate.trigger('catalog');
+    return price;
+  }
+
+  /** Prices are immutable once created (orders reference them); only activity and validity change. */
+  async updatePrice(id: string, input: { isActive: boolean; validTo?: Date | null }, actorId: string) {
+    const before = await this.prisma.price.findUnique({ where: { id } });
+    if (!before) throw AppException.notFound('Fiyat bulunamadı.');
+    const p = await this.prisma.price.update({ where: { id }, data: { isActive: input.isActive, ...(input.validTo !== undefined ? { validTo: input.validTo } : {}) } });
+    await this.audit.record({ actorUserId: actorId, action: 'catalog.price.update', entityType: 'price', entityId: id, before, after: input });
+    await this.revalidate.trigger('catalog');
+    return p;
+  }
+
+  /* ───────────── public ───────────── */
+
+  async publicList(q: { kind?: string }) {
+    const rows = await this.prisma.program.findMany({
+      where: { status: 'PUBLISHED', deletedAt: null, ...(q.kind ? { kind: q.kind as 'PROGRAM' } : {}) },
+      orderBy: [{ publishedAt: 'desc' }],
+      include: programInclude,
+      take: 200,
+    });
+    const taken = await seatsTaken(this.prisma, rows.flatMap((r) => r.cohorts.map((c) => c.id)));
+    const covers = await this.covers(rows);
+    return rows.map((r) => {
+      const v = this.publicView(r, taken, covers);
+      const { description: _d, ...card } = v;
+      return card;
+    });
+  }
+
+  async publicBySlug(slug: string) {
+    const p = await this.prisma.program.findFirst({ where: { slug, status: 'PUBLISHED', deletedAt: null }, include: programInclude });
+    if (!p) return null;
+    return this.publicView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p]));
+  }
+
+  /* ───────────── helpers ───────────── */
+
+  private programData(input: ProgramUpsertInput) {
+    const { sku: _s, isPurchasable: _i, taxRateBp: _t, ...data } = input;
+    return data;
+  }
+
+  private async assertUnique(tx: Prisma.TransactionClient, input: ProgramUpsertInput, id?: string) {
+    if (await tx.program.count({ where: { slug: input.slug, ...(id ? { id: { not: id } } : {}) } })) throw AppException.conflict('Bu kısa ad başka bir programda kullanılıyor.');
+    if (await tx.product.count({ where: { sku: input.sku, ...(id ? { NOT: { programId: id } } : {}) } })) throw AppException.conflict('Bu SKU başka bir üründe kullanılıyor.');
+  }
+
+  private adminView(p: Prisma.ProgramGetPayload<{ include: typeof programInclude }>, taken: Map<string, number>, covers: Record<string, MediaDto>) {
+    return { ...p, cover: p.coverMediaId ? (covers[p.coverMediaId] ?? null) : null, cohorts: p.cohorts.map((c) => ({ ...c, seatsTaken: taken.get(c.id) ?? 0 })) };
+  }
+
+  private publicView(p: Prisma.ProgramGetPayload<{ include: typeof programInclude }>, taken: Map<string, number>, covers: Record<string, MediaDto>) {
+    const now = new Date();
+    const prices = p.product?.isActive && !p.product.deletedAt ? p.product.prices : [];
+    const cohorts = p.cohorts
+      .filter((c) => c.status !== 'CANCELLED' && (!c.endsAt || c.endsAt > now))
+      .map((c) => {
+        const price = currentPrice(prices, c.id, now);
+        const seatsLeft = c.capacity === null ? null : Math.max(0, c.capacity - (taken.get(c.id) ?? 0));
+        const regular = prices.filter((x) => x.isActive && (x.cohortId === null || x.cohortId === c.id)).reduce((m, x) => Math.max(m, x.amountMinor), 0);
+        return {
+          id: c.id,
+          name: c.name,
+          startsAt: c.startsAt,
+          endsAt: c.endsAt,
+          enrollmentClosesAt: c.enrollmentClosesAt,
+          seatsLeft,
+          price: price ? { id: price.id, amountMinor: price.amountMinor, currency: price.currency, label: price.label, validTo: price.validTo, regularMinor: regular > price.amountMinor ? regular : null } : null,
+          purchasable: Boolean(price) && cohortOpen(c, now) && seatsLeft !== 0,
+        };
+      });
+    const noCohortPrice = p.cohorts.length ? null : currentPrice(prices, null, now);
+    const fromMinor = Math.min(...[...cohorts.filter((c) => c.price).map((c) => c.price!.amountMinor), ...(noCohortPrice ? [noCohortPrice.amountMinor] : [])]);
+    return {
+      id: p.id,
+      kind: p.kind,
+      delivery: p.delivery,
+      title: p.title,
+      slug: p.slug,
+      summary: p.summary,
+      description: p.description,
+      durationMinutes: p.durationMinutes,
+      level: p.level,
+      seoTitle: p.seoTitle,
+      seoDescription: p.seoDescription,
+      cover: p.coverMediaId ? (covers[p.coverMediaId] ?? null) : null,
+      productId: p.product && p.product.isActive && !p.product.deletedAt ? p.product.id : null,
+      cohorts,
+      price: noCohortPrice ? { id: noCohortPrice.id, amountMinor: noCohortPrice.amountMinor, currency: noCohortPrice.currency, label: noCohortPrice.label } : null,
+      fromMinor: Number.isFinite(fromMinor) ? fromMinor : null,
+      purchasable: p.cohorts.length ? cohorts.some((c) => c.purchasable) : Boolean(noCohortPrice && p.product?.isActive),
+    };
+  }
+}

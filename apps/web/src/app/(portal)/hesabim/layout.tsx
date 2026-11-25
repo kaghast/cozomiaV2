@@ -16,6 +16,12 @@ export default async function PortalLayout({ children }: { children: React.React
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
           <Wordmark />
           <nav aria-label="Hesap" className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/hesabim">Hesabım</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/hesabim/siparisler">Siparişlerim</Link>
+            </Button>
             {me.isStaff ? (
               <Button asChild variant="ghost" size="sm">
                 <Link href="/yonetim">{t('admin')}</Link>

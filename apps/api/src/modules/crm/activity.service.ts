@@ -34,6 +34,13 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   NOTE_ADDED: 'Not eklendi',
   TASK_COMPLETED: 'Görev tamamlandı',
   VISITOR_LINKED: 'Web ziyaretleri hesabıyla eşleşti',
+  ORDER_PLACED: 'Sipariş oluşturdu',
+  CHECKOUT_STARTED: 'Ödeme sayfasına gitti',
+  ORDER_PAID: 'Ödeme yaptı',
+  PAYMENT_FAILED: 'Ödeme başarısız oldu',
+  CHECKOUT_ABANDONED: 'Ödemeyi yarım bıraktı',
+  ORDER_REFUNDED: 'İade yapıldı',
+  ENROLLED: 'Programa kaydoldu',
   page_view: 'Sayfa görüntüledi',
   cta_click: 'Butona tıkladı',
 };

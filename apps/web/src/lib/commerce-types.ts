@@ -1,0 +1,84 @@
+import { type MediaDto } from './cms-types';
+
+export interface PublicCohort {
+  id: string;
+  name: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  enrollmentClosesAt: string | null;
+  seatsLeft: number | null;
+  price: { id: string; amountMinor: number; currency: string; label: string | null; validTo: string | null; regularMinor: number | null } | null;
+  purchasable: boolean;
+}
+
+export interface PublicProgram {
+  id: string;
+  kind: 'PROGRAM' | 'WORKSHOP' | 'SHORT_COURSE' | 'CORPORATE' | 'INDIVIDUAL';
+  delivery: 'SYNC' | 'ASYNC' | 'HYBRID';
+  title: string;
+  slug: string;
+  summary: string | null;
+  description?: string | null;
+  durationMinutes: number | null;
+  level: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  cover: MediaDto | null;
+  productId: string | null;
+  cohorts: PublicCohort[];
+  price: { id: string; amountMinor: number; currency: string; label: string | null } | null;
+  fromMinor: number | null;
+  purchasable: boolean;
+}
+
+export interface CartLine {
+  itemId: string;
+  productId: string;
+  cohortId: string | null;
+  name: string;
+  programSlug: string | null;
+  cohortName: string | null;
+  startsAt: string | null;
+  unitMinor: number;
+  quantity: number;
+  subtotalMinor: number;
+  discountMinor: number;
+  totalMinor: number;
+  issue: string | null;
+}
+
+export interface CartDto {
+  id: string | null;
+  items: CartLine[];
+  coupon: { code: string; type: 'PERCENT' | 'FIXED'; value: number; valid: boolean; reason: string | null } | null;
+  totals: { subtotalMinor: number; discountMinor: number; taxMinor: number; totalMinor: number; couponIneligible: boolean };
+  legal: { preInfo: string; distanceSales: string };
+}
+
+export interface BuyerOrder {
+  id: string;
+  number: string;
+  status: 'AWAITING_PAYMENT' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
+  placedAt: string;
+  paidAt: string | null;
+  expiresAt: string;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  couponCode: string | null;
+  items: { id: string; name: string; quantity: number; unitPriceMinor: number; discountMinor: number; totalMinor: number; refundedMinor: number }[];
+  lastAttempt?: { status: string; failureMessage: string | null; cardFamily: string | null; cardLastFour: string | null } | null;
+  payable?: boolean;
+}
+
+const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+export const formatTl = (minor: number) => tl.format(minor / 100);
+
+export const KIND_LABEL: Record<PublicProgram['kind'], string> = { PROGRAM: 'Program', WORKSHOP: 'Atölye', SHORT_COURSE: 'Kısa eğitim', CORPORATE: 'Kurumsal', INDIVIDUAL: 'Bireysel' };
+export const DELIVERY_LABEL: Record<PublicProgram['delivery'], string> = { SYNC: 'Canlı', ASYNC: 'Kendi hızında', HYBRID: 'Karma' };
+
+export const formatDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' }).format(new Date(iso)) : null);
+
+/** Lets the header cart badge refresh after cart changes. */
+export const CART_CHANGED_EVENT = 'cz:cart-changed';

@@ -47,6 +47,8 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
    | `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | 32+ random chars |
    | `JWT_SECRET`, `INTERNAL_API_TOKEN` | `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
    | `HASH_PEPPER` | 16+ random chars (never change after go-live: pseudonymized hashes depend on it) |
+   | `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32` — encrypts TCKN and payment tokens; **back it up separately from the database** (losing it makes stored TCKNs unreadable) |
+   | `PAYMENT_PROVIDER` | `disabled` until the iyzico merchant account is approved, then `iyzico` with `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` (`IYZICO_BASE_URL` defaults to live) |
    | `SMTP_URL` | `smtps://user:pass@smtp.provider.com:465` |
    | `MAIL_FROM` | `Cozomia <no-reply@cozomia.com>` |
    | `BACKUP_*` | see §6 |
@@ -102,6 +104,23 @@ Uploaded media on the `media-data` volume (local storage driver) is synced to `B
 ## 7. Environment variable reference
 
 See `.env.example` (authoritative, commented). The API validates its environment at boot and refuses to start with a list of missing/invalid variables; in `production`/`staging` it additionally requires `REDIS_URL` and SMTP.
+
+## 7a. Payments go-live checklist (iyzico)
+
+The adapter (`apps/api/src/modules/commerce/payments/iyzico.provider.ts`) talks to the iyzico REST API with IYZWSv2 auth. It has **not** been run against the sandbox yet (no credentials on the build machine). Before switching production to `PAYMENT_PROVIDER=iyzico`, run this matrix on staging with sandbox keys (`IYZICO_BASE_URL=https://sandbox-api.iyzipay.com`) and iyzico's test cards:
+
+| # | Case | Expected |
+|---|---|---|
+| 1 | Successful card | Result page "Ödemeniz alındı"; order PAID; enrollment ACTIVE; events show `RETRIEVE_RESPONSE` with **signature valid** |
+| 2 | Declined card (insufficient funds test card) | Attempt FAILED with the bank message; "Tekrar dene" opens a new attempt |
+| 3 | Close the iyzico page | After `PAYMENT_ABANDON_MINUTES` the reconciler marks ABANDONED; order EXPIRED after `ORDER_HOLD_MINUTES`; listed under *Yarım kalan ödemeler* |
+| 4 | 3-D Secure test card | Same as 1 after the 3DS step |
+| 5 | Installments (2–9) | `paidPrice` may exceed `price`; order still PAID (price is verified, not paidPrice) |
+| 6 | Partial refund of one item, then the rest | Refund rows SUCCEEDED; order PARTIALLY_REFUNDED → REFUNDED; enrollment REFUNDED |
+| 7 | Replay the callback POST | No second enrollment, no extra events beyond CALLBACK/RETRIEVE |
+| 8 | "Sağlayıcıdan doğrula" on an attempt | Same state as before (idempotent) |
+
+If case 1 shows `VERIFICATION_FAILED … imza doğrulanamadı`, the response-signature field order differs from the documented one: fix `verify()` field lists, never disable the check (it fails closed — nothing is granted). Also confirm in the iyzico merchant panel that the callback URL host (`api.cozomia.com`) is allowed.
 
 ## 8. Local development quickstart
 

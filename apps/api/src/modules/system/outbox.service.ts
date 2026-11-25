@@ -67,7 +67,8 @@ export class OutboxService implements OnModuleInit {
    * Claims up to `limit` undispatched events with SKIP LOCKED (safe with several workers),
    * runs handlers, marks them dispatched. Failing events are retried on the next batch.
    */
-  async dispatchBatch(limit = 50): Promise<number> {
+  async dispatchBatch(limit = 20): Promise<number> {
+    // Handlers run their own queries/transactions while the claim is held: allow time for them.
     return this.prisma.$transaction(async (tx) => {
       const events = await tx.$queryRaw<
         { id: string; aggregate_type: string; aggregate_id: string; type: string; payload: Record<string, unknown>; created_at: Date }[]
@@ -96,6 +97,6 @@ export class OutboxService implements OnModuleInit {
         }
       }
       return events.length;
-    });
+    }, { timeout: 60_000, maxWait: 10_000 });
   }
 }
