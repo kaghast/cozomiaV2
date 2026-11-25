@@ -1,0 +1,58 @@
+# Cozomia — API Design
+
+Status: **PROPOSAL — awaiting approval**
+Last updated: 2026-11-25
+
+## 1. Conventions
+
+- Base URL: `https://api.<domain>/api/v1` (internal: `http://api:4000/api/v1`).
+- JSON only, UTF-8, ISO-8601 timestamps in UTC, money as `{ amountMinor, currency }`.
+- Success: `{ "data": …, "meta": { "page": …, "nextCursor": … } }`.
+- Error: RFC 9457 problem details:
+  ```json
+  { "type": "https://docs.cozomia.com/errors/validation", "title": "Doğrulama hatası",
+    "status": 422, "code": "VALIDATION_FAILED", "errors": [{ "path": "email", "message": "…" }],
+    "requestId": "…" }
+  ```
+  `title`/`message` localized by `Accept-Language` (tr default); `code` stable for clients.
+- Pagination: `?limit=20&cursor=…` (timelines, messages, events) or `?page=1&pageSize=25` (admin tables). Max page size 100.
+- Filtering/sorting: `?filter[status]=ACTIVE&filter[createdAt][gte]=2026-01-01&sort=-createdAt,name`. Allowed fields are whitelisted per endpoint.
+- Idempotency: `Idempotency-Key` header required on payment attempt creation, refunds, order creation.
+- Auth: `Authorization: Bearer <access>` (mobile) or cookies (web). `X-Client: web|mobile`.
+- Versioning: URI version; breaking changes → `/api/v2` with 6-month overlap.
+- OpenAPI 3.1 generated from Zod schemas; `packages/api-client` regenerated in CI and type-checked against web.
+
+## 2. Resource map (v1)
+
+| Area | Endpoints (abridged) | Permission |
+|---|---|---|
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/verify-email`, `/auth/password/forgot`, `/auth/password/reset`, `GET/DELETE /auth/sessions[/:id]`, `GET /auth/oauth/google` | public / self |
+| Me | `GET/PATCH /me`, `GET /me/enrollments`, `/me/calendar`, `/me/orders`, `/me/certificates`, `/me/notifications`, `/me/consents`, `POST /me/data-requests` | self |
+| Public content | `GET /public/pages/:slug`, `/public/posts`, `/public/programs`, `/public/programs/:slug`, `/public/products`, `/public/navigation/:key`, `/public/redirects`, `/public/sitemap`, `POST /public/forms/:key/submit` | public |
+| CMS admin | `/cms/pages`, `/cms/pages/:id/blocks` (bulk reorder), `/cms/pages/:id/publish`, `/cms/revisions`, `/cms/posts`, `/cms/media` (presign, finalize), `/cms/navigation`, `/cms/redirects`, `/cms/categories`, `/cms/tags` | `content.*` |
+| Catalog | `/catalog/programs`, `/catalog/programs/:id/cohorts`, `/catalog/products`, `/catalog/prices`, `/catalog/coupons`, `/catalog/projects` | `catalog.*` |
+| LMS | `/lms/programs/:id/curriculum` (tree get/put with positions), `/lms/lessons`, `/lms/live-sessions`, `/lms/live-sessions/:id/attendance`, `/lms/enrollments`, `/lms/assignments/:id/submissions`, `/lms/certificates`, `/lms/announcements` | `lms.*`, instructor policy |
+| Learner | `GET /learn/enrollments/:id`, `/learn/lessons/:id`, `POST /learn/lessons/:id/complete`, `POST /learn/assignments/:id/submissions`, `GET /learn/materials/:id/download` (presigned) | enrolled |
+| Assessment | `/assessments/templates`, `/assessments`, `POST /assessments/:id/attempts`, `PUT /attempts/:id/answers`, `POST /attempts/:id/submit`, `/assessments/reports/pre-post?programId=`, `/assessments/reports/export?format=xlsx` | `assessments.*` / enrolled |
+| Commerce | `GET/POST /cart`, `/cart/items`, `POST /orders`, `POST /orders/:id/payment-attempts`, `POST /payments/iyzico/callback` (public, token-based), `POST /payments/iyzico/webhook`, `GET /orders/:id/status`, admin `/commerce/orders`, `/commerce/payments`, `/commerce/abandoned-checkouts`, `POST /commerce/payments/:id/refunds` | self / `payments.*` |
+| CRM | `/crm/contacts`, `/crm/contacts/:id/timeline`, `/crm/companies`, `/crm/leads`, `/crm/pipelines`, `/crm/tasks`, `/crm/notes`, `/crm/tags`, `/crm/export` | `crm.*` |
+| Analytics | `POST /collect` (public, consent-gated), `/analytics/realtime`, `/analytics/traffic`, `/analytics/funnels`, `/analytics/education`, `/analytics/revenue` | `analytics.read` |
+| Communication | `/inbox/conversations`, `/inbox/conversations/:id/messages`, `/inbox/conversations/:id/assign`, `/chat/invitation-rules`, `GET/POST /webhooks/whatsapp` (verify + receive), `/whatsapp/templates` (sync) | `chat.*`, `whatsapp.*` |
+| System | `/system/users`, `/system/roles`, `/system/permissions`, `/system/settings`, `/system/integrations`, `/system/audit-logs`, `/system/jobs`, `/system/search?q=` , `/privacy/requests` | `settings.manage`, `users.manage`, `audit.read`, `privacy.manage` |
+| Health | `GET /health/live`, `/health/ready` | public (internal) |
+
+## 3. Socket.IO events (abridged)
+
+| Namespace | Client → server | Server → client |
+|---|---|---|
+| `/visitor` | `presence:hello {visitorId, path}`, `presence:navigate`, `chat:start`, `chat:message`, `invite:accept/dismiss` | `chat:message`, `chat:agent-typing`, `invite:offer`, `agents:online` |
+| `/agent` | `inbox:join`, `chat:message`, `chat:typing`, `conversation:assign`, `visitor:invite` | `visitors:snapshot/delta`, `conversation:new/updated`, `message:new`, `whatsapp:status` |
+| `/user` | `notifications:ack` | `notification:new`, `session:reminder` |
+
+All namespaces authenticate in the handshake (JWT or visitor token signed by the API) and re-check permissions per event.
+
+## 4. Permission catalog (initial)
+
+`content.read|create|update|publish|delete`, `media.manage`, `seo.manage`, `catalog.read|manage`, `lms.manage`, `lms.teach` (instructor scope), `assessments.manage|grade`, `enrollments.manage`, `crm.read|create|update|delete|export`, `leads.manage`, `orders.read`, `payments.read|refund`, `analytics.read`, `chat.handle|manage`, `whatsapp.handle|manage`, `notifications.manage`, `users.read|manage`, `roles.manage`, `settings.manage`, `integrations.manage`, `audit.read`, `jobs.manage`, `privacy.manage`.
+
+Role defaults are seeded in `packages/shared/permissions.ts`; `SUPER_ADMIN` bypasses checks but is still audited.

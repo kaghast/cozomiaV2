@@ -1,0 +1,1 @@
+{ "extends": "@cozomia/config/tsconfig/library.json", "compilerOptions": { "types": ["node"] } }

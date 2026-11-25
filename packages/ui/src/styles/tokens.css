@@ -1,0 +1,70 @@
+/*
+ * Cozomia design tokens.
+ *
+ * ⚠ PROVISIONAL VALUES. No brand assets were supplied yet (see brand/README.md).
+ * Colors and typefaces below are a neutral editorial placeholder so the system can be built;
+ * replace the values in this file — and only this file — once the official logo, palette and
+ * typography are provided. Component code references tokens, never raw values.
+ */
+:root {
+  /* Neutrals: warm paper and deep ink for an editorial feel. */
+  --cz-paper: #fafaf7;
+  --cz-surface: #ffffff;
+  --cz-surface-sunken: #f2f1ec;
+  --cz-ink: #16161a;
+  --cz-ink-muted: #55555e;
+  --cz-ink-subtle: #8a8a93;
+  --cz-line: #e4e2db;
+  --cz-line-strong: #c9c6bc;
+
+  /* Brand placeholders (replace with supplied brand colors). */
+  --cz-primary: #16161a;
+  --cz-primary-contrast: #ffffff;
+  --cz-accent: #2f4bff;
+  --cz-accent-contrast: #ffffff;
+  --cz-accent-soft: #e9edff;
+
+  /* Feedback. AA contrast on white verified for text colors. */
+  --cz-success: #1d7a46;
+  --cz-success-soft: #e6f4ec;
+  --cz-warning: #8a5a00;
+  --cz-warning-soft: #fdf3dc;
+  --cz-danger: #b42318;
+  --cz-danger-soft: #fdeceb;
+  --cz-info: #1f5fbf;
+  --cz-info-soft: #e8f0fc;
+
+  --cz-focus: #2f4bff;
+
+  /* Typography (placeholders, loaded by the web app with next/font, self-hosted). */
+  --cz-font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  --cz-font-display: var(--font-display, ui-serif, Georgia, serif);
+  --cz-font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Radius, shadow, motion. */
+  --cz-radius-sm: 4px;
+  --cz-radius-md: 8px;
+  --cz-radius-lg: 14px;
+  --cz-shadow-sm: 0 1px 2px rgb(22 22 26 / 0.06);
+  --cz-shadow-md: 0 4px 16px rgb(22 22 26 / 0.08);
+  --cz-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Admin may opt into dark mode; public site stays light until the brand defines otherwise. */
+[data-theme='dark'] {
+  --cz-paper: #111114;
+  --cz-surface: #18181c;
+  --cz-surface-sunken: #0d0d10;
+  --cz-ink: #f2f1ec;
+  --cz-ink-muted: #b4b3ad;
+  --cz-ink-subtle: #85847f;
+  --cz-line: #2a2a30;
+  --cz-line-strong: #3b3b42;
+  --cz-primary: #f2f1ec;
+  --cz-primary-contrast: #111114;
+  --cz-accent-soft: #1d2342;
+  --cz-success-soft: #10291c;
+  --cz-warning-soft: #2e230b;
+  --cz-danger-soft: #2f1312;
+  --cz-info-soft: #122038;
+}

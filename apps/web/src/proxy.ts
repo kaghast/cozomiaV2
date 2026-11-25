@@ -1,0 +1,88 @@
+import { COOKIES, CSRF_HEADER } from '@cozomia/shared';
+import { type NextRequest, NextResponse } from 'next/server';
+import { internalHeaders } from './lib/api/internal-headers';
+import { API_INTERNAL_URL } from './lib/env';
+
+const PROTECTED = ['/hesabim', '/yonetim'];
+const isProtected = (path: string) => PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
+
+function loginRedirect(req: NextRequest) {
+  const url = req.nextUrl.clone();
+  url.pathname = '/giris';
+  url.search = `?next=${encodeURIComponent(req.nextUrl.pathname + req.nextUrl.search)}`;
+  return NextResponse.redirect(url);
+}
+
+/** Parses `name=value` pairs out of Set-Cookie headers. */
+function cookieValues(setCookies: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const sc of setCookies) {
+    const [pair] = sc.split(';');
+    const i = pair!.indexOf('=');
+    out.set(pair!.slice(0, i).trim(), pair!.slice(i + 1));
+  }
+  return out;
+}
+
+/**
+ * Runs before page rendering:
+ * 1. Silent session refresh — when the short-lived access cookie has expired but a refresh
+ *    cookie exists, rotate it via the API and make the new cookies visible both to the
+ *    browser (Set-Cookie) and to this request's Server Components (rewritten Cookie header).
+ * 2. Coarse route protection — no session cookies at all → login. The authoritative checks
+ *    (valid session, permissions) happen in layouts via /me and, above all, in the API.
+ */
+export async function proxy(req: NextRequest) {
+  const access = req.cookies.get(COOKIES.access)?.value;
+  const refresh = req.cookies.get(COOKIES.refresh)?.value;
+  const path = req.nextUrl.pathname;
+
+  if (!access && refresh) {
+    let setCookies: string[] = [];
+    let ok = false;
+    try {
+      const res = await fetch(`${API_INTERNAL_URL}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          ...internalHeaders(req.headers),
+          'content-type': 'application/json',
+          cookie: req.headers.get('cookie') ?? '',
+          [CSRF_HEADER]: decodeURIComponent(req.cookies.get(COOKIES.csrf)?.value ?? ''),
+        },
+        body: '{}',
+        cache: 'no-store',
+      });
+      ok = res.ok;
+      setCookies = res.headers.getSetCookie();
+    } catch {
+      // API unreachable: fall through; protected pages will show the login redirect.
+    }
+
+    if (ok) {
+      const fresh = cookieValues(setCookies);
+      const merged = new Map(req.cookies.getAll().map((c) => [c.name, c.value]));
+      for (const [k, v] of fresh) merged.set(k, v);
+      const requestHeaders = new Headers(req.headers);
+      requestHeaders.set(
+        'cookie',
+        [...merged].map(([k, v]) => `${k}=${v}`).join('; '),
+      );
+      const response = NextResponse.next({ request: { headers: requestHeaders } });
+      for (const c of setCookies) response.headers.append('set-cookie', c);
+      return response;
+    }
+
+    // Refresh rejected (expired/revoked): drop the stale cookies the API cleared.
+    const response = isProtected(path) ? loginRedirect(req) : NextResponse.next();
+    for (const c of setCookies) response.headers.append('set-cookie', c);
+    return response;
+  }
+
+  if (isProtected(path) && !access) return loginRedirect(req);
+  return NextResponse.next();
+}
+
+export const config = {
+  // Pages only: skip static assets, the service worker and Next internals.
+  matcher: ['/((?!_next/|favicon|icons/|brand/|sw.js|offline.html|manifest.webmanifest|robots.txt|sitemap.xml).*)'],
+};

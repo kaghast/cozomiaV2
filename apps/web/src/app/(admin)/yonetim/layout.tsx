@@ -1,0 +1,66 @@
+import { Alert, Button } from '@cozomia/ui';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { AdminNav, type NavItem } from '@/components/admin/admin-nav';
+import { LogoutButton } from '@/components/logout-button';
+import { Wordmark } from '@/components/wordmark';
+import { can, getMe } from '@/lib/api/server';
+
+/**
+ * Admin shell. Navigation lists only modules that exist AND that the user may use; the API
+ * enforces the same permissions independently (hiding links is not the security boundary).
+ */
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const me = await getMe();
+  if (!me) redirect('/giris?next=/yonetim');
+  const t = await getTranslations();
+
+  if (!me.isStaff) {
+    return (
+      <main id="main" className="mx-auto max-w-lg px-6 py-24">
+        <Alert tone="danger" title="403">
+          Bu alana erişim yetkiniz yok.
+        </Alert>
+        <Button asChild variant="outline" className="mt-6">
+          <Link href="/hesabim">{t('common.account')}</Link>
+        </Button>
+      </main>
+    );
+  }
+
+  const items: NavItem[] = [
+    { href: '/yonetim', label: t('admin.nav.overview'), group: null, show: true },
+    { href: '/yonetim/kullanicilar', label: t('admin.nav.users'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
+    { href: '/yonetim/roller', label: t('admin.nav.roles'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
+    { href: '/yonetim/denetim-kayitlari', label: t('admin.nav.audit'), group: t('admin.nav.groupSystem'), show: can(me, 'audit.read') },
+    { href: '/yonetim/arka-plan-isleri', label: t('admin.nav.jobs'), group: t('admin.nav.groupSystem'), show: can(me, 'jobs.manage') },
+  ];
+
+  return (
+    <div className="grid min-h-dvh md:grid-cols-[248px_1fr]">
+      <aside className="border-b border-line bg-surface md:border-b-0 md:border-r">
+        <div className="flex h-16 items-center justify-between px-5">
+          <Wordmark href="/yonetim" />
+        </div>
+        <AdminNav items={items.filter((i) => i.show)} />
+      </aside>
+      <div className="flex min-w-0 flex-col">
+        <header className="flex h-16 items-center justify-end gap-3 border-b border-line px-6">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/">{t('common.backToSite')}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/hesabim">
+              {me.firstName} {me.lastName}
+            </Link>
+          </Button>
+          <LogoutButton variant="outline" />
+        </header>
+        <main id="main" className="flex-1 px-6 py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

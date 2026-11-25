@@ -1,0 +1,72 @@
+# Architecture Decision Records
+
+Format: context → decision → consequences. The architecture proposal was approved by the project owner on 2026-11-25; ADR-001…015 are ACCEPTED unless noted. ADR-012 and ADR-015 still await the owner's provider choice.
+
+### ADR-001 Modular monolith, API-first — ACCEPTED
+Context: many domains, one small team, Coolify single-host deployment. Decision: one NestJS application with strict module boundaries, facades and domain events; web is an API client. Consequences: simple deploy/transactions now; modules extractable later.
+
+### ADR-002 pnpm workspaces + Turborepo — ACCEPTED
+Decision: pnpm monorepo with Turborepo for cached builds/tests and `turbo prune` for Docker images.
+
+### ADR-003 PostgreSQL + Prisma 7.10.x (stable, not the 8.0 RC) — ACCEPTED
+Context: npm `latest` tag for `prisma` currently points to `8.0.0-rc.35`. Decision: pin last stable 7.10.x; partitioning, partial indexes, tsvector and materialized views via SQL inside Prisma migrations. Re-evaluate Prisma 8 once GA.
+
+### ADR-004 Worker as second entrypoint of the API codebase — ACCEPTED (deviates from suggested `apps/worker`)
+Context: processors need the same domain services (payments, notifications, LMS). A separate app would force domain code into a shared package or duplicate it. Decision: `apps/api/src/worker.ts` boots a Nest application context with only processor/scheduler modules; deployed as a separate `worker` container from the same image. Consequences: no duplicated logic, independent scaling/restarts, one build.
+
+### ADR-005 Own auth in NestJS (no third-party auth SaaS) — ACCEPTED
+Context: web + native apps must share auth; KVKK prefers data staying in our infrastructure. Decision: Argon2id, short JWT access + rotating opaque refresh tokens in DB, cookie transport for web, body transport for mobile, Google OIDC optional. Consequences: more code to own and test; full control.
+
+### ADR-006 Zod as the single validation source — ACCEPTED (amended in Phase 0)
+Decision: schemas in `packages/validation`, used by React Hook Form and by the API, OpenAPI generated from them. Avoids class-validator/Zod duplication.
+Amendment: `nestjs-zod` does not support NestJS 12 (peer `@nestjs/common ^10 || ^11`). The API uses a 40-line `ZodPipe` + `ApiZodBody/ApiZodQuery` (Zod 4 `z.toJSONSchema`) in `apps/api/src/common/http/zod.ts`.
+
+### ADR-007 Unified `Program` entity with `kind`; separate sellable `Product` — ACCEPTED
+Context: programs, workshops, short courses, corporate and individual programs share 90 % of fields and the whole curriculum/assessment model. Decision: one `programs` table with `kind`; `program_cohorts` model each run (dates, capacity); every sellable thing is a `Product` with `Price`s (program seats, digital products, services). Consequences: one curriculum builder, one enrollment flow; public site still shows separate "Eğitimler" and "Atölyeler" listings by filtering on `kind`.
+
+### ADR-008 Translation tables for i18n content — ACCEPTED
+Decision: `<entity>_translations(entity_id, locale, …)` with per-locale slugs; UI strings via `next-intl` message files. Turkish is the only active locale at launch.
+
+### ADR-009 Generated typed API client — DEFERRED
+Original decision: `packages/api-client` generated from OpenAPI. Phase 0 finding: OpenAPI currently documents request bodies/queries (from Zod) but not response bodies, so a generated client would type responses as `unknown`. Interim: response shapes are shared TypeScript types in `packages/shared/src/dto.ts`; the spec is committed at `docs/api/openapi.json` and CI fails if it is stale. Revisit once response schemas are declared (debt item).
+
+### ADR-010 First-party analytics in PostgreSQL with partitions + rollups — ACCEPTED
+Decision: no third-party analytics; monthly partitioned raw tables written by the worker, daily rollups, Redis for realtime presence. Consequences: KVKK-friendlier, no extra database to operate; migration path to ClickHouse if volume exceeds ~50 M events/month.
+
+### ADR-011 iyzico via official Checkout Form + server-side verification, transactional outbox — ACCEPTED
+Decision: `PaymentProvider` interface with an `IyzicoCheckoutFormProvider` (official `iyzipay` SDK); separate attempts; append-only events; reconciler job; outbox for enrollment/CRM/notification side effects.
+
+### ADR-012 Video via a provider abstraction, not raw S3 — ACCEPTED (provider choice pending)
+Context: serving MP4 from S3 gives no adaptive streaming, poor mobile UX and trivial downloading of paid content. Decision: `VideoProvider` interface; recommended default Bunny Stream (EU, low cost, token-signed URLs), alternatives Cloudflare Stream / Vimeo; S3 direct playback kept as fallback for small/free content.
+
+### ADR-013 TypeScript 6.0.3 for the whole repo — ACCEPTED (spike done)
+Spike result (2026-11-25): TS 7.0.2 emits `design:paramtypes` decorator metadata correctly, but `typescript-eslint` 8.x supports only `typescript <6.1`. Decision: pin `typescript@6.0.3` everywhere; revisit when typescript-eslint supports TS 7.
+
+### ADR-014 Same-site subdomains with cookie auth — ACCEPTED
+Decision: `cozomia.com` (web) + `api.cozomia.com` (api); cookies on `.cozomia.com`, `SameSite=Lax`, CSRF token. Alternative considered: Next.js proxying `/api` to the API (single origin) — rejected because it couples API availability to the web container and complicates WebSockets.
+
+### ADR-015 Compose-embedded Postgres/Redis with backup sidecar — ACCEPTED
+Alternative: Coolify-managed database resources (built-in backup UI). Decision: embed in the compose stack for a single deployable unit and identical staging/prod, plus an explicit encrypted backup sidecar. Owner may prefer Coolify-managed DBs; only `DATABASE_URL`/`REDIS_URL` change.
+
+### ADR-016 ESM-only NestJS 12, Vitest + SWC for tests — ACCEPTED
+NestJS 12 ships as ESM only, so the API is `"type": "module"` with `nodenext` resolution and `.js` import suffixes. Tests use Vitest with `unplugin-swc` because esbuild does not emit decorator metadata.
+
+### ADR-017 Prisma 7 driver adapter — ACCEPTED
+Prisma 7 uses the `prisma-client` generator and the `@prisma/adapter-pg` driver adapter (no Rust query engine binary), which simplifies Docker images. Connection URL lives in `prisma.config.ts`, not in the schema.
+
+### ADR-018 Auth details settled in Phase 0 — ACCEPTED
+- Access JWT is HS256 with `JWT_SECRET` (only the API issues and verifies tokens; asymmetric keys add no value yet).
+- Registration always answers 202 (no account enumeration); the owner of an existing address gets an "account exists" e-mail.
+- Login requires a verified e-mail (`EMAIL_NOT_VERIFIED`); a successful password reset also verifies the address. The first SUPER_ADMIN is seeded **without** a password and sets it through password reset.
+- Refresh cookie path is `/` (not `/api/v1/auth`) so the web proxy can refresh during server-side navigation.
+- Every authenticated request checks that the session family is still active, so logout/suspension/reuse-revocation take effect immediately rather than after access-token expiry (one indexed query per request).
+- Roles/permissions are resolved server-side with a 30 s in-process cache.
+
+### ADR-019 Trusted web→API calls via INTERNAL_API_TOKEN — ACCEPTED
+All server-side requests from the web container share its IP, which would merge every visitor into one rate-limit bucket. The web server sends `x-internal-token` + `x-forwarded-for`; the API trusts the forwarded IP only when the token matches.
+
+### ADR-020 Hand-written service worker instead of Serwist — ACCEPTED
+`@serwist/next` 9.6.0 was published the same day (inside pnpm's minimum-release-age window) and targets webpack builds while Next 16 builds with Turbopack. Phase 0 needs only installability, an offline fallback and push display, so `public/sw.js` (~50 lines) does exactly that and never caches API responses or private pages.
+
+### ADR-021 Dependency supply-chain policy — ACCEPTED
+pnpm 12's `minimumReleaseAge` is kept on: versions published in the last 24 h are not installed (e.g. NestJS 12.6.0 instead of 12.6.1 on 2026-11-25). Install scripts run only for packages listed in `allowBuilds` (prisma, argon2, @swc/core, msgpackr-extract, @parcel/watcher, embedded-postgres); `@scarf/scarf` telemetry is denied.

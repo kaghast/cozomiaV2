@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Make Tailwind scan the shared components when this file is imported by an app. */
+@source '../components';
+
+@theme inline {
+  --color-paper: var(--cz-paper);
+  --color-surface: var(--cz-surface);
+  --color-sunken: var(--cz-surface-sunken);
+  --color-ink: var(--cz-ink);
+  --color-muted: var(--cz-ink-muted);
+  --color-subtle: var(--cz-ink-subtle);
+  --color-line: var(--cz-line);
+  --color-line-strong: var(--cz-line-strong);
+  --color-primary: var(--cz-primary);
+  --color-primary-contrast: var(--cz-primary-contrast);
+  --color-accent: var(--cz-accent);
+  --color-accent-contrast: var(--cz-accent-contrast);
+  --color-accent-soft: var(--cz-accent-soft);
+  --color-success: var(--cz-success);
+  --color-success-soft: var(--cz-success-soft);
+  --color-warning: var(--cz-warning);
+  --color-warning-soft: var(--cz-warning-soft);
+  --color-danger: var(--cz-danger);
+  --color-danger-soft: var(--cz-danger-soft);
+  --color-info: var(--cz-info);
+  --color-info-soft: var(--cz-info-soft);
+  --color-focus: var(--cz-focus);
+
+  --font-sans: var(--cz-font-sans);
+  --font-display: var(--cz-font-display);
+  --font-mono: var(--cz-font-mono);
+
+  --radius-sm: var(--cz-radius-sm);
+  --radius-md: var(--cz-radius-md);
+  --radius-lg: var(--cz-radius-lg);
+  --shadow-sm: var(--cz-shadow-sm);
+  --shadow-md: var(--cz-shadow-md);
+  --ease-cz: var(--cz-ease);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--cz-paper);
+    color: var(--cz-ink);
+    font-family: var(--cz-font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--cz-focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}

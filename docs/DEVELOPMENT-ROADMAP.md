@@ -1,0 +1,81 @@
+# Cozomia — Phased Implementation Roadmap
+
+Every phase ends with: green type-check, lint, unit + integration tests, the phase's E2E scenarios, a successful Coolify staging deploy, and an updated DEVELOPMENT-STATUS.md. No placeholder screens: a menu item appears only when its screen works.
+
+## Phase 0 — Foundation  ✅ implemented 2026-11-25 (Coolify deploy pending — see DEVELOPMENT-STATUS)
+- [x] Compatibility spike → TS 6.0.3, NestJS 12 (ESM), Prisma 7.10 driver adapter, Next 16.4 Turbopack, Tailwind 4 (ADR-013/016/017)
+- [x] pnpm + Turborepo monorepo, `packages/config` (tsconfig, ESLint 10 flat config, prettier)
+- [x] `docker-compose.yml` for dev (postgres, redis, minio, mailpit) + `pnpm db:local` (Docker-free embedded PostgreSQL)
+- [x] `packages/database`: identity, consent, audit, settings, outbox, job-log tables; first migration; idempotent seed
+- [x] `apps/api`: env validation, pino logging + request ids, problem+json errors, health endpoints, OpenAPI, deny-by-default guard, Redis-backed rate limiting, Helmet/CORS
+- [x] Auth: register, verify e-mail, login, refresh rotation + reuse detection, logout, forgot/reset password, change password, session list/revoke (web cookies + mobile bearer)
+- [x] RBAC: permission catalog, 7 system roles, user-role management API with escalation rules, audit log
+- [x] Worker entrypoint + BullMQ (inline mode without Redis), job log, transactional outbox dispatcher
+- [x] Design system: provisional tokens (brand pending), `packages/ui` base components
+- [x] `apps/web`: public/auth/portal/admin layouts, Turkish auth screens, account page, admin Users/Roles/Audit/Jobs, PWA manifest + service worker + offline page, proxy-based silent refresh
+- [ ] ~~`packages/api-client` generation~~ → deferred (ADR-009); OpenAPI spec committed and checked in CI
+- [x] Dockerfiles, `infrastructure/coolify/docker-compose.yml`, backup/restore scripts, `.env.example`, CI workflow
+- [ ] **First staging deploy on Coolify + WebSocket smoke test** — needs a Coolify server (owner)
+- [x] Tests: scenarios 1 (registration), 2 (login/logout), 18 (unauthorized admin access) + rotation, reset, rate limit — 29 passing
+
+## Phase 1 — Public website & CMS
+- [ ] Media library (presigned upload, variants, folders, alt text)
+- [ ] Pages + block builder (drag-reorder, per-block Zod schema, preview, draft/scheduled/published, revisions + restore)
+- [ ] Navigation menus, redirects, SEO fields, sitemap.xml, robots.txt, structured data, OG images
+- [ ] Blog: posts, categories, tags, authors, rich text (TipTap)
+- [ ] FAQ, testimonials, events, projects, services
+- [ ] Public site pages rendered from CMS with ISR + on-demand revalidation; legal pages
+- [ ] Contact/lead forms → submissions (CRM link lands in Phase 2)
+- [ ] Cookie consent banner + consent records (needed before any analytics)
+- [ ] Tests: block CRUD/reorder, publish scheduling, revalidation, a11y checks on public pages
+
+## Phase 2 — CRM & analytics
+- [ ] Contacts, companies, tags, notes, tasks, owners; global search
+- [ ] Pipelines (individual/corporate), custom stages, leads board (kanban) + history
+- [ ] Activity timeline (partitioned), filters, export CSV/XLSX
+- [ ] Tracker (consent-gated), `/collect`, visitor/session model, worker ingestion, GeoIP
+- [ ] Realtime dashboard (Socket.IO `/agent`), live visitors list with current page
+- [ ] Rollups, traffic reports, conversion funnels with date/source/program filters
+- [ ] Anonymous → authenticated identity linking (scenario 17), CRM timeline tests (16)
+
+## Phase 3 — E-commerce & payments
+- [ ] Products, prices, coupons, cohorts with capacity
+- [ ] Cart (anonymous → user merge), checkout with billing info, distance-sales/pre-info acceptance
+- [ ] Orders, payments, attempts, events; iyzico Checkout Form adapter (sandbox)
+- [ ] Callback + retrieve + verification, idempotent state machine, outbox → enrollment/CRM/notification
+- [ ] Reconciler job, abandoned-checkout screen with recovery workflow
+- [ ] Refunds (full/partial per item), admin payment screens, revenue report
+- [ ] `InvoiceProvider` interface (provider TBD)
+- [ ] Tests: success, failure, abandon, retry, duplicate callback, late success, refund (scenarios 6–10)
+
+## Phase 4 — LMS
+- [ ] Program builder, curriculum tree editor (modules/lessons drag-reorder), materials, prerequisites, availability rules
+- [ ] Video provider adapter, protected downloads
+- [ ] Live sessions: scheduling, links, reschedule/cancel, attendance, reminders, ICS export
+- [ ] Student portal: dashboard, unified calendar, lesson player, progress, announcements
+- [ ] Assignments + submissions + grading (instructor scope policies)
+- [ ] Assessment engine: templates, versions, all question types, scoring, attempts; pre/post/satisfaction; reports + exports
+- [ ] Certificates (rules, PDF, public verification)
+- [ ] Tests: course + curriculum creation, enrollment, pre/post tests, progress (scenarios 3–5, 11–13)
+
+## Phase 5 — Communication
+- [ ] Web chat widget, agent inbox, assignment/transfer, notes, tags, canned responses
+- [ ] Proactive invitations with rules + frequency limits
+- [ ] WhatsApp Cloud API: webhook verify + signature, inbound/outbound, statuses, contact matching/creation, templates sync, 24 h window
+- [ ] Unified inbox
+- [ ] Notification center: templates, preferences, in-app, email, web push, WhatsApp; İYS hook
+- [ ] Tests: live chat, WhatsApp webhook (scenarios 14, 15)
+
+## Phase 6 — Optimization & hardening
+- [ ] Performance budget (Lighthouse CI), query review, caching
+- [ ] Security review (OWASP ASVS checklist), staff 2FA, dependency + image scanning
+- [ ] WCAG 2.2 AA audit (axe + manual keyboard/screen reader)
+- [ ] Full E2E suite in CI, load test on payments/collect/chat
+- [ ] Backup restore drill, production deployment verification, runbooks
+- [ ] KVKK workflows end-to-end (DSAR export/delete/anonymize, retention jobs) + legal review handoff
+
+## Rough sizing
+
+Phase 0 ≈ 2–3 weeks · Phase 1 ≈ 3 weeks · Phase 2 ≈ 3 weeks · Phase 3 ≈ 2–3 weeks · Phase 4 ≈ 4–5 weeks · Phase 5 ≈ 3 weeks · Phase 6 ≈ 2 weeks (single full-time developer-equivalent pace; AI-assisted pace will differ, the order and gates are what matter).
+
+Rationale for order: Phase 2 before 3 so payment/checkout events land in an existing CRM timeline; Phase 3 before 4 so paid enrollment exists when the LMS ships. If launch of paid programs is urgent, Phases 3 and 4 can swap with a minimal "manual enrollment" LMS.

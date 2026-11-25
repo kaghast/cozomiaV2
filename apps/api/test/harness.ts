@@ -1,0 +1,114 @@
+import { COOKIES } from '@cozomia/shared';
+import { createPrismaClient } from '@cozomia/database';
+import { seed } from '@cozomia/database/seed';
+import { type INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { createApp } from '../src/bootstrap.js';
+import { loadConfig } from '../src/config/env.js';
+import { JobsService } from '../src/common/jobs/jobs.service.js';
+import { createLogger } from '../src/common/logging/logger.js';
+import { MailService } from '../src/common/mail/mail.service.js';
+import { PrismaService } from '../src/common/prisma/prisma.service.js';
+import { PasswordService } from '../src/modules/identity/password.service.js';
+
+export const PASSWORD = 'güvenliParola2026';
+
+export interface Harness {
+  app: INestApplication;
+  http: () => ReturnType<typeof request>;
+  prisma: PrismaService;
+  mail: MailService;
+  jobs: JobsService;
+  close: () => Promise<void>;
+}
+
+export async function createHarness(): Promise<Harness> {
+  process.env.AUTH_RATE_LIMIT ??= '1000';
+  const url = process.env.TEST_DATABASE_URL!;
+  const db = createPrismaClient({ url, max: 2 });
+  await db.$executeRawUnsafe(
+    `TRUNCATE users, roles, permissions, sessions, verification_tokens, outbox_events, background_job_logs, settings RESTART IDENTITY CASCADE`,
+  );
+  // audit_logs / consent_records are append-only (triggers); TRUNCATE bypasses row triggers.
+  await db.$executeRawUnsafe(`TRUNCATE audit_logs, consent_records`);
+  await seed(db);
+  await db.$disconnect();
+
+  const config = loadConfig({
+    APP_ENV: 'test',
+    NODE_ENV: 'test',
+    DATABASE_URL: url,
+    DATABASE_POOL_MAX: '4',
+    JWT_SECRET: 'test-secret-test-secret-test-secret-123',
+    HASH_PEPPER: 'test-pepper-test-pepper',
+    MAIL_TRANSPORT: 'memory',
+    OPENAPI_ENABLED: 'false',
+    LOG_LEVEL: 'fatal',
+    WEB_ORIGIN: 'http://localhost:3000',
+  });
+  const app = await createApp(config, createLogger('fatal'));
+  await app.init();
+  const server = app.getHttpServer();
+  return {
+    app,
+    http: () => request(server),
+    prisma: app.get(PrismaService),
+    mail: app.get(MailService),
+    jobs: app.get(JobsService),
+    close: () => app.close(),
+  };
+}
+
+/** Creates an ACTIVE, verified user directly (bypassing e-mail) with the given roles. */
+export async function createUser(h: Harness, email: string, roles: string[] = ['STUDENT']) {
+  const passwordHash = await h.app.get(PasswordService).hash(PASSWORD);
+  return h.prisma.user.create({
+    data: {
+      email,
+      passwordHash,
+      status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
+      profile: { create: { firstName: 'Test', lastName: 'Kullanıcı' } },
+      roles: { create: roles.map((key) => ({ role: { connect: { key } } })) },
+    },
+  });
+}
+
+export function cookiesFrom(res: { headers: Record<string, unknown> }): Record<string, string> {
+  const raw = (res.headers['set-cookie'] as string[] | undefined) ?? [];
+  const jar: Record<string, string> = {};
+  for (const c of raw) {
+    const [pair] = c.split(';');
+    const idx = pair!.indexOf('=');
+    jar[pair!.slice(0, idx)] = decodeURIComponent(pair!.slice(idx + 1));
+  }
+  return jar;
+}
+
+export function cookieHeader(jar: Record<string, string>): string {
+  return Object.entries(jar)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join('; ');
+}
+
+/** Logs in as a web client; returns the cookie jar and CSRF token. */
+export async function webLogin(h: Harness, email: string, password = PASSWORD) {
+  const res = await h.http().post('/api/v1/auth/login').send({ email, password }).expect(200);
+  const jar = cookiesFrom(res);
+  return { jar, csrf: jar[COOKIES.csrf]!, cookie: cookieHeader(jar) };
+}
+
+/** Logs in as a mobile client; returns bearer tokens. */
+export async function mobileLogin(h: Harness, email: string, password = PASSWORD) {
+  const res = await h.http().post('/api/v1/auth/login').set('x-client', 'mobile').send({ email, password }).expect(200);
+  return res.body.data as { accessToken: string; refreshToken: string; userId: string };
+}
+
+export function tokenFromMail(h: Harness, to: string): string {
+  const msg = [...h.mail.outbox].reverse().find((m) => m.to === to);
+  if (!msg) throw new Error(`No mail sent to ${to}`);
+  const match = msg.text.match(/token=([A-Za-z0-9_\-%]+)/);
+  if (!match) throw new Error('No token in mail');
+  return decodeURIComponent(match[1]!);
+}

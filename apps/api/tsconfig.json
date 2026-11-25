@@ -1,0 +1,5 @@
+{
+  "extends": "@cozomia/config/tsconfig/nest.json",
+  "compilerOptions": { "outDir": "dist", "rootDir": ".", "types": ["node"], "noEmit": true },
+  "include": ["src", "test", "vitest.config.ts"]
+}

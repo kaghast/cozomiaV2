@@ -1,0 +1,8 @@
+@import '@cozomia/ui/styles.css';
+
+/* App-specific additions only; tokens and base styles come from @cozomia/ui. */
+.font-display {
+  font-family: var(--cz-font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}

@@ -1,0 +1,296 @@
+// Cozomia — Prisma schema
+// Phase 0: identity, access control, consent, system tables.
+// Conventions: docs/DATABASE.md. Every change goes through `prisma migrate dev`.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  /// Always stored lower-cased and trimmed (normalized by the validation layer).
+  email           String
+  passwordHash    String?    @map("password_hash")
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  status          UserStatus @default(PENDING)
+  locale          String     @default("tr") @db.VarChar(10)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  profile            UserProfile?
+  roles              UserRole[]           @relation("UserRoles")
+  rolesGranted       UserRole[]           @relation("RolesGrantedBy")
+  sessions           Session[]
+  oauthAccounts      OAuthAccount[]
+  verificationTokens VerificationToken[]
+  consentRecords     ConsentRecord[]
+  auditLogs          AuditLog[]
+
+  // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model UserProfile {
+  userId    String   @id @map("user_id") @db.Uuid
+  firstName String   @map("first_name") @db.VarChar(80)
+  lastName  String   @map("last_name") @db.VarChar(80)
+  phone     String?  @db.VarChar(20)
+  title     String?  @db.VarChar(120)
+  bio       String?
+  timezone  String   @default("Europe/Istanbul") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(120)
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique @db.VarChar(64)
+  module      String   @db.VarChar(32)
+  description String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+
+  user    User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role    Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  granter User? @relation("RolesGrantedBy", fields: [grantedBy], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+enum ClientType {
+  WEB
+  MOBILE
+}
+
+/// One row per refresh token. Rotation creates a new row in the same family and marks the old one rotated.
+/// Re-use of a rotated token revokes the whole family (token theft detection).
+model Session {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  userId           String     @map("user_id") @db.Uuid
+  familyId         String     @map("family_id") @db.Uuid
+  refreshTokenHash String     @unique @map("refresh_token_hash") @db.VarChar(64)
+  client           ClientType @default(WEB)
+  userAgent        String?    @map("user_agent") @db.VarChar(512)
+  ipHash           String?    @map("ip_hash") @db.VarChar(64)
+  expiresAt        DateTime   @map("expires_at") @db.Timestamptz(3)
+  /// Absolute end of the family; rotation never extends past this.
+  familyExpiresAt  DateTime   @map("family_expires_at") @db.Timestamptz(3)
+  rotatedAt        DateTime?  @map("rotated_at") @db.Timestamptz(3)
+  revokedAt        DateTime?  @map("revoked_at") @db.Timestamptz(3)
+  revokedReason    String?    @map("revoked_reason") @db.VarChar(64)
+  lastUsedAt       DateTime   @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+model OAuthAccount {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  provider          String   @db.VarChar(32)
+  providerAccountId String   @map("provider_account_id") @db.VarChar(255)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+model VerificationToken {
+  id        String              @id @default(uuid(7)) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  purpose   VerificationPurpose
+  tokenHash String              @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime            @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?           @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+// ───────────────────────────── Privacy / consent ─────────────────────────────
+
+enum ConsentPurpose {
+  PRIVACY_NOTICE_ACK
+  NECESSARY
+  ANALYTICS
+  MARKETING
+  COMMUNICATION_EMAIL
+  COMMUNICATION_SMS
+  COMMUNICATION_WHATSAPP
+}
+
+enum ConsentSource {
+  BANNER
+  REGISTRATION
+  FORM
+  CHECKOUT
+  PORTAL
+  ADMIN
+  WHATSAPP
+}
+
+/// Append-only. The latest row per (subject, purpose) is the current state.
+model ConsentRecord {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  userId        String?        @map("user_id") @db.Uuid
+  visitorId     String?        @map("visitor_id") @db.Uuid
+  purpose       ConsentPurpose
+  granted       Boolean
+  policyVersion String         @map("policy_version") @db.VarChar(32)
+  source        ConsentSource
+  /// Evidence: text shown, ip hash, user agent family. Never raw IP.
+  evidence      Json?
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, purpose, createdAt(sort: Desc)])
+  @@index([visitorId, purpose, createdAt(sort: Desc)])
+  @@map("consent_records")
+}
+
+// ───────────────────────────── System ─────────────────────────────
+
+/// Append-only audit trail for sensitive operations.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String   @db.VarChar(64)
+  entityType  String   @map("entity_type") @db.VarChar(64)
+  entityId    String?  @map("entity_id") @db.VarChar(64)
+  before      Json?
+  after       Json?
+  ipHash      String?  @map("ip_hash") @db.VarChar(64)
+  requestId   String?  @map("request_id") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key       String   @id @db.VarChar(128)
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}
+
+/// Transactional outbox: written in the same transaction as the state change,
+/// dispatched to BullMQ by the worker. Guarantees side effects are never lost.
+model OutboxEvent {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  aggregateType String    @map("aggregate_type") @db.VarChar(64)
+  aggregateId   String    @map("aggregate_id") @db.VarChar(64)
+  type          String    @db.VarChar(128)
+  payload       Json
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  dispatchedAt  DateTime? @map("dispatched_at") @db.Timestamptz(3)
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+
+  @@index([dispatchedAt, createdAt])
+  @@map("outbox_events")
+}
+
+enum JobStatus {
+  COMPLETED
+  FAILED
+}
+
+model BackgroundJobLog {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  queue      String    @db.VarChar(64)
+  jobId      String    @map("job_id") @db.VarChar(128)
+  name       String    @db.VarChar(128)
+  status     JobStatus
+  attempts   Int       @default(1)
+  durationMs Int       @map("duration_ms")
+  error      String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([queue, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("background_job_logs")
+}
