@@ -81,4 +81,10 @@ export class RedirectsService {
     }
     throw AppException.conflict('Yönlendirme zinciri çok uzun.');
   }
+
+  /** Adds hit counts reported by the web proxy (unknown paths are ignored). */
+  async recordHits(hits: { fromPath: string; count: number }[]) {
+    const now = new Date();
+    for (const h of hits) await this.prisma.redirect.updateMany({ where: { fromPath: h.fromPath }, data: { hitCount: { increment: h.count }, lastHitAt: now } });
+  }
 }

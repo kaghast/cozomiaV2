@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!/^[a-z0-9-]+$/.test(slug)) return {};
   const [page, site] = await Promise.all([getPage(slug), getSite()]);
   if (!page) return {};
-  return buildMetadata({ site, ...page, path: page.path, ogImage: page.ogImageId ? page.media[page.ogImageId] : null });
+  return buildMetadata({ site, ...page, path: page.path, ogImage: page.ogImageId ? page.media[page.ogImageId] : null, generatedImage: page.isHome ? undefined : `/og/sayfa/${slug}` });
 }
 
 export default async function CmsSlugPage({ params }: Props) {

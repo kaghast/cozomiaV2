@@ -27,6 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     noindex: post.noindex,
     type: 'article',
     publishedTime: post.publishedAt,
+    generatedImage: `/og/blog/${slug}`,
   });
 }
 

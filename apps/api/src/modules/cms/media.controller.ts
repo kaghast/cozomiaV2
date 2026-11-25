@@ -1,4 +1,4 @@
-import { mediaListQuerySchema, mediaUpdateSchema } from '@cozomia/validation';
+import { mediaFolderSchema, mediaListQuerySchema, mediaUpdateSchema, uuidSchema } from '@cozomia/validation';
 import {
   Body,
   Controller,
@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -51,9 +52,39 @@ export class MediaAdminController {
   async upload(
     @UploadedFile() file: { buffer: Buffer; originalname: string; size: number } | undefined,
     @Body('alt') alt: string | undefined,
+    @Body('folderId') folderId: string | undefined,
     @CurrentUser() user: AuthUser,
   ) {
-    return { data: await this.media.upload(file, user.id, alt?.slice(0, 300)) };
+    const folder = folderId && uuidSchema.safeParse(folderId).success ? folderId : null;
+    return { data: await this.media.upload(file, user.id, alt?.slice(0, 300), folder) };
+  }
+
+  @Get('folders')
+  @RequirePermissions('content.read')
+  async folders() {
+    return { data: await this.media.folders() };
+  }
+
+  @Post('folders')
+  @RequirePermissions('media.manage')
+  @ApiZodBody(mediaFolderSchema)
+  async createFolder(@Body(zodPipe(mediaFolderSchema)) body: z.output<typeof mediaFolderSchema>, @CurrentUser() user: AuthUser) {
+    return { data: await this.media.createFolder(body.name, user.id) };
+  }
+
+  @Put('folders/:id')
+  @RequirePermissions('media.manage')
+  @ApiZodBody(mediaFolderSchema)
+  async renameFolder(@Param('id', ParseUUIDPipe) id: string, @Body(zodPipe(mediaFolderSchema)) body: z.output<typeof mediaFolderSchema>, @CurrentUser() user: AuthUser) {
+    return { data: await this.media.renameFolder(id, body.name, user.id) };
+  }
+
+  @Delete('folders/:id')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('media.manage')
+  async deleteFolder(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    await this.media.deleteFolder(id, user.id);
+    return { data: { status: 'deleted' } };
   }
 
   @Get(':id')

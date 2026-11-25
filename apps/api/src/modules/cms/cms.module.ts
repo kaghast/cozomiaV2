@@ -2,6 +2,8 @@ import { Inject, Injectable, Module, type OnApplicationBootstrap, type OnModuleD
 import { type Logger } from 'pino';
 import { LOGGER } from '../../common/logging/logger.js';
 import { PostsController, PagesController, SiteAdminController, SubmissionsController, TaxonomiesController } from './cms.controllers.js';
+import { CollectionsAdminController, PublicCollectionsController } from './collections.controller.js';
+import { CollectionsService } from './collections.service.js';
 import { MediaAdminController, MediaFilesController } from './media.controller.js';
 import { MediaService } from './media.service.js';
 import { PagesService } from './pages.service.js';
@@ -11,7 +13,7 @@ import { RedirectsService } from './redirects.service.js';
 import { RevalidateService } from './revalidate.service.js';
 import { SiteService } from './site.service.js';
 
-const services = [MediaService, PagesService, PostsService, RedirectsService, RevalidateService, SiteService];
+const services = [MediaService, PagesService, PostsService, RedirectsService, RevalidateService, SiteService, CollectionsService];
 
 /**
  * Publishes due scheduled content once a minute (public reads also promote lazily, so a
@@ -49,6 +51,8 @@ export class SchedulePromoter implements OnApplicationBootstrap, OnModuleDestroy
     MediaAdminController,
     MediaFilesController,
     PublicContentController,
+    CollectionsAdminController,
+    PublicCollectionsController,
   ],
   providers: [...services, SchedulePromoter],
   exports: services,

@@ -27,6 +27,9 @@ export interface MediaDto {
   height: number | null;
   alt: string | null;
   caption: string | null;
+  focalX: number;
+  focalY: number;
+  folderId: string | null;
   originalName: string;
   createdAt: Date;
   variants: Record<string, { url: string; width: number; height: number }>;
@@ -42,6 +45,9 @@ type MediaRow = {
   height: number | null;
   alt: string | null;
   caption: string | null;
+  focalX: number;
+  focalY: number;
+  folderId: string | null;
   originalName: string;
   createdAt: Date;
   variants: { variant: string; storageKey: string; width: number; height: number }[];
@@ -64,7 +70,8 @@ export class MediaService {
    * Validates by content (never by extension or client MIME), re-encodes images so
    * EXIF/GPS and other metadata are stripped, and stores WebP renditions.
    */
-  async upload(file: { buffer: Buffer; originalname: string; size: number } | undefined, actorId: string, alt?: string): Promise<MediaDto> {
+  async upload(file: { buffer: Buffer; originalname: string; size: number } | undefined, actorId: string, alt?: string, folderId?: string | null): Promise<MediaDto> {
+    if (folderId && !(await this.prisma.mediaFolder.count({ where: { id: folderId } }))) throw AppException.notFound('Klasör bulunamadı.');
     if (!file?.buffer?.length) throw AppException.badRequest(ERROR_CODES.VALIDATION_FAILED, 'Dosya seçilmedi.');
     if (file.size > this.maxBytes) throw new AppException(ERROR_CODES.VALIDATION_FAILED, `Dosya en fazla ${this.config.MEDIA_MAX_MB} MB olabilir.`, HttpStatus.PAYLOAD_TOO_LARGE);
 
@@ -90,6 +97,7 @@ export class MediaService {
             checksum: sha256(file.buffer),
             alt: alt ?? null,
             uploadedById: actorId,
+            folderId: folderId ?? null,
           },
           include: { variants: true },
         });
@@ -140,6 +148,7 @@ export class MediaService {
           checksum: sha256(file.buffer),
           alt: alt ?? null,
           uploadedById: actorId,
+            folderId: folderId ?? null,
           variants: { create: variants },
         },
         include: { variants: true },
@@ -151,10 +160,11 @@ export class MediaService {
     }
   }
 
-  async list(q: { page: number; pageSize: number; q?: string; kind?: 'IMAGE' | 'DOCUMENT' }) {
+  async list(q: { page: number; pageSize: number; q?: string; kind?: 'IMAGE' | 'DOCUMENT'; folder?: string }) {
     const where = {
       deletedAt: null,
       ...(q.kind ? { kind: q.kind } : {}),
+      ...(q.folder ? { folderId: q.folder === 'none' ? null : q.folder } : {}),
       ...(q.q
         ? { OR: [{ originalName: { contains: q.q, mode: 'insensitive' as const } }, { alt: { contains: q.q, mode: 'insensitive' as const } }] }
         : {}),
@@ -172,10 +182,38 @@ export class MediaService {
     return this.toDto(row);
   }
 
-  async update(id: string, data: { alt?: string | null; caption?: string | null }): Promise<MediaDto> {
+  async update(id: string, data: { alt?: string | null; caption?: string | null; focalX?: number; focalY?: number; folderId?: string | null }): Promise<MediaDto> {
     await this.get(id);
+    if (data.folderId && !(await this.prisma.mediaFolder.count({ where: { id: data.folderId } }))) throw AppException.notFound('Klasör bulunamadı.');
     const row = await this.prisma.media.update({ where: { id }, data, include: { variants: true } });
     return this.toDto(row);
+  }
+
+  /* ───────────── folders ───────────── */
+
+  async folders() {
+    const rows = await this.prisma.mediaFolder.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { media: { where: { deletedAt: null } } } } } });
+    return rows.map((f) => ({ id: f.id, name: f.name, count: f._count.media }));
+  }
+
+  async createFolder(name: string, actorId: string) {
+    const f = await this.prisma.mediaFolder.create({ data: { name } });
+    await this.audit.record({ actorUserId: actorId, action: 'media.folder.create', entityType: 'media_folder', entityId: f.id, after: { name } });
+    return f;
+  }
+
+  async renameFolder(id: string, name: string, actorId: string) {
+    if (!(await this.prisma.mediaFolder.count({ where: { id } }))) throw AppException.notFound('Klasör bulunamadı.');
+    const f = await this.prisma.mediaFolder.update({ where: { id }, data: { name } });
+    await this.audit.record({ actorUserId: actorId, action: 'media.folder.rename', entityType: 'media_folder', entityId: id, after: { name } });
+    return f;
+  }
+
+  /** Files are kept; they just leave the folder. */
+  async deleteFolder(id: string, actorId: string) {
+    if (!(await this.prisma.mediaFolder.count({ where: { id } }))) throw AppException.notFound('Klasör bulunamadı.');
+    await this.prisma.$transaction([this.prisma.media.updateMany({ where: { folderId: id }, data: { folderId: null } }), this.prisma.mediaFolder.delete({ where: { id } })]);
+    await this.audit.record({ actorUserId: actorId, action: 'media.folder.delete', entityType: 'media_folder', entityId: id });
   }
 
   /** Refuses to delete media still used by a draft, live or scheduled page/post or by settings. */
@@ -202,6 +240,10 @@ export class MediaService {
         WHERE p.deleted_at IS NULL AND (p.cover_media_id = ${id}::uuid
            OR EXISTS (SELECT 1 FROM content_revisions r WHERE r.id IN (t.published_revision_id, t.scheduled_revision_id) AND r.snapshot::text LIKE ${needle}))
       UNION ALL
+      SELECT 'Koleksiyon: ' || c.title FROM collection_items c WHERE c.deleted_at IS NULL AND (c.cover_media_id = ${id}::uuid OR c.data::text LIKE ${needle})
+      UNION ALL
+      SELECT 'Program: ' || pr.title FROM programs pr WHERE pr.deleted_at IS NULL AND pr.cover_media_id = ${id}::uuid
+      UNION ALL
       SELECT 'Site ayarları' FROM settings WHERE key = 'site' AND value::text LIKE ${needle}`;
     return [...new Set(rows.map((r) => r.label))];
   }
@@ -225,6 +267,9 @@ export class MediaService {
       height: r.height,
       alt: r.alt,
       caption: r.caption,
+      focalX: r.focalX,
+      focalY: r.focalY,
+      folderId: r.folderId,
       originalName: r.originalName,
       createdAt: r.createdAt,
       variants: Object.fromEntries(

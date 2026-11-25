@@ -88,6 +88,7 @@ CMS reads use `fetch(..., { next: { tags: ['cms'], revalidate: 300 } })`; the AP
 
 ### ADR-027 CSP nonces deferred — ACCEPTED
 A nonce-based CSP needs a per-request nonce, which forces dynamic rendering of every page and defeats ISR; Next's inline RSC payload scripts need nonces or 'unsafe-inline'. The site ships the other security headers now; a hash-based or nonce-with-PPR approach is evaluated in Phase 1B/6. Risk is limited because all CMS content renders through allow-lists (no raw HTML anywhere).
+*Revised in Phase 1B:* a CSP **is** now sent (next.config.ts) — `script-src 'self' 'unsafe-inline'` (no nonces, for the reason above) but every origin is pinned: `default-src 'self'`, connections only to the API (+ its WebSocket), frames only `youtube-nocookie.com`/`player.vimeo.com`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'self'`, `upgrade-insecure-requests` on HTTPS. Nonces stay deferred to Phase 6 (needs PPR or dynamic rendering).
 
 ### ADR-028 Phase 2 analytics storage, realtime presence and retention — ACCEPTED (refines ADR-010)
 Decision:
@@ -109,3 +110,8 @@ Consequences: simpler operations now; the documented triggers above say when to 
 - **Invoices:** `InvoiceProvider` with a manual implementation until the e-Arşiv integrator is chosen (EXTERNAL-DEPENDENCIES D-13).
 - **Programs are minimal** (single-language, plain-text description) — the LMS phase extends the same table with curriculum, instructors and translations.
 - **DB sessions pinned to UTC** (`-c TimeZone=UTC` on every pool connection). The Prisma pg adapter sends timestamps without a zone; a server whose default zone is local shifted every stored instant and broke comparisons with SQL `now()` (found by the coupon-limit test).
+
+### ADR-030 CMS collections in one typed table — ACCEPTED (Phase 1B, refines DATABASE §4)
+Context: DATABASE.md planned separate tables for FAQ, testimonials, events, projects and services (+ translations). They share 80 % of their shape (title, slug, summary, cover, status, order) and differ only in a few fields.
+Decision: one `collection_items` table with `kind`, common columns, an `starts_at` column for events, and kind-specific fields in `data` validated by a Zod schema per kind (`packages/validation/src/collections.ts`) — the same pattern as page blocks (ADR-024). The admin form is generated from per-kind field descriptors with the block editor's field renderer. Kinds with their own page (EVENT, PROJECT) require a slug unique per kind. Publishing needs `content.publish`. No revisions or scheduling for collection items (pages and posts keep them); single-language like programs (D24).
+Consequences: adding a kind = schema + descriptor + renderer, no migration; querying by a kind-specific field needs JSONB operators (acceptable at this volume).

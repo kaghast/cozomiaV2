@@ -8,7 +8,7 @@ import { ContactForm } from '@/components/content/contact-form';
 import { RichText } from '@/components/content/rich-text';
 import { VideoEmbed } from '@/components/content/video-embed';
 import { PostCard } from '@/components/content/post-card';
-import { type BlockDto, getForm, getPosts, type MediaDto } from '@/lib/cms';
+import { type BlockDto, type CollectionEntry, getCollection, getForm, getPosts, type MediaDto } from '@/lib/cms';
 
 type Media = Record<string, MediaDto>;
 
@@ -60,6 +60,8 @@ function BlockSwitch({ type, data, media, first }: { type: BlockType; data: unkn
       return <ContactFormBlock data={data as BlockData<'CONTACT_FORM'>} />;
     case 'POST_LIST':
       return <PostList data={data as BlockData<'POST_LIST'>} />;
+    case 'COLLECTION_LIST':
+      return <CollectionList data={data as BlockData<'COLLECTION_LIST'>} />;
   }
 }
 
@@ -220,7 +222,127 @@ function Cta({ data }: { data: BlockData<'CTA'> }) {
   );
 }
 
-function Faq({ data }: { data: BlockData<'FAQ'> }) {
+/** Published collection entries; layout per kind. Empty collections render nothing. */
+async function CollectionList({ data }: { data: BlockData<'COLLECTION_LIST'> }) {
+  const items = await getCollection(data.kind, data.group, data.limit === 'all' ? undefined : Number(data.limit));
+  if (!items.length) return null;
+  switch (data.kind) {
+    case 'FAQ':
+      return <Faq data={{ heading: data.heading, items: items.map((i) => ({ question: i.title, answer: String(i.data.answer ?? '') })) }} />;
+    case 'TESTIMONIAL':
+      return (
+        <Section tone="sunken">
+          <SectionHeading intro={data.intro}>{data.heading}</SectionHeading>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {items.map((t) => (
+              <figure key={t.id} className="flex flex-col justify-between rounded-lg border border-line bg-surface p-7">
+                <blockquote className="font-display text-xl leading-snug">“{String(t.data.quote)}”</blockquote>
+                <figcaption className="mt-6 flex items-center gap-3 text-sm">
+                  {t.cover ? <CmsImage media={t.cover} alt="" sizes="48px" className="size-12 rounded-full object-cover" /> : null}
+                  <span>
+                    <span className="font-medium">{t.title}</span>
+                    {t.data.role ? <span className="block text-muted">{String(t.data.role)}</span> : null}
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </Section>
+      );
+    case 'EVENT':
+      return (
+        <Section>
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+            <SectionHeading intro={data.intro}>{data.heading ?? 'Yaklaşan etkinlikler'}</SectionHeading>
+            <Link href="/etkinlikler" className="text-sm font-medium underline underline-offset-4">
+              Tüm etkinlikler
+            </Link>
+          </div>
+          <EventRows items={items} />
+        </Section>
+      );
+    case 'PROJECT':
+    case 'SERVICE':
+      return (
+        <Section>
+          <SectionHeading intro={data.intro}>{data.heading}</SectionHeading>
+          <EntryCards items={items} />
+        </Section>
+      );
+  }
+}
+
+const eventFmt = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Istanbul' });
+const dayFmt = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', timeZone: 'Europe/Istanbul' });
+const monFmt = new Intl.DateTimeFormat('tr-TR', { month: 'short', timeZone: 'Europe/Istanbul' });
+
+export function EventRows({ items }: { items: CollectionEntry[] }) {
+  return (
+    <ul className="divide-y divide-line border-y border-line">
+      {items.map((e) => {
+        const at = e.startsAt ? new Date(e.startsAt) : null;
+        return (
+          <li key={e.id} className="flex gap-6 py-6">
+            {at ? (
+              <time dateTime={e.startsAt!} className="w-16 shrink-0 text-center">
+                <span className="block font-display text-4xl leading-none tabular-nums">{dayFmt.format(at)}</span>
+                <span className="mt-1 block text-xs uppercase tracking-[0.14em] text-muted">{monFmt.format(at)}</span>
+              </time>
+            ) : null}
+            <div className="min-w-0">
+              <h3 className="text-xl font-semibold tracking-tight">
+                {e.path ? (
+                  <Link href={e.path} className="underline-offset-4 hover:underline">
+                    {e.title}
+                  </Link>
+                ) : (
+                  e.title
+                )}
+              </h3>
+              <p className="mt-1 text-sm text-muted">
+                {[at ? eventFmt.format(at) : null, e.data.isOnline ? 'Çevrim içi' : (e.data.location as string | undefined)].filter(Boolean).join(' · ')}
+              </p>
+              {e.summary ? <p className="mt-3 leading-relaxed text-muted">{e.summary}</p> : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function EntryCards({ items }: { items: CollectionEntry[] }) {
+  return (
+    <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((p) => {
+        const href = p.path ?? (p.data.href as string | undefined) ?? null;
+        const title = href ? (
+          <Link href={href} className="underline-offset-4 hover:underline">
+            {p.title}
+          </Link>
+        ) : (
+          p.title
+        );
+        return (
+          <li key={p.id} className="flex flex-col">
+            {p.cover ? (
+              <div className="mb-5 overflow-hidden rounded-md bg-sunken">
+                <CmsImage media={p.cover} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="aspect-[16/10] object-cover" />
+              </div>
+            ) : null}
+            {p.kind === 'PROJECT' && (p.data.client || p.data.year) ? (
+              <p className="text-xs uppercase tracking-[0.14em] text-muted">{[p.data.client, p.data.year].filter(Boolean).join(' · ') as string}</p>
+            ) : null}
+            <h3 className="mt-2 text-xl font-semibold leading-snug tracking-tight">{title}</h3>
+            {p.summary ? <p className="mt-3 leading-relaxed text-muted">{p.summary}</p> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Faq({ data }: { data: Pick<BlockData<'FAQ'>, 'heading' | 'items'> }) {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

@@ -7,6 +7,7 @@ import { AppException } from '../../common/http/app-exception.js';
 import { ApiZodBody, ApiZodQuery, zodPipe } from '../../common/http/zod.js';
 import { clientIp } from '../../common/throttle/throttler.guard.js';
 import { type AuthedRequest, Public, SkipCsrf } from '../identity/index.js';
+import { CollectionsService } from './collections.service.js';
 import { PagesService } from './pages.service.js';
 import { PostsService } from './posts.service.js';
 import { RedirectsService } from './redirects.service.js';
@@ -33,6 +34,7 @@ export class PublicContentController {
     private readonly posts: PostsService,
     private readonly site: SiteService,
     private readonly redirects: RedirectsService,
+    private readonly collections: CollectionsService,
   ) {}
 
   @Get('pages')
@@ -76,9 +78,9 @@ export class PublicContentController {
 
   @Get('sitemap')
   async sitemap() {
-    const [pages, posts] = await Promise.all([this.pages.publishedIndex(), this.posts.publishedIndex()]);
+    const [pages, posts, items] = await Promise.all([this.pages.publishedIndex(), this.posts.publishedIndex(), this.collections.publishedIndex()]);
     return {
-      data: [...pages, ...posts].filter((e) => !e.noindex).map((e) => ({ path: e.path, updatedAt: e.updatedAt })),
+      data: [...pages, ...posts, ...items].filter((e) => !e.noindex).map((e) => ({ path: e.path, updatedAt: e.updatedAt })),
     };
   }
 

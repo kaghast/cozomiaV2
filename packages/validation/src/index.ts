@@ -6,3 +6,4 @@ export * from './blocks.js';
 export * from './cms.js';
 export * from './crm.js';
 export * from './commerce.js';
+export * from './collections.js';

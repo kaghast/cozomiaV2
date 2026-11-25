@@ -3,6 +3,35 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+/**
+ * Content-Security-Policy without nonces (ADR-027): nonces would force dynamic rendering and
+ * defeat ISR, so inline scripts stay allowed, but every *origin* is pinned — no third-party
+ * scripts, frames only from the two video hosts, connections only to the API, no plugins,
+ * no <base> hijacking, no framing by other sites.
+ */
+function contentSecurityPolicy() {
+  const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000');
+  const ws = `${api.protocol === 'https:' ? 'wss' : 'ws'}://${api.host}`;
+  const dev = process.env.NODE_ENV !== 'production';
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    // Media is served by the API (local driver) or an S3/CDN host (https).
+    `img-src 'self' data: blob: ${api.origin} https:`,
+    "font-src 'self'",
+    `connect-src 'self' ${api.origin} ${ws}`,
+    'frame-src https://www.youtube-nocookie.com https://player.vimeo.com',
+    "media-src 'self' https:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+    // Only on HTTPS deployments (a local `next start` over http must keep working).
+    ...((process.env.NEXT_PUBLIC_SITE_URL ?? '').startsWith('https://') ? ['upgrade-insecure-requests'] : []),
+  ].join('; ');
+}
+
 const config: NextConfig = {
   output: 'standalone',
   reactStrictMode: true,
@@ -19,6 +48,7 @@ const config: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
         ],
       },
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },

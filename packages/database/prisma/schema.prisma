@@ -572,18 +572,22 @@ model Media {
   checksum     String      @db.VarChar(64)
   alt          String?     @db.VarChar(300)
   caption      String?     @db.VarChar(500)
+  /// Focal point in percent (0–100) used for object-position when an image is cropped.
+  focalX       Int         @default(50) @map("focal_x") @db.SmallInt
+  focalY       Int         @default(50) @map("focal_y") @db.SmallInt
   folderId     String?     @map("folder_id") @db.Uuid
   uploadedById String?     @map("uploaded_by_id") @db.Uuid
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
-  folder        MediaFolder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
-  uploadedBy    User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
-  variants      MediaVariant[]
-  pageOg        PageTranslation[] @relation("PageOgImage")
-  postCovers    Post[]            @relation("PostCover")
-  programCovers Program[]         @relation("ProgramCover")
+  folder           MediaFolder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  uploadedBy       User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  variants         MediaVariant[]
+  pageOg           PageTranslation[] @relation("PageOgImage")
+  postCovers       Post[]            @relation("PostCover")
+  programCovers    Program[]         @relation("ProgramCover")
+  collectionCovers CollectionItem[]  @relation("CollectionCover")
 
   @@index([kind, createdAt(sort: Desc)])
   @@index([folderId])
@@ -1577,4 +1581,46 @@ model Enrollment {
   @@index([programId, status])
   @@index([orderItemId])
   @@map("enrollments")
+}
+
+// ───────────────────────────── CMS collections (Phase 1B) ─────────────────────────────
+// Reusable content entries rendered by the COLLECTION_LIST block and (projects, events) their
+// own pages. One table, kind-specific fields in `data` validated by a Zod schema per kind
+// (same approach as blocks, ADR-024/ADR-030). Single-language like programs (debt D24).
+
+enum CollectionKind {
+  FAQ
+  TESTIMONIAL
+  EVENT
+  PROJECT
+  SERVICE
+}
+
+model CollectionItem {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  kind         CollectionKind
+  status       ContentStatus  @default(DRAFT)
+  /// FAQ: the question · TESTIMONIAL: person's name · others: title.
+  title        String         @db.VarChar(200)
+  /// Required for kinds with their own page (EVENT, PROJECT); unique per kind.
+  slug         String?        @db.VarChar(200)
+  summary      String?        @db.VarChar(500)
+  /// Free grouping key (e.g. FAQ topic) used by blocks to show a subset.
+  group        String?        @db.VarChar(60)
+  coverMediaId String?        @map("cover_media_id") @db.Uuid
+  /// EVENT only (sorting / upcoming filter).
+  startsAt     DateTime?      @map("starts_at") @db.Timestamptz(3)
+  sortOrder    Int            @default(0) @map("sort_order")
+  data         Json
+  publishedAt  DateTime?      @map("published_at") @db.Timestamptz(3)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  cover Media? @relation("CollectionCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+
+  @@unique([kind, slug])
+  @@index([kind, status, sortOrder])
+  @@index([kind, startsAt])
+  @@map("collection_items")
 }

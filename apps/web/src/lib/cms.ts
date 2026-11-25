@@ -10,7 +10,7 @@ import { API_INTERNAL_URL } from './env';
 export const REVALIDATE_SECONDS = 300;
 
 export type { BlockDto, MediaDto, NavLink, PostSummary, PublicPage, PublicPost, SiteData } from './cms-types';
-import { type SiteData } from './cms-types';
+import { type MediaDto, type SiteData } from './cms-types';
 import type { PostSummary, PublicPage, PublicPost } from './cms-types';
 
 async function cmsGet<T>(path: string): Promise<T | null> {
@@ -70,5 +70,34 @@ export async function getPosts(params: { page?: number; pageSize?: number; categ
 export const getTaxonomies = cache(
   async () => (await cmsGet<{ kind: 'CATEGORY' | 'TAG'; name: string; slug: string; description: string | null; postCount: number }[]>('/taxonomies')) ?? [],
 );
+export interface CollectionEntry {
+  id: string;
+  kind: 'FAQ' | 'TESTIMONIAL' | 'EVENT' | 'PROJECT' | 'SERVICE';
+  title: string;
+  slug: string | null;
+  path: string | null;
+  summary: string | null;
+  group: string | null;
+  startsAt: string | null;
+  cover: MediaDto | null;
+  data: Record<string, unknown>;
+  media: Record<string, MediaDto>;
+  updatedAt: string;
+}
+
+/** Published collection entries (ISR, tag `cms`). Never throws: a failing list renders nothing. */
+export const getCollection = cache(async (kind: string, group?: string, limit?: number): Promise<CollectionEntry[]> => {
+  const q = new URLSearchParams();
+  if (group) q.set('group', group);
+  if (limit) q.set('limit', String(limit));
+  try {
+    return (await cmsGet<CollectionEntry[]>(`/collections/${kind.toLowerCase()}${q.size ? `?${q}` : ''}`)) ?? [];
+  } catch (err) {
+    console.error('[cms] collection unavailable:', (err as Error).message);
+    return [];
+  }
+});
+export const getCollectionEntry = cache((kind: string, slug: string) => cmsGet<CollectionEntry>(`/collections/${kind.toLowerCase()}/${encodeURIComponent(slug)}`));
+
 export const getSitemapEntries = () => cmsGet<{ path: string; updatedAt: string }[]>('/sitemap');
 export const getRedirects = () => cmsGet<{ fromPath: string; toPath: string; statusCode: number }[]>('/redirects');

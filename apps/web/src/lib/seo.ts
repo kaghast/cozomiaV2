@@ -13,6 +13,7 @@ export function buildMetadata({
   noindex,
   type = 'website',
   publishedTime,
+  generatedImage,
 }: {
   site: SiteData;
   title: string;
@@ -23,10 +24,12 @@ export function buildMetadata({
   noindex?: boolean;
   type?: 'website' | 'article';
   publishedTime?: string | null;
+  /** Path of a generated share card (/og/…), used when the content has no image of its own. */
+  generatedImage?: string;
 }): Metadata {
   const description = seoDescription || site.settings.defaultSeoDescription || undefined;
-  const image = ogImage ?? site.settings.defaultOgImage;
-  const imageUrl = image ? (image.variants.lg ?? image.variants.md ?? image).url : undefined;
+  const image = ogImage ?? (generatedImage ? null : site.settings.defaultOgImage);
+  const imageUrl = image ? (image.variants.lg ?? image.variants.md ?? image).url : generatedImage ? new URL(generatedImage, SITE_URL).toString() : undefined;
   const url = new URL(path, SITE_URL).toString();
   return {
     title: seoTitle || title,
@@ -40,7 +43,7 @@ export function buildMetadata({
       description,
       siteName: site.settings.siteName,
       locale: 'tr_TR',
-      ...(imageUrl ? { images: [{ url: imageUrl, alt: image?.alt ?? '' }] } : {}),
+      ...(imageUrl ? { images: [{ url: imageUrl, alt: image?.alt ?? (seoTitle || title), ...(image ? {} : { width: 1200, height: 630 }) }] } : {}),
       ...(type === 'article' && publishedTime ? { publishedTime } : {}),
     },
     twitter: { card: imageUrl ? 'summary_large_image' : 'summary' },

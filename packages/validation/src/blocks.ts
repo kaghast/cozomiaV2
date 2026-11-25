@@ -85,6 +85,14 @@ export const BLOCK_SCHEMAS = {
     limit: z.enum(['3', '6', '9']).default('3'),
     categorySlug: optText(160),
   }),
+  /** Published entries of a CMS collection (ADR-030). */
+  COLLECTION_LIST: z.object({
+    heading: optText(160),
+    intro: optText(400),
+    kind: z.enum(['FAQ', 'TESTIMONIAL', 'EVENT', 'PROJECT', 'SERVICE']),
+    group: optText(60),
+    limit: z.enum(['3', '6', '9', '12', 'all']).default('all'),
+  }),
 } as const;
 
 export type BlockType = keyof typeof BLOCK_SCHEMAS;
@@ -129,7 +137,7 @@ export function parseVideoUrl(url: string): { provider: 'youtube' | 'vimeo'; id:
 /* ───────────── Admin editor descriptors ───────────── */
 
 export type FieldDescriptor =
-  | { name: string; label: string; kind: 'text' | 'textarea' | 'url'; required?: boolean; hint?: string }
+  | { name: string; label: string; kind: 'text' | 'textarea' | 'url' | 'datetime' | 'checkbox'; required?: boolean; hint?: string }
   | { name: string; label: string; kind: 'richtext' | 'media' | 'link'; required?: boolean; hint?: string }
   | { name: string; label: string; kind: 'select'; options: { value: string; label: string }[]; required?: boolean; hint?: string }
   | { name: string; label: string; kind: 'list'; itemLabel: string; fields: FieldDescriptor[]; max: number; hint?: string };
@@ -325,5 +333,29 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
       { name: 'categorySlug', label: 'Kategori (kısa ad, isteğe bağlı)', kind: 'text' },
     ],
     defaults: { limit: '3' },
+  },
+  {
+    type: 'COLLECTION_LIST',
+    label: 'Koleksiyon listesi',
+    description: 'Yönetim → İçerik → Koleksiyonlar bölümünde yayında olan kayıtlar: SSS, görüşler, etkinlikler, projeler, hizmetler.',
+    fields: [
+      heading,
+      { name: 'intro', label: 'Giriş metni', kind: 'textarea' },
+      {
+        name: 'kind',
+        label: 'Koleksiyon',
+        kind: 'select',
+        options: [
+          { value: 'FAQ', label: 'Sıkça sorulan sorular' },
+          { value: 'TESTIMONIAL', label: 'Katılımcı görüşleri' },
+          { value: 'EVENT', label: 'Yaklaşan etkinlikler' },
+          { value: 'PROJECT', label: 'Projeler' },
+          { value: 'SERVICE', label: 'Hizmetler' },
+        ],
+      },
+      { name: 'group', label: 'Grup (isteğe bağlı)', kind: 'text', hint: 'Yalnızca bu gruptaki kayıtları göster (ör. SSS konusu).' },
+      { name: 'limit', label: 'Adet', kind: 'select', options: [{ value: 'all', label: 'Tümü' }, { value: '3', label: '3' }, { value: '6', label: '6' }, { value: '9', label: '9' }, { value: '12', label: '12' }] },
+    ],
+    defaults: { kind: 'FAQ', limit: 'all' },
   },
 ];

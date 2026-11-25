@@ -12,6 +12,9 @@ export interface MediaDto {
   mime: string;
   size: number;
   originalName: string;
+  focalX?: number;
+  focalY?: number;
+  folderId?: string | null;
   variants: Record<string, { url: string; width: number; height: number }>;
 }
 

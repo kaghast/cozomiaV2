@@ -4,8 +4,8 @@ Last updated: 2026-11-25
 
 ## Current stage
 
-**Phase 3 — E-commerce & payments: implemented and verified locally** (2026-11-25), on branch `phase-3-commerce` (built on `phase-2-crm-analytics`; neither is merged into `main` yet, and the repository has no git remote).
-Next: Phase 4 (LMS) — or Phase 1B — owner's call. Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
+**Phase 1B — remaining CMS work: implemented and verified locally** (2026-11-25), on branch `phase-1b-cms`. Branches are stacked: `phase-2-crm-analytics` → `phase-3-commerce` → `phase-1b-cms`; none is merged into `main` yet and the repository has no git remote. Phase 3 (commerce) was completed just before.
+Next: Phase 4 (LMS). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
 ## Verified
@@ -13,7 +13,8 @@ Still not done: first deploy to a real Coolify server.
 | Check | Result |
 |---|---|
 | `build`, `typecheck`, `lint` (all packages) | ✅ |
-| Tests | ✅ 91 passing — API 72 (incl. 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 16, shared 3 |
+| Tests | ✅ 97 passing — API 78 (incl. 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 16, shared 3 |
+| Phase 1B in the browser | ✅ admin creates a published project (Turkish title → slug) → `/projeler/…` renders; generated OG card shows Turkish letters correctly; two images dropped on the media library upload in parallel with progress; focal point set by clicking, crop previews follow, saved; page blocks reorder by drag-and-drop; new "Koleksiyon listesi" block in the picker; login, admin and public pages run under the new CSP without violations |
 | Scenarios 6–10 | ✅ success, failure + retry, abandon + seat release, late success, duplicate callback, refund (partial/full), tampered response, capacity, coupons, free order, cart merge |
 | Browser, local API + web (fake provider) | ✅ admin creates a program, cohort (capacity 12) and price → `/egitimler` lists it → cart (KDV shown) → checkout with billing + contracts → test payment page: declined → result page with bank message → "Tekrar dene" → success → result page, cart cleared; admin order detail with both attempts and the full event log; revenue report; abandoned list excludes the recovered order |
 | iyzico sandbox | ⚠️ **not run** (no credentials) — adapter and signature scheme unverified against the real API |
@@ -50,21 +51,21 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D2 | Module-boundary lint rule not enforced (now 5 API modules; CRM/analytics import each other only via exported services) | `eslint-plugin-boundaries` before Phase 3 |
 | D3 | Role/permission cache per process (30 s) | Redis pub/sub invalidation when api > 1 replica |
 | ~~D4~~ | ~~Public pages dynamic because of `/me` in header~~ | **closed in 1A** (client-side account menu) |
-| D5 | No nonce/hash CSP | ADR-027, Phase 1B/6 |
+| D5 | CSP without nonces (`'unsafe-inline'` scripts; origins pinned) | ADR-027, Phase 6 (PPR or dynamic rendering) |
 | D6 | E-mail templates in code | Phase 5 |
 | D7 | Turborepo fails on this Windows machine (broken global `pnpm.cmd` shim); `pnpm -r run …` works | machine-local |
 | D8 | API image keeps workspace layout | Phase 6 |
 | D10 | Google OAuth flow not implemented | when credentials exist |
 | D11 | Staff 2FA | Phase 6 |
 | ~~D12~~ | ~~Form marketing consent not tied to a person~~ | **closed in Phase 2** (consent record per contact on form sync) |
-| D13 | Block reordering via buttons only (no drag-and-drop) | Phase 1B |
+| ~~D13~~ | ~~Block reordering via buttons only~~ | **closed in 1B** (drag handle + buttons) |
 | D14 | `content_revisions` grows without pruning | retention rule (e.g. keep last 50 + all published) in Phase 6 |
 | D15 | Media backup excludes `private/` and is not encrypted (public files only today) | encrypted target before Phase 4 stores private files |
 | D16 | Schedule promotion runs in every api/worker process (idempotent, but duplicated work) | move to a single BullMQ repeatable job when Redis is mandatory everywhere |
 | D17 | Media `alt`/`caption` are single-language columns (ADR-008 expects translations) | add `media_translations` with the English locale |
 | D18 | Analytics tables not partitioned; no daily rollups (reports read raw tables) | ADR-028 triggers: partitions at ~20 M events, rollups before data reaches 13 months or report p95 > 1 s |
 | D19 | No GeoIP | when the MaxMind licence exists (owner) |
-| D20 | Leads board moves cards by select/buttons, no drag-and-drop | with D13 (shared DnD component) |
+| D20 | Leads board moves cards by select/buttons, no drag-and-drop | reuse `components/admin/cms/sortable.tsx` (cross-column drop needed) |
 | D21 | Socket.IO without Redis adapter (`/agent` polls shared presence) | add `@socket.io/redis-adapter` with chat in Phase 5 |
 | D22 | ICU `tr-TR` collation applies only to freshly initialized databases (compose `POSTGRES_INITDB_ARGS`) | production volume is created fresh; an older dev volume must be recreated (`pnpm db:local` creates ICU databases only when missing) |
 | D23 | Funnel has no program filter | Phase 3/4 (catalog exists then) |
@@ -72,3 +73,6 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D25 | Program seats are one per buyer (no multi-seat corporate purchase in the cart) | corporate sales stay manual via CRM leads; revisit with Phase 4 |
 | D26 | Legal-version strings are a database setting without an editor | small admin field when the legal texts arrive |
 | D27 | No e-mail for failed/abandoned payments to the buyer (staff follow up from the abandoned list) | Phase 5 notification center |
+| D28 | Collection items have no revisions or scheduled publishing (pages/posts do) | add if editors need it |
+| D29 | Inline FAQ/testimonial blocks and the collections coexist (two ways to show FAQs) | migrate inline content into collections when real content arrives, then hide the inline blocks |
+| D30 | Generated OG cards use the default font (Geist) and provisional colours | switch to brand font/colours with the brand assets |

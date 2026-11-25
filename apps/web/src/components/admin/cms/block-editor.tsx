@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Plus, Trash2 } from 'luci
 import { useState } from 'react';
 import { type MediaDto } from '@/lib/cms-types';
 import { MediaPicker } from './media-picker';
+import { DragHandle, useSortable } from './sortable';
 import { RichTextEditor } from './rich-text-editor';
 
 export interface EditorBlock {
@@ -44,6 +45,7 @@ export function BlockEditor({
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState<BlockType>('RICH_TEXT');
+  const sortable = useSortable(blocks, onChange);
 
   const update = (i: number, patch: Partial<EditorBlock>) => onChange(blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)));
   const move = (i: number, dir: -1 | 1) => {
@@ -63,8 +65,15 @@ export function BlockEditor({
         const isCollapsed = collapsed[block.key] ?? false;
         const summary = (block.data.title ?? block.data.heading ?? '') as string;
         return (
-          <section key={block.key} aria-label={`${i + 1}. blok: ${d?.label ?? block.type}`} className={cn('rounded-lg border bg-surface', blockErrors ? 'border-danger' : 'border-line', !block.isVisible && 'opacity-70')}>
-            <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+          <section
+            key={block.key}
+            data-sortable-item
+            aria-label={`${i + 1}. blok: ${d?.label ?? block.type}`}
+            {...sortable.itemProps(i)}
+            className={cn('rounded-lg border bg-surface', blockErrors ? 'border-danger' : 'border-line', !block.isVisible && 'opacity-70', sortable.itemProps(i).className)}
+          >
+            <header className="flex flex-wrap items-center gap-2 border-b border-line py-2.5 pl-2 pr-4">
+              <DragHandle {...sortable.handleProps(i)} />
               <button
                 type="button"
                 className="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -146,7 +155,7 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
   );
 }
 
-function FieldInput({
+export function FieldInput({
   field,
   idBase,
   path,
@@ -197,6 +206,31 @@ function FieldInput({
         <div className="grid gap-1.5">
           {label}
           <Input id={idBase} type={field.kind === 'url' ? 'url' : 'text'} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || undefined)} {...aria} />
+          {foot}
+        </div>
+      );
+    case 'datetime': {
+      // Stored as ISO; edited in the browser's local time.
+      const iso = typeof value === 'string' && value ? new Date(value) : null;
+      const local = iso && !Number.isNaN(iso.getTime()) ? new Date(iso.getTime() - iso.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '';
+      return (
+        <div className="grid gap-1.5">
+          {label}
+          <Input id={idBase} type="datetime-local" value={local} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : undefined)} {...aria} />
+          {foot}
+        </div>
+      );
+    }
+    case 'checkbox':
+      return (
+        <div className="grid gap-1.5">
+          <label htmlFor={idBase} className="flex items-center gap-3 text-sm">
+            <input id={idBase} type="checkbox" className="size-4 accent-[var(--cz-primary)]" checked={value === true} onChange={(e) => onChange(e.target.checked ? true : undefined)} {...aria} />
+            <span>
+              {field.label}
+              {field.required ? <span className="text-danger"> *</span> : null}
+            </span>
+          </label>
           {foot}
         </div>
       );

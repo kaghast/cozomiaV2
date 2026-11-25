@@ -84,8 +84,19 @@ export type TaxonomyUpsertInput = z.input<typeof taxonomyUpsertSchema>;
 export const mediaUpdateSchema = z.object({
   alt: z.string().trim().max(300).optional().nullable(),
   caption: z.string().trim().max(500).optional().nullable(),
+  /** Focal point in percent; used as object-position when the image is cropped. */
+  focalX: z.coerce.number().int().min(0).max(100).optional(),
+  focalY: z.coerce.number().int().min(0).max(100).optional(),
+  /** null = no folder. */
+  folderId: z.uuid().optional().nullable(),
 });
-export const mediaListQuerySchema = pageQuerySchema.extend({ kind: z.enum(['IMAGE', 'DOCUMENT']).optional() });
+export const mediaListQuerySchema = pageQuerySchema.extend({
+  kind: z.enum(['IMAGE', 'DOCUMENT']).optional(),
+  /** Folder id, or `none` for files outside any folder. */
+  folder: z.union([z.uuid(), z.literal('none')]).optional(),
+});
+export const mediaFolderSchema = z.object({ name: z.string().trim().min(1, 'Klasör adı gerekli.').max(120) });
+export const redirectHitsSchema = z.object({ hits: z.array(z.object({ fromPath: z.string().max(500), count: z.number().int().min(1).max(100_000) })).min(1).max(500) });
 
 /* ───────────── Navigation & redirects ───────────── */
 

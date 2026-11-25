@@ -56,6 +56,26 @@ async function redirectMap(): Promise<RedirectMap> {
   return redirectCache?.map ?? new Map();
 }
 
+/* Redirect hit counts: aggregated in memory, flushed to the API at most every 15 s (best effort). */
+const pendingHits = new Map<string, number>();
+let lastFlush = Date.now();
+
+function countHit(fromPath: string) {
+  pendingHits.set(fromPath, (pendingHits.get(fromPath) ?? 0) + 1);
+  if (Date.now() - lastFlush < 15_000 && pendingHits.size < 200) return;
+  lastFlush = Date.now();
+  const token = process.env.INTERNAL_API_TOKEN;
+  const hits = [...pendingHits].map(([p, count]) => ({ fromPath: p, count }));
+  pendingHits.clear();
+  if (!token) return;
+  void fetch(`${API_INTERNAL_URL}/api/v1/public/redirects/hits`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-internal-token': token },
+    body: JSON.stringify({ hits }),
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => undefined);
+}
+
 function isAppRoute(path: string) {
   return /^\/(api|yonetim|hesabim|giris|kayit|sifremi-unuttum|sifre-sifirla|eposta-dogrula|onizleme)(\/|$)/.test(path);
 }
@@ -63,8 +83,10 @@ function isAppRoute(path: string) {
 export async function proxy(req: NextRequest) {
   const path0 = req.nextUrl.pathname;
   if (!isAppRoute(path0)) {
-    const hit = (await redirectMap()).get(path0.length > 1 ? path0.replace(/\/$/, '') : path0);
+    const key = path0.length > 1 ? path0.replace(/\/$/, '') : path0;
+    const hit = (await redirectMap()).get(key);
     if (hit) {
+      countHit(key);
       const target = hit.to.startsWith('/') ? new URL(hit.to + req.nextUrl.search, req.url) : new URL(hit.to);
       return NextResponse.redirect(target, hit.status);
     }

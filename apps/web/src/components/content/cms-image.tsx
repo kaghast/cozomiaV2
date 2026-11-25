@@ -33,6 +33,8 @@ export function CmsImage({
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : undefined}
       decoding="async"
+      // Focal point chosen in the media library keeps the subject visible when cropped (object-cover).
+      style={media.focalX !== undefined && (media.focalX !== 50 || media.focalY !== 50) ? { objectPosition: `${media.focalX}% ${media.focalY ?? 50}%` } : undefined}
       className={cn('h-auto w-full', className)}
     />
   );

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const [site, p] = await Promise.all([getSite(), getProgram(slug)]);
   if (!p) return {};
-  return buildMetadata({ site, title: p.seoTitle ?? p.title, seoDescription: p.seoDescription ?? p.summary ?? undefined, path: `/egitimler/${p.slug}` });
+  return buildMetadata({ site, title: p.seoTitle ?? p.title, seoDescription: p.seoDescription ?? p.summary ?? undefined, path: `/egitimler/${p.slug}`, ogImage: p.cover, generatedImage: `/og/egitim/${p.slug}` });
 }
 
 export default async function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {

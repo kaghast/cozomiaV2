@@ -135,6 +135,8 @@ interface RedirectRow {
   toPath: string;
   statusCode: number;
   isAutomatic: boolean;
+  hitCount: number;
+  lastHitAt: string | null;
   createdAt: string;
 }
 
@@ -202,6 +204,7 @@ export function RedirectsManager() {
                 <Th>Yeni adres</Th>
                 <Th>Tür</Th>
                 <Th>Kaynak</Th>
+                <Th className="text-right">Kullanım</Th>
                 <Th>
                   <span className="sr-only">İşlem</span>
                 </Th>
@@ -214,6 +217,9 @@ export function RedirectsManager() {
                   <Td className="font-mono text-xs">{r.toPath}</Td>
                   <Td>{r.statusCode}</Td>
                   <Td>{r.isAutomatic ? <Badge tone="info">Otomatik</Badge> : <Badge>Elle</Badge>}</Td>
+                  <Td className="text-right text-sm tabular-nums" title={r.lastHitAt ? `Son: ${new Date(r.lastHitAt).toLocaleString('tr-TR')}` : 'Henüz kullanılmadı'}>
+                    {r.hitCount}
+                  </Td>
                   <Td className="text-right">
                     <ConfirmDialog
                       trigger={

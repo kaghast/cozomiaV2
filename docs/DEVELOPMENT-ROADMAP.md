@@ -31,14 +31,14 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Cookie consent banner (equal accept/reject, granular choices, server-side consent records, reopen from footer)
 - [x] Tests: 15 CMS integration tests (permissions, publish/draft isolation, scheduling, revisions, slug/redirects, block validation, media processing, blog, forms, consent) + validation unit tests
 
-### Phase 1B — remaining
-- [ ] Reusable collections as entities: FAQ, testimonials, events, projects, services (1A keeps FAQ/testimonials inline in blocks)
-- [ ] Drag-and-drop block reordering (1A: accessible up/down buttons)
-- [ ] Generated Open Graph images per page/post
-- [ ] Media folders in the UI, bulk upload progress, image focal point
-- [ ] Redirect hit counting
-- [ ] Nonce/hash-based CSP compatible with ISR (see ADR-027)
-- [ ] Publish the remaining legal pages once legal counsel delivers the texts (owner)
+### Phase 1B ✅ implemented 2026-11-25
+- [x] Reusable collections (ADR-030): FAQ, testimonials (with publication-consent flag), events, projects, services — admin CRUD with manual drag-and-drop order, groups, draft/published; `COLLECTION_LIST` block; public `/projeler`, `/projeler/[slug]`, `/etkinlikler`, `/etkinlikler/[slug]` (Event JSON-LD); sitemap entries. Inline FAQ/testimonial blocks remain for one-off content
+- [x] Drag-and-drop block reordering (native HTML5 DnD on a handle; up/down buttons kept for keyboard and screen-reader users)
+- [x] Generated Open Graph cards (`/og/{sayfa|blog|egitim|proje|etkinlik}/[slug]`, text read from published content, never from the URL) for content without its own share image
+- [x] Media folders (create/rename/delete, filter, move), bulk upload with per-file progress and drag-and-drop onto the library, focal point (click or percent, crop previews; used as `object-position` on the site)
+- [x] Redirect hit counting (web proxy batches hits every 15 s to an internal-token endpoint; shown in the redirects table)
+- [x] Content-Security-Policy with pinned origins (no nonces — ADR-027 revised): no third-party scripts, frames only YouTube-nocookie/Vimeo, connections only to the API
+- [ ] Owner: publish the remaining legal pages once counsel delivers the texts
 
 ## Phase 2 — CRM & analytics ✅ implemented 2026-11-25
 - [x] Contacts, companies, tags, notes, tasks, owners; global search (permission-scoped sections)
