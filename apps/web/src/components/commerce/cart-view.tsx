@@ -164,9 +164,9 @@ export function CartLink() {
     return () => window.removeEventListener(CART_CHANGED_EVENT, onChange);
   }, []);
   return (
-    <Link href="/sepet" className="inline-flex items-center rounded-md px-2 py-1.5 text-sm text-muted hover:text-ink" aria-label={count ? `Sepet, ${count} eğitim` : 'Sepet'}>
+    <Link href="/sepet" className="inline-flex items-center whitespace-nowrap px-1 py-1.5 text-sm font-medium text-ink hover:text-accent" aria-label={count ? `Sepet, ${count} eğitim` : 'Sepet'}>
       Sepet
-      {count ? <span className="ml-1.5 rounded-full bg-ink px-1.5 text-xs leading-5 text-paper tabular-nums">{count}</span> : null}
+      {count ? <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs leading-5 text-accent-contrast tabular-nums">{count}</span> : null}
     </Link>
   );
 }

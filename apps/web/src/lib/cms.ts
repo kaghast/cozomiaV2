@@ -36,7 +36,7 @@ const FALLBACK_SITE: SiteData = {
     social: { instagram: '', linkedin: '', youtube: '', x: '' },
     defaultOgImage: null,
   },
-  navigation: { HEADER: [], FOOTER: [] },
+  navigation: { HEADER: [], HEADER_CTA: [], EDUCATION: [], FOOTER: [] },
 };
 
 /** Site chrome never takes the page down: if the API is unreachable, minimal defaults are used. */

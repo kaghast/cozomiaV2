@@ -73,6 +73,6 @@ export interface NavLink {
 
 export interface SiteData {
   settings: SiteSettings & { defaultOgImage: MediaDto | null };
-  navigation: { HEADER: NavLink[]; FOOTER: NavLink[] };
+  navigation: { HEADER: NavLink[]; HEADER_CTA: NavLink[]; EDUCATION: NavLink[]; FOOTER: NavLink[] };
 }
 

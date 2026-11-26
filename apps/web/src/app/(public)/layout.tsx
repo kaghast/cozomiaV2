@@ -1,106 +1,112 @@
+import '@/styles/site.css';
 import Link from 'next/link';
-import { CartLink } from '@/components/commerce/cart-view';
-import { AccountMenu } from '@/components/site/account-menu';
 import { ConsentBanner, ConsentSettingsLink } from '@/components/site/consent-banner';
-import { MobileNav } from '@/components/site/mobile-nav';
+import { EducationSubNav, SiteEffects, SiteHeader } from '@/components/site/site-header';
 import { Wordmark } from '@/components/wordmark';
-import { getPage, getSite } from '@/lib/cms';
+import { getPage, getSite, type NavLink } from '@/lib/cms';
+import { getPrograms } from '@/lib/commerce';
 
 /**
- * Public site shell. Navigation and footer come from the CMS (cached, revalidated on publish);
- * nothing here reads cookies, so pages below can be statically generated.
+ * Public site shell (design: `_html/`). Every menu comes from the CMS (Yönetim → Menüler):
+ * HEADER = primary navigation (sticky, always visible), HEADER_CTA = header buttons,
+ * EDUCATION = secondary education navigation (falls back to the published programmes), FOOTER.
+ * Nothing here reads cookies, so pages below can be statically generated.
  */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const [{ settings, navigation }, cookiePolicy, privacyNotice] = await Promise.all([
+  const [{ settings, navigation }, cookiePolicy, privacyNotice, programs] = await Promise.all([
     getSite(),
     getPage('cerez-politikasi').catch(() => null),
     getPage('kvkk-aydinlatma-metni').catch(() => null),
+    getPrograms().catch(() => []),
   ]);
+  const education: NavLink[] = navigation.EDUCATION?.length
+    ? navigation.EDUCATION
+    : programs.map((p) => ({ label: p.title, href: `/egitimler/${p.slug}`, external: false, openInNewTab: false }));
   const social = Object.entries(settings.social).filter(([, url]) => url);
   const socialLabels: Record<string, string> = { instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', x: 'X' };
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="relative border-b border-line bg-paper">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6">
-          <Wordmark />
-          {navigation.HEADER.length ? (
-            <nav aria-label="Ana menü" className="hidden md:block">
-              <ul className="flex items-center gap-7 text-sm">
-                {navigation.HEADER.map((l) => (
-                  <li key={l.href + l.label}>
-                    <Link
-                      href={l.href}
-                      target={l.openInNewTab ? '_blank' : undefined}
-                      rel={l.external ? 'noopener noreferrer' : undefined}
-                      className="text-muted transition-colors hover:text-ink"
-                    >
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
-          <div className="flex items-center gap-2">
-            <CartLink />
-            <div className="hidden items-center gap-2 sm:flex">
-              <AccountMenu />
-            </div>
-            <MobileNav links={navigation.HEADER} />
-          </div>
-        </div>
-      </header>
+    <div className="cz-site flex min-h-dvh flex-col">
+      <SiteHeader links={navigation.HEADER} ctas={navigation.HEADER_CTA ?? []} education={education} />
+      <EducationSubNav links={education} />
       <main id="main" className="flex-1">
         {children}
       </main>
-      <footer className="mt-16 border-t border-line">
-        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 md:grid-cols-[1.5fr_1fr_1fr]">
-          <div>
-            <Wordmark />
-            {settings.tagline ? <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">{settings.tagline}</p> : null}
-          </div>
-          <address className="grid content-start gap-1.5 text-sm not-italic text-muted">
-            {settings.contactEmail ? (
-              <a href={`mailto:${settings.contactEmail}`} className="hover:text-ink">
-                {settings.contactEmail}
-              </a>
+      <footer className="cz-footer">
+        <div className="cz-container">
+          <div className="grid grid-cols-12 gap-[var(--cz-gap)] gap-y-10">
+            <div className="col-span-12 flex flex-col gap-5 lg:col-span-5">
+              <Wordmark className="h-[30px] w-auto" />
+              {settings.tagline ? <p className="cz-h3 cz-muted max-w-[18em]" style={{ fontWeight: 300 }}>{settings.tagline}</p> : null}
+            </div>
+            {navigation.FOOTER.length ? (
+              <nav aria-label="Alt menü" className="col-span-6 md:col-span-4 lg:col-span-2 lg:col-start-7">
+                <p className="cz-label cz-muted mb-4">Kurumsal</p>
+                <ul className="cz-footer-links">
+                  {navigation.FOOTER.map((l) => (
+                    <li key={l.href + l.label}>
+                      <Link href={l.href} target={l.openInNewTab ? '_blank' : undefined} rel={l.external ? 'noopener noreferrer' : undefined}>
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <ConsentSettingsLink />
+                  </li>
+                </ul>
+              </nav>
             ) : null}
-            {settings.contactPhone ? (
-              <a href={`tel:${settings.contactPhone.replace(/\s/g, '')}`} className="hover:text-ink">
-                {settings.contactPhone}
-              </a>
+            {education.length ? (
+              <nav aria-label="Eğitimler" className={`col-span-6 md:col-span-4 lg:col-span-2 ${navigation.FOOTER.length ? '' : 'lg:col-start-7'}`}>
+                <p className="cz-label cz-muted mb-4">Eğitimler</p>
+                <ul className="cz-footer-links">
+                  {education.slice(0, 8).map((l) => (
+                    <li key={l.href + l.label}>
+                      <Link href={l.href}>{l.label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             ) : null}
-            {settings.address ? <span className="whitespace-pre-line">{settings.address}</span> : null}
-            {social.length ? (
-              <span className="mt-2 flex flex-wrap gap-3">
+            {settings.contactEmail || settings.contactPhone || settings.address || social.length || !navigation.FOOTER.length ? (
+            <address className="col-span-12 not-italic md:col-span-4 lg:col-span-2">
+              <p className="cz-label cz-muted mb-4">İletişim</p>
+              <ul className="cz-footer-links">
+                {settings.contactEmail ? (
+                  <li>
+                    <a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>
+                  </li>
+                ) : null}
+                {settings.contactPhone ? (
+                  <li>
+                    <a href={`tel:${settings.contactPhone.replace(/\s/g, '')}`}>{settings.contactPhone}</a>
+                  </li>
+                ) : null}
+                {settings.address ? <li className="whitespace-pre-line text-[0.9375rem]">{settings.address}</li> : null}
                 {social.map(([k, url]) => (
-                  <a key={k} href={url} rel="noopener noreferrer" target="_blank" className="hover:text-ink">
-                    {socialLabels[k]}
-                  </a>
+                  <li key={k}>
+                    <a href={url} rel="noopener noreferrer" target="_blank">
+                      {socialLabels[k]}
+                    </a>
+                  </li>
                 ))}
-              </span>
+                {!navigation.FOOTER.length ? (
+                  <li>
+                    <ConsentSettingsLink />
+                  </li>
+                ) : null}
+              </ul>
+            </address>
             ) : null}
-          </address>
-          <nav aria-label="Alt menü">
-            <ul className="grid gap-1.5 text-sm text-muted">
-              {navigation.FOOTER.map((l) => (
-                <li key={l.href + l.label}>
-                  <Link href={l.href} className="hover:text-ink">
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <ConsentSettingsLink />
-              </li>
-            </ul>
-          </nav>
-        </div>
-        <div className="border-t border-line">
-          <p className="mx-auto max-w-6xl px-6 py-5 text-xs text-subtle">© {new Date().getFullYear()} {settings.siteName}</p>
+          </div>
+          <div className="cz-footer-bottom">
+            <span>
+              © {new Date().getFullYear()} {settings.siteName}. Tüm hakları saklıdır.
+            </span>
+          </div>
         </div>
       </footer>
+      <SiteEffects />
       {/* Policy links appear only once those pages are published (no dead links). */}
       <ConsentBanner cookiePolicyHref={cookiePolicy?.path ?? null} privacyNoticeHref={privacyNotice?.path ?? null} />
     </div>

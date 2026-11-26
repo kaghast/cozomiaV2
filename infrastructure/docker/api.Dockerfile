@@ -39,6 +39,7 @@ ENV NODE_ENV=production TZ=Europe/Istanbul PORT=4000
 WORKDIR /repo
 COPY --from=prod-deps /repo ./
 COPY --from=build /repo/apps/api/dist apps/api/dist
+COPY --from=build /repo/apps/api/assets apps/api/assets
 COPY --from=build /repo/packages/shared/dist packages/shared/dist
 COPY --from=build /repo/packages/validation/dist packages/validation/dist
 COPY --from=build /repo/packages/database/dist packages/database/dist

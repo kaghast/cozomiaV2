@@ -51,7 +51,8 @@ export async function createApp(config: AppConfig, logger: Logger): Promise<INes
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['content-type', 'authorization', 'x-csrf-token', 'x-client', 'x-request-id', 'accept-language', 'idempotency-key'],
-    exposedHeaders: ['x-request-id'],
+    // content-disposition: file name + inline/attachment for authenticated downloads (fetch + blob).
+    exposedHeaders: ['x-request-id', 'content-disposition'],
     maxAge: 600,
   });
   app.useWebSocketAdapter(new CorsIoAdapter(app, config.corsOrigins));

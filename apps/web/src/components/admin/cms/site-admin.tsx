@@ -46,7 +46,7 @@ interface MenuItem {
   openInNewTab: boolean;
 }
 
-export function MenuEditor({ menuKey, title, canEdit }: { menuKey: 'header' | 'footer'; title: string; canEdit: boolean }) {
+export function MenuEditor({ menuKey, title, canEdit }: { menuKey: 'header' | 'header_cta' | 'education' | 'footer'; title: string; canEdit: boolean }) {
   const qc = useQueryClient();
   const menu = useQuery({ queryKey: ['admin', 'menu', menuKey], queryFn: () => api<{ data: MenuItem[] }>(`/cms/navigation/${menuKey}`).then((r) => r.data) });
   const pages = useQuery({

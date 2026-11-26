@@ -1,53 +1,55 @@
 /*
- * Cozomia design tokens.
- *
- * ⚠ PROVISIONAL VALUES. No brand assets were supplied yet (see brand/README.md).
- * Colors and typefaces below are a neutral editorial placeholder so the system can be built;
- * replace the values in this file — and only this file — once the official logo, palette and
- * typography are provided. Component code references tokens, never raw values.
+ * Cozomia design tokens — brand values from the design files in `_html/` (logo ink #2C2C2C,
+ * brand red #B22B25, warm neutrals; Inter Tight / Inter / JetBrains Mono).
+ * Component code references tokens, never raw values.
  */
 :root {
-  /* Neutrals: warm paper and deep ink for an editorial feel. */
-  --cz-paper: #fafaf7;
+  /* Neutrals */
+  --cz-paper: #f9f9f9;
   --cz-surface: #ffffff;
-  --cz-surface-sunken: #f2f1ec;
-  --cz-ink: #16161a;
-  --cz-ink-muted: #55555e;
-  --cz-ink-subtle: #8a8a93;
-  --cz-line: #e4e2db;
-  --cz-line-strong: #c9c6bc;
+  --cz-surface-sunken: #f1efec;
+  --cz-ink: #2c2c2c;
+  --cz-ink-muted: #5c5c5c;
+  --cz-ink-subtle: #8a8580;
+  --cz-line: #dcd8d3;
+  --cz-line-soft: #e8e5e1;
+  --cz-line-strong: #cfcac4;
 
-  /* Brand placeholders (replace with supplied brand colors). */
-  --cz-primary: #16161a;
+  /* Brand */
+  --cz-primary: #2c2c2c;
   --cz-primary-contrast: #ffffff;
-  --cz-accent: #2f4bff;
+  --cz-accent: #b22b25;
+  --cz-accent-strong: #8f211c;
+  --cz-accent-light: #e58a84;
   --cz-accent-contrast: #ffffff;
-  --cz-accent-soft: #e9edff;
+  --cz-accent-soft: #f7e6e5;
 
   /* Feedback. AA contrast on white verified for text colors. */
   --cz-success: #1d7a46;
   --cz-success-soft: #e6f4ec;
   --cz-warning: #8a5a00;
   --cz-warning-soft: #fdf3dc;
-  --cz-danger: #b42318;
+  --cz-danger: #a3201b;
   --cz-danger-soft: #fdeceb;
   --cz-info: #1f5fbf;
   --cz-info-soft: #e8f0fc;
 
-  --cz-focus: #2f4bff;
+  --cz-focus: #b22b25;
 
-  /* Typography (placeholders, loaded by the web app with next/font, self-hosted). */
-  --cz-font-sans: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
-  --cz-font-display: var(--font-display, ui-serif, Georgia, serif);
-  --cz-font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Typography (loaded by the web app with next/font, self-hosted). */
+  --cz-font-sans: var(--font-sans, 'Inter', ui-sans-serif, system-ui, sans-serif);
+  --cz-font-display: var(--font-display, 'Inter Tight', var(--font-sans), ui-sans-serif, system-ui, sans-serif);
+  --cz-font-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace);
 
   /* Radius, shadow, motion. */
+  /* (app UI radii; the public site's larger card radius lives in the site stylesheet) */
   --cz-radius-sm: 4px;
   --cz-radius-md: 8px;
   --cz-radius-lg: 14px;
-  --cz-shadow-sm: 0 1px 2px rgb(22 22 26 / 0.06);
-  --cz-shadow-md: 0 4px 16px rgb(22 22 26 / 0.08);
-  --cz-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --cz-shadow-sm: 0 1px 2px rgb(44 44 44 / 0.06);
+  --cz-shadow-md: 0 4px 16px rgb(44 44 44 / 0.08);
+  --cz-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cz-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Admin may opt into dark mode; public site stays light until the brand defines otherwise. */

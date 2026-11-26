@@ -4,8 +4,9 @@ Last updated: 2026-11-25
 
 ## Current stage
 
-**Phase 1B — remaining CMS work: implemented and verified locally** (2026-11-25), on branch `phase-1b-cms`. Branches are stacked: `phase-2-crm-analytics` → `phase-3-commerce` → `phase-1b-cms`; none is merged into `main` yet and the repository has no git remote. Phase 3 (commerce) was completed just before.
-Next: Phase 4 (LMS). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
+**Phase 4 — LMS (4A delivery + 4B assessment): implemented and verified locally** (2026-11-26), on branch `phase-4-lms` (4A + 4B uncommitted). Branches are stacked: `phase-2-crm-analytics` → `phase-3-commerce` → `phase-1b-cms` → `phase-4-lms`; none is merged into `main` and the repository has no git remote.
+**Site design (ADR-033):** public site restyled from `_html/` — brand tokens, logo, sticky primary nav, CMS-managed header buttons and education (secondary) menu, section blocks (method, steps, bento cards, marquee, programme spotlight), programme landing pages with section subnav (uncommitted).
+Next: Phase 5 (communication: web chat, WhatsApp, notification center). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
 ## Verified
@@ -13,7 +14,9 @@ Still not done: first deploy to a real Coolify server.
 | Check | Result |
 |---|---|
 | `build`, `typecheck`, `lint` (all packages) | ✅ |
-| Tests | ✅ 97 passing — API 78 (incl. 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 16, shared 3 |
+| Tests | ✅ 113 passing — API 94 (incl. 6 assessment/assignment/certificate tests + 4 scoring unit tests, 6 LMS scenario tests, 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 16, shared 3 |
+| Phase 4B in the browser | ✅ template created in the question builder → published as the program's pre-test → learner takes it (autosave, submit) → result 100 % with the correct answer revealed; certificate rule switched on → the qualifying learner gets a certificate automatically; PDF renders correctly (Turkish letters, serial, verification link); public `/sertifika/{serial}` shows it as valid |
+| Phase 4A in the browser | ✅ admin adds a module and lesson, writes content, publishes, uploads a PDF (stored privately); plans a live session 10 min ahead → learner dashboard shows it with "Derse katıl" (inside the 30-min window); program view with lock state and a staff-only draft label; lesson player with join button, content and material; PDF download 200 for the learner / 401 without a session; "Dersi tamamladım" → progress 100 %; no CSP violations. Found and fixed: download file names were hidden by CORS (`content-disposition` now exposed) |
 | Phase 1B in the browser | ✅ admin creates a published project (Turkish title → slug) → `/projeler/…` renders; generated OG card shows Turkish letters correctly; two images dropped on the media library upload in parallel with progress; focal point set by clicking, crop previews follow, saved; page blocks reorder by drag-and-drop; new "Koleksiyon listesi" block in the picker; login, admin and public pages run under the new CSP without violations |
 | Scenarios 6–10 | ✅ success, failure + retry, abandon + seat release, late success, duplicate callback, refund (partial/full), tampered response, capacity, coupons, free order, cart merge |
 | Browser, local API + web (fake provider) | ✅ admin creates a program, cohort (capacity 12) and price → `/egitimler` lists it → cart (KDV shown) → checkout with billing + contracts → test payment page: declined → result page with bank message → "Tekrar dene" → success → result page, cart cleared; admin order detail with both attempts and the full event log; revenue report; abandoned list excludes the recovered order |
@@ -21,7 +24,7 @@ Still not done: first deploy to a real Coolify server.
 | Docker images / Coolify deploy | ⚠️ not run (no Docker on this machine) |
 | Worker + real Redis | ⚠️ not run (inline jobs; reconciler runs in the api process locally) |
 
-Critical scenarios covered: 1, 2, 6–10, 16, 17, 18.
+Critical scenarios covered: 1–13, 16, 17, 18 (14–15, live chat and WhatsApp, come with Phase 5).
 
 Bugs found and fixed during Phase 3 (pre-existing): every timestamp was stored shifted by the DB session time zone (local Postgres runs Europe/Istanbul; now pinned to UTC — **local dev data written before this fix is off by 3 hours**); the outbox dispatcher's 5 s transaction timeout was too short for batches with handlers (now 60 s, batch 20).
 
@@ -76,3 +79,11 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D28 | Collection items have no revisions or scheduled publishing (pages/posts do) | add if editors need it |
 | D29 | Inline FAQ/testimonial blocks and the collections coexist (two ways to show FAQs) | migrate inline content into collections when real content arrives, then hide the inline blocks |
 | D30 | Generated OG cards use the default font (Geist) and provisional colours | switch to brand font/colours with the brand assets |
+| D31 | Course video is YouTube/Vimeo embed, not protected streaming | ADR-012 provider decision (owner), then a `VIDEO` adapter |
+| D32 | No per-user calendar subscription URL (ICS is a download) | add a tokenised feed URL if learners ask |
+| D33 | Lessons have no revisions; editing a published lesson changes it immediately | add drafts/revisions if instructors need them |
+| D34 | Live-session reminders and announcements are e-mail only | Phase 5 notification center (in-app, push, WhatsApp) |
+| D35 | Multiple-choice questions have no partial credit | add a per-question "partial" option if instructors ask |
+| D36 | No question bank / random question selection | later, if tests need pools |
+| D37 | Certificate PDFs use a provisional font and layout (Geist, OFL) | brand typeface/design with the brand assets; consider storing issued PDFs |
+| D38 | Report screens query live tables (no materialized views yet, DATABASE §13) | add views if reports slow down |

@@ -63,15 +63,25 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Tests: success, failure, abandon, retry, duplicate callback, late success, refund, tamper, capacity, coupons, free order, cart merge (scenarios 6–10)
 - [ ] Owner/external: iyzico sandbox run (DEPLOYMENT.md §7a), live merchant keys, legal texts for the pre-information form and distance-sales contract, e-Arşiv provider
 
-## Phase 4 — LMS
-- [ ] Program builder, curriculum tree editor (modules/lessons drag-reorder), materials, prerequisites, availability rules
-- [ ] Video provider adapter, protected downloads
-- [ ] Live sessions: scheduling, links, reschedule/cancel, attendance, reminders, ICS export
-- [ ] Student portal: dashboard, unified calendar, lesson player, progress, announcements
-- [ ] Assignments + submissions + grading (instructor scope policies)
-- [ ] Assessment engine: templates, versions, all question types, scoring, attempts; pre/post/satisfaction; reports + exports
-- [ ] Certificates (rules, PDF, public verification)
-- [ ] Tests: course + curriculum creation, enrollment, pre/post tests, progress (scenarios 3–5, 11–13)
+## Phase 4 — LMS ✅ (4A delivery and 4B assessment, 2026-11-26)
+
+### Phase 4A ✅ implemented 2026-11-26
+- [x] Curriculum builder (Yönetim → Eğitim yönetimi): modules and lessons with drag-and-drop order (lessons can move between modules), lesson types, rich-text body, draft/published, required/optional, free preview, availability (fixed date or N days after enrollment, module and lesson level), prerequisites with cycle detection
+- [x] Materials: private files (PDF, images, ZIP/Office, CSV/TXT; content-sniffed) stored under `private/lms/…` and streamed only after the lesson access check; YouTube/Vimeo embeds; links
+- [x] Instructor scope: `lms.teach` users only see programs they are assigned to; assignment needs `lms.manage`
+- [x] Live sessions per cohort: schedule, encrypted meeting link revealed from 30 min before start, reschedule (learners e-mailed, reminders re-armed), cancel with reason, recording link, attendance (present/late/absent/excused), 24 h and 1 h reminders, ICS per session and for the whole calendar
+- [x] Announcements per program or cohort (optional e-mail)
+- [x] Manual enrollment by e-mail (`enrollments.manage`), learner list with progress and attendance, cancellation of non-purchased enrollments
+- [x] Student portal: Eğitimlerim dashboard (progress, upcoming sessions, announcements), program view with lock reasons, lesson player (content, materials, live-session join, mark complete → next lesson, resume position), Takvim with .ics export
+- [x] Tests: curriculum creation (3–4), enrollment + access rules (5), progress (13), live sessions/attendance/announcements
+
+### Phase 4B ✅ implemented 2026-11-26
+- [x] Assignments per lesson: text / link / private file submissions, deadlines (fixed or N days after enrollment), late policy, attempts, return-for-revision, grading with feedback (e-mailed); a passed assignment completes its lesson
+- [x] Assessment engine: reusable templates with versioning (locked once answered → new version), question types single / multi / true-false / short answer (auto with accepted answers, otherwise staff) / long answer (staff) / rating / Likert, outcome tags and pair keys; assessments per program with purpose (pre-test, lesson quiz, post-test, satisfaction), cohort, window, attempts, time limit (auto-submit), pass mark, result visibility, anonymity for surveys; autosaving attempt page; staff grading queue
+- [x] Reports: pre/post per learner and per learning outcome, satisfaction (averages, distributions, comments; anonymous when set) — never mixed; CSV/XLSX export
+- [x] Certificates: per-program rule (progress, best post-test, live-session attendance), automatic issue (on progress, grading, attendance), manual issue/revoke, PDF with Turkish-capable font, public verification page `/sertifika/{serial}`
+- [x] Tests: pre-test (11), post-test + report (12), time limit, surveys, assignments, certificates; scoring unit tests
+- [ ] Owner: protected video provider (ADR-012)
 
 ## Phase 5 — Communication
 - [ ] Web chat widget, agent inbox, assignment/transfer, notes, tags, canned responses

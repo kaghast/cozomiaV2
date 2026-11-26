@@ -59,6 +59,9 @@ model User {
   carts                  Cart[]              @relation("UserCarts")
   orders                 Order[]             @relation("UserOrders")
   enrollments            Enrollment[]        @relation("UserEnrollments")
+  instructorPrograms     ProgramInstructor[] @relation("InstructorPrograms")
+  liveSessionsLed        LiveSession[]       @relation("SessionInstructor")
+  announcements          Announcement[]      @relation("AnnouncementAuthor")
 
   // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
   @@index([email])
@@ -1117,29 +1120,38 @@ enum ProductType {
 }
 
 model Program {
-  id              String          @id @default(uuid(7)) @db.Uuid
-  kind            ProgramKind     @default(PROGRAM)
-  delivery        ProgramDelivery @default(SYNC)
-  status          CatalogStatus   @default(DRAFT)
-  title           String          @db.VarChar(200)
-  slug            String          @unique @db.VarChar(200)
-  summary         String?         @db.VarChar(500)
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  kind               ProgramKind     @default(PROGRAM)
+  delivery           ProgramDelivery @default(SYNC)
+  status             CatalogStatus   @default(DRAFT)
+  title              String          @db.VarChar(200)
+  slug               String          @unique @db.VarChar(200)
+  summary            String?         @db.VarChar(500)
   /// Plain text with paragraphs (rich text editor arrives with the LMS program builder).
-  description     String?
-  coverMediaId    String?         @map("cover_media_id") @db.Uuid
-  durationMinutes Int?            @map("duration_minutes")
-  level           String?         @db.VarChar(40)
-  seoTitle        String?         @map("seo_title") @db.VarChar(200)
-  seoDescription  String?         @map("seo_description") @db.VarChar(300)
-  publishedAt     DateTime?       @map("published_at") @db.Timestamptz(3)
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  description        String?
+  coverMediaId       String?         @map("cover_media_id") @db.Uuid
+  durationMinutes    Int?            @map("duration_minutes")
+  level              String?         @db.VarChar(40)
+  seoTitle           String?         @map("seo_title") @db.VarChar(200)
+  seoDescription     String?         @map("seo_description") @db.VarChar(300)
+  /// Certificates are issued automatically when the rule is met (ADR-032).
+  certificateEnabled Boolean         @default(false) @map("certificate_enabled")
+  /// { minProgressPct, minPostTestPct?, minAttendancePct? }
+  certificateRule    Json?           @map("certificate_rule")
+  certificateHours   Int?            @map("certificate_hours")
+  publishedAt        DateTime?       @map("published_at") @db.Timestamptz(3)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?       @map("deleted_at") @db.Timestamptz(3)
 
-  cover       Media?          @relation("ProgramCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
-  cohorts     ProgramCohort[]
-  product     Product?
-  enrollments Enrollment[]
+  cover         Media?              @relation("ProgramCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  cohorts       ProgramCohort[]
+  product       Product?
+  enrollments   Enrollment[]
+  modules       CourseModule[]
+  assessments   Assessment[]
+  instructors   ProgramInstructor[]
+  announcements Announcement[]
 
   @@index([status, kind])
   @@map("programs")
@@ -1159,11 +1171,14 @@ model ProgramCohort {
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  program     Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
-  prices      Price[]
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
-  enrollments Enrollment[]
+  program       Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
+  prices        Price[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+  enrollments   Enrollment[]
+  liveSessions  LiveSession[]
+  announcements Announcement[]
+  assessments   Assessment[]
 
   @@index([programId, startsAt])
   @@map("program_cohorts")
@@ -1558,23 +1573,33 @@ enum EnrollmentSource {
 }
 
 model Enrollment {
-  id          String           @id @default(uuid(7)) @db.Uuid
-  userId      String           @map("user_id") @db.Uuid
-  contactId   String?          @map("contact_id") @db.Uuid
-  programId   String           @map("program_id") @db.Uuid
-  cohortId    String?          @map("cohort_id") @db.Uuid
-  orderItemId String?          @map("order_item_id") @db.Uuid
-  status      EnrollmentStatus @default(ACTIVE)
-  source      EnrollmentSource @default(PURCHASE)
-  activatedAt DateTime         @default(now()) @map("activated_at") @db.Timestamptz(3)
-  endedAt     DateTime?        @map("ended_at") @db.Timestamptz(3)
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String           @id @default(uuid(7)) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  contactId       String?          @map("contact_id") @db.Uuid
+  programId       String           @map("program_id") @db.Uuid
+  cohortId        String?          @map("cohort_id") @db.Uuid
+  orderItemId     String?          @map("order_item_id") @db.Uuid
+  status          EnrollmentStatus @default(ACTIVE)
+  source          EnrollmentSource @default(PURCHASE)
+  activatedAt     DateTime         @default(now()) @map("activated_at") @db.Timestamptz(3)
+  endedAt         DateTime?        @map("ended_at") @db.Timestamptz(3)
+  /// Share of required, published lessons completed (0–100).
+  progressPct     Int              @default(0) @map("progress_pct") @db.SmallInt
+  completedAt     DateTime?        @map("completed_at") @db.Timestamptz(3)
+  /// Null = no time limit.
+  accessExpiresAt DateTime?        @map("access_expires_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user      User           @relation("UserEnrollments", fields: [userId], references: [id], onDelete: Restrict)
-  contact   Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  program   Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
-  cohort    ProgramCohort? @relation(fields: [cohortId], references: [id], onDelete: SetNull)
-  orderItem OrderItem?     @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  user        User                @relation("UserEnrollments", fields: [userId], references: [id], onDelete: Restrict)
+  contact     Contact?            @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  program     Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
+  cohort      ProgramCohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  orderItem   OrderItem?          @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  progress    LessonProgress[]
+  attendances Attendance[]
+  submissions Submission[]
+  attempts    AssessmentAttempt[]
+  certificate Certificate?
 
   @@index([userId, status])
   @@index([cohortId, status])
@@ -1623,4 +1648,473 @@ model CollectionItem {
   @@index([kind, status, sortOrder])
   @@index([kind, startsAt])
   @@map("collection_items")
+}
+
+// ───────────────────────────── LMS (Phase 4A) ─────────────────────────────
+// Curriculum hangs off `programs` (ADR-007). Single-language like programs (D24).
+
+enum InstructorRole {
+  LEAD
+  ASSISTANT
+}
+
+/**
+ * Instructor scope: INSTRUCTOR-role users only see and manage programs they are assigned to.
+ */
+model ProgramInstructor {
+  programId String         @map("program_id") @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  role      InstructorRole @default(LEAD)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user    User    @relation("InstructorPrograms", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([programId, userId])
+  @@index([userId])
+  @@map("program_instructors")
+}
+
+model CourseModule {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  programId          String    @map("program_id") @db.Uuid
+  title              String    @db.VarChar(200)
+  summary            String?   @db.VarChar(1000)
+  position           Int       @default(0)
+  /// Opens at a fixed time, or N days after the learner's enrollment (whichever is set).
+  availableFrom      DateTime? @map("available_from") @db.Timestamptz(3)
+  availableAfterDays Int?      @map("available_after_days")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  program Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([programId, position])
+  @@map("course_modules")
+}
+
+enum LessonType {
+  VIDEO
+  READING
+  LIVE
+  ASSIGNMENT
+  QUIZ
+  EXTERNAL
+}
+
+enum LessonAccess {
+  ENROLLED
+  /// Free preview: visible to anyone, even without enrollment.
+  PREVIEW
+}
+
+model Lesson {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  moduleId           String        @map("module_id") @db.Uuid
+  title              String        @db.VarChar(200)
+  type               LessonType    @default(READING)
+  status             ContentStatus @default(DRAFT)
+  /// Rich text (same allow-listed document format as the CMS).
+  body               Json?
+  durationMinutes    Int?          @map("duration_minutes")
+  position           Int           @default(0)
+  access             LessonAccess  @default(ENROLLED)
+  isRequired         Boolean       @default(true) @map("is_required")
+  availableFrom      DateTime?     @map("available_from") @db.Timestamptz(3)
+  availableAfterDays Int?          @map("available_after_days")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  module        CourseModule         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  materials     LessonMaterial[]
+  prerequisites LessonPrerequisite[] @relation("LessonRequires")
+  requiredBy    LessonPrerequisite[] @relation("LessonRequiredBy")
+  progress      LessonProgress[]
+  liveSessions  LiveSession[]
+  assignments   Assignment[]
+  assessments   Assessment[]
+
+  @@index([moduleId, position])
+  @@map("lessons")
+}
+
+model LessonPrerequisite {
+  lessonId         String @map("lesson_id") @db.Uuid
+  requiredLessonId String @map("required_lesson_id") @db.Uuid
+
+  lesson   Lesson @relation("LessonRequires", fields: [lessonId], references: [id], onDelete: Cascade)
+  required Lesson @relation("LessonRequiredBy", fields: [requiredLessonId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, requiredLessonId])
+  @@map("lesson_prerequisites")
+}
+
+enum MaterialKind {
+  /// Uploaded private file, streamed only after an access check.
+  FILE
+  /// YouTube/Vimeo embed (unlisted + domain-restricted) until a protected video provider is chosen (ADR-012).
+  VIDEO
+  LINK
+}
+
+model LessonMaterial {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  lessonId       String       @map("lesson_id") @db.Uuid
+  kind           MaterialKind
+  title          String       @db.VarChar(200)
+  /// FILE: key under `private/lms/…` (never publicly served).
+  storageKey     String?      @map("storage_key") @db.VarChar(400)
+  fileName       String?      @map("file_name") @db.VarChar(255)
+  mime           String?      @db.VarChar(120)
+  size           Int?
+  url            String?      @db.VarChar(1000)
+  isDownloadable Boolean      @default(true) @map("is_downloadable")
+  position       Int          @default(0)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, position])
+  @@map("lesson_materials")
+}
+
+enum ProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model LessonProgress {
+  enrollmentId  String         @map("enrollment_id") @db.Uuid
+  lessonId      String         @map("lesson_id") @db.Uuid
+  status        ProgressStatus @default(IN_PROGRESS)
+  startedAt     DateTime       @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt   DateTime?      @map("completed_at") @db.Timestamptz(3)
+  lastPositionS Int?           @map("last_position_s")
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([enrollmentId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_progress")
+}
+
+enum LiveSessionStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model LiveSession {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  cohortId         String            @map("cohort_id") @db.Uuid
+  lessonId         String?           @map("lesson_id") @db.Uuid
+  instructorId     String?           @map("instructor_id") @db.Uuid
+  title            String            @db.VarChar(200)
+  startsAt         DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime          @map("ends_at") @db.Timestamptz(3)
+  /// Meeting link, encrypted at rest; shown only to enrolled learners and staff.
+  joinUrlEnc       String?           @map("join_url_enc")
+  location         String?           @db.VarChar(200)
+  status           LiveSessionStatus @default(SCHEDULED)
+  /// Set when the session was moved; learners are notified.
+  previousStartsAt DateTime?         @map("previous_starts_at") @db.Timestamptz(3)
+  cancelReason     String?           @map("cancel_reason") @db.VarChar(300)
+  recordingUrl     String?           @map("recording_url") @db.VarChar(1000)
+  notes            String?           @db.VarChar(2000)
+  reminder24SentAt DateTime?         @map("reminder24_sent_at") @db.Timestamptz(3)
+  reminder1SentAt  DateTime?         @map("reminder1_sent_at") @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cohort      ProgramCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  lesson      Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  instructor  User?         @relation("SessionInstructor", fields: [instructorId], references: [id], onDelete: SetNull)
+  attendances Attendance[]
+
+  @@index([cohortId, startsAt])
+  @@index([status, startsAt])
+  @@map("live_sessions")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  EXCUSED
+}
+
+model Attendance {
+  liveSessionId String           @map("live_session_id") @db.Uuid
+  enrollmentId  String           @map("enrollment_id") @db.Uuid
+  status        AttendanceStatus
+  markedById    String?          @map("marked_by_id") @db.Uuid
+  markedAt      DateTime         @default(now()) @map("marked_at") @db.Timestamptz(3)
+
+  session    LiveSession @relation(fields: [liveSessionId], references: [id], onDelete: Cascade)
+  enrollment Enrollment  @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@id([liveSessionId, enrollmentId])
+  @@index([enrollmentId])
+  @@map("attendances")
+}
+
+model Announcement {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  programId   String   @map("program_id") @db.Uuid
+  /// Null = every cohort of the program.
+  cohortId    String?  @map("cohort_id") @db.Uuid
+  authorId    String?  @map("author_id") @db.Uuid
+  title       String   @db.VarChar(200)
+  body        String   @db.VarChar(5000)
+  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  program Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
+  cohort  ProgramCohort? @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  author  User?          @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([programId, publishedAt(sort: Desc)])
+  @@map("announcements")
+}
+
+// ───────────────────────────── LMS assessment (Phase 4B) ─────────────────────────────
+
+enum SubmissionStatus {
+  SUBMITTED
+  RETURNED
+  GRADED
+}
+
+model Assignment {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  lessonId        String    @map("lesson_id") @db.Uuid
+  title           String    @db.VarChar(200)
+  /// Rich text instructions.
+  instructions    Json?
+  /// Fixed deadline, or N days after enrollment (whichever is set).
+  dueAt           DateTime? @map("due_at") @db.Timestamptz(3)
+  dueAfterDays    Int?      @map("due_after_days")
+  maxScore        Int       @default(100) @map("max_score")
+  passScore       Int?      @map("pass_score")
+  allowLate       Boolean   @default(true) @map("allow_late")
+  /// Any of FILE, TEXT, LINK.
+  submissionTypes String[]  @default(["TEXT"]) @map("submission_types")
+  maxAttempts     Int       @default(3) @map("max_attempts")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lesson      Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([lessonId])
+  @@map("assignments")
+}
+
+model Submission {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  assignmentId String           @map("assignment_id") @db.Uuid
+  enrollmentId String           @map("enrollment_id") @db.Uuid
+  attemptNo    Int              @map("attempt_no")
+  text         String?          @db.VarChar(20000)
+  link         String?          @db.VarChar(1000)
+  /// Private file under `private/lms/submissions/…`.
+  fileKey      String?          @map("file_key") @db.VarChar(400)
+  fileName     String?          @map("file_name") @db.VarChar(255)
+  mime         String?          @db.VarChar(120)
+  size         Int?
+  isLate       Boolean          @default(false) @map("is_late")
+  status       SubmissionStatus @default(SUBMITTED)
+  score        Int?
+  feedback     String?          @db.VarChar(5000)
+  gradedById   String?          @map("graded_by_id") @db.Uuid
+  gradedAt     DateTime?        @map("graded_at") @db.Timestamptz(3)
+  submittedAt  DateTime         @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, enrollmentId, attemptNo])
+  @@index([status, submittedAt])
+  @@map("submissions")
+}
+
+enum QuestionType {
+  SINGLE
+  MULTI
+  TRUE_FALSE
+  SHORT_TEXT
+  LONG_TEXT
+  RATING
+  LIKERT
+}
+
+/// Reusable question set. Locked once any attempt exists; edits then create a new version.
+model AssessmentTemplate {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  title       String    @db.VarChar(200)
+  description String?   @db.VarChar(2000)
+  version     Int       @default(1)
+  /// First version of this template family (null for v1 itself).
+  rootId      String?   @map("root_id") @db.Uuid
+  createdById String?   @map("created_by_id") @db.Uuid
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  questions   AssessmentQuestion[]
+  assessments Assessment[]
+
+  @@index([rootId, version])
+  @@map("assessment_templates")
+}
+
+model AssessmentQuestion {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  templateId String       @map("template_id") @db.Uuid
+  position   Int          @default(0)
+  type       QuestionType
+  prompt     String       @db.VarChar(2000)
+  required   Boolean      @default(true)
+  points     Int          @default(1)
+  /// RATING/LIKERT: { min, max, minLabel, maxLabel } · SHORT_TEXT: { acceptedAnswers: string[] }.
+  config     Json?
+  /// Learning objective measured (pre/post comparison by outcome).
+  outcomeTag String?      @map("outcome_tag") @db.VarChar(80)
+  /// Links matching questions of a pre-test and a post-test.
+  pairKey    String?      @map("pair_key") @db.VarChar(80)
+
+  template AssessmentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  options  AssessmentOption[]
+  answers  AssessmentAnswer[]
+
+  @@index([templateId, position])
+  @@map("assessment_questions")
+}
+
+model AssessmentOption {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  position   Int     @default(0)
+  label      String  @db.VarChar(500)
+  isCorrect  Boolean @default(false) @map("is_correct")
+
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, position])
+  @@map("assessment_options")
+}
+
+enum AssessmentPurpose {
+  PRE_TEST
+  LESSON_QUIZ
+  POST_TEST
+  SATISFACTION
+}
+
+enum ShowResults {
+  IMMEDIATE
+  AFTER_CLOSE
+  NEVER
+}
+
+model Assessment {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  templateId  String            @map("template_id") @db.Uuid
+  programId   String            @map("program_id") @db.Uuid
+  /// Null = every cohort.
+  cohortId    String?           @map("cohort_id") @db.Uuid
+  lessonId    String?           @map("lesson_id") @db.Uuid
+  purpose     AssessmentPurpose
+  title       String            @db.VarChar(200)
+  opensAt     DateTime?         @map("opens_at") @db.Timestamptz(3)
+  closesAt    DateTime?         @map("closes_at") @db.Timestamptz(3)
+  isRequired  Boolean           @default(true) @map("is_required")
+  maxAttempts Int               @default(1) @map("max_attempts")
+  timeLimitS  Int?              @map("time_limit_s")
+  /// Percent (0–100) needed to pass; null = no pass mark.
+  passScore   Int?              @map("pass_score")
+  showResults ShowResults       @default(IMMEDIATE) @map("show_results")
+  /// Satisfaction surveys: staff reports never show who answered what.
+  isAnonymous Boolean           @default(false) @map("is_anonymous")
+  isPublished Boolean           @default(false) @map("is_published")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  template AssessmentTemplate  @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  program  Program             @relation(fields: [programId], references: [id], onDelete: Cascade)
+  cohort   ProgramCohort?      @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  lesson   Lesson?             @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  attempts AssessmentAttempt[]
+
+  @@index([programId, purpose])
+  @@map("assessments")
+}
+
+enum AttemptState {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+model AssessmentAttempt {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  assessmentId String       @map("assessment_id") @db.Uuid
+  enrollmentId String       @map("enrollment_id") @db.Uuid
+  attemptNo    Int          @map("attempt_no")
+  status       AttemptState @default(IN_PROGRESS)
+  startedAt    DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  submittedAt  DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  autoScore    Float?       @map("auto_score")
+  manualScore  Float?       @map("manual_score")
+  finalScore   Float?       @map("final_score")
+  maxScore     Float?       @map("max_score")
+  /// finalScore / maxScore × 100 (null when nothing is scorable, e.g. surveys).
+  scorePct     Float?       @map("score_pct")
+  passed       Boolean?
+
+  assessment Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  enrollment Enrollment         @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  answers    AssessmentAnswer[]
+
+  @@unique([assessmentId, enrollmentId, attemptNo])
+  @@index([enrollmentId])
+  @@map("assessment_attempts")
+}
+
+model AssessmentAnswer {
+  attemptId   String   @map("attempt_id") @db.Uuid
+  questionId  String   @map("question_id") @db.Uuid
+  optionIds   String[] @default([]) @map("option_ids") @db.Uuid
+  text        String?  @db.VarChar(10000)
+  numberValue Int?     @map("number_value")
+  /// Null = not graded yet (manual questions) or not scorable.
+  score       Float?
+  gradedById  String?  @map("graded_by_id") @db.Uuid
+
+  attempt  AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([attemptId, questionId])
+  @@map("assessment_answers")
+}
+
+model Certificate {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  enrollmentId  String    @unique @map("enrollment_id") @db.Uuid
+  /// Public verification code shown on the certificate (/sertifika/{serial}).
+  serial        String    @unique @db.VarChar(20)
+  recipientName String    @map("recipient_name") @db.VarChar(200)
+  programTitle  String    @map("program_title") @db.VarChar(250)
+  hours         Int?
+  issuedAt      DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
+  issuedById    String?   @map("issued_by_id") @db.Uuid
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokeReason  String?   @map("revoke_reason") @db.VarChar(300)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+
+  @@map("certificates")
 }

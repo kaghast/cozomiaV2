@@ -16,6 +16,8 @@ export default async function MenusPage() {
       <PageHeader title="Menüler" />
       <div className="grid gap-6 xl:grid-cols-2">
         <MenuEditor menuKey="header" title="Üst menü" canEdit={canEdit} />
+        <MenuEditor menuKey="header_cta" title="Üst menü butonları (son buton kırmızı vurgulu)" canEdit={canEdit} />
+        <MenuEditor menuKey="education" title="Eğitim menüsü (ikincil menü)" canEdit={canEdit} />
         <MenuEditor menuKey="footer" title="Alt menü" canEdit={canEdit} />
       </div>
     </>

@@ -29,6 +29,8 @@ export interface PublicProgram {
   price: { id: string; amountMinor: number; currency: string; label: string | null } | null;
   fromMinor: number | null;
   purchasable: boolean;
+  /** Detail endpoint only: published lesson outline. */
+  curriculum?: { title: string; summary: string | null; lessons: { title: string; type: string; durationMinutes: number | null; isPreview: boolean }[] }[];
 }
 
 export interface CartLine {

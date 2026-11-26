@@ -194,7 +194,20 @@ export class CatalogService {
   async publicBySlug(slug: string) {
     const p = await this.prisma.program.findFirst({ where: { slug, status: 'PUBLISHED', deletedAt: null }, include: programInclude });
     if (!p) return null;
-    return this.publicView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p]));
+    // Public outline only: titles and durations of published lessons, never lesson content.
+    const modules = await this.prisma.courseModule.findMany({
+      where: { programId: p.id },
+      orderBy: { position: 'asc' },
+      include: { lessons: { where: { status: 'PUBLISHED' }, orderBy: { position: 'asc' }, select: { title: true, type: true, durationMinutes: true, access: true } } },
+    });
+    const curriculum = modules
+      .filter((m) => m.lessons.length)
+      .map((m) => ({
+        title: m.title,
+        summary: m.summary,
+        lessons: m.lessons.map((l) => ({ title: l.title, type: l.type, durationMinutes: l.durationMinutes, isPreview: l.access === 'PREVIEW' })),
+      }));
+    return { ...this.publicView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p])), curriculum };
   }
 
   /* ───────────── helpers ───────────── */

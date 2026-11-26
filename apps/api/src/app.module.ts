@@ -16,6 +16,7 @@ import { AnalyticsModule, AnalyticsWorkerModule } from './modules/analytics/anal
 import { CmsModule, CmsWorkerModule } from './modules/cms/cms.module.js';
 import { CommerceModule, CommerceWorkerModule } from './modules/commerce/commerce.module.js';
 import { CrmModule } from './modules/crm/crm.module.js';
+import { LmsModule, LmsWorkerModule } from './modules/lms/lms.module.js';
 import { AuthGuard, IdentityModule } from './modules/identity/index.js';
 import { SystemCoreModule, SystemModule } from './modules/system/index.js';
 
@@ -52,6 +53,7 @@ export class AppModule {
         CrmModule,
         AnalyticsModule,
         CommerceModule,
+        LmsModule,
       ],
       providers: [
         // Order matters: rate limiting runs before authentication.
@@ -71,7 +73,7 @@ export class WorkerModule {
   static forRoot(config: AppConfig, logger: Logger): DynamicModule {
     return {
       module: WorkerModule,
-      imports: [...coreImports(config, logger), SystemCoreModule, CmsWorkerModule, AnalyticsWorkerModule, CommerceWorkerModule],
+      imports: [...coreImports(config, logger), SystemCoreModule, CmsWorkerModule, AnalyticsWorkerModule, CommerceWorkerModule, LmsWorkerModule],
     };
   }
 }

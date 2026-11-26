@@ -28,9 +28,18 @@ describe('blocks', () => {
   it('has a descriptor with valid defaults for every block type (except media-required ones)', () => {
     expect(BLOCK_DESCRIPTORS.map((d) => d.type).sort()).toEqual([...BLOCK_TYPES].sort());
     for (const d of BLOCK_DESCRIPTORS) {
-      if (['TEXT_IMAGE', 'GALLERY', 'VIDEO'].includes(d.type)) continue; // need media/url from the editor
+      if (['TEXT_IMAGE', 'GALLERY', 'VIDEO', 'PROGRAM_SPOTLIGHT'].includes(d.type)) continue; // need media/url/programme from the editor
       expect(BLOCK_SCHEMAS[d.type].safeParse(d.defaults).success, d.type).toBe(true);
     }
+  });
+  it('accepts section chrome and keeps old block data valid', () => {
+    // Blocks saved before the section fields existed still parse (defaults fill in).
+    const old = BLOCK_SCHEMAS.FAQ.parse({ heading: 'SSS', items: [{ question: 'S', answer: 'C' }] });
+    expect(old.background).toBe('plain');
+    const ok = BLOCK_SCHEMAS.METHOD.safeParse({ eyebrow: 'Metodoloji', background: 'wash', anchor: 'metodoloji', items: [{ word: 'Anlayın' }] });
+    expect(ok.success).toBe(true);
+    expect(BLOCK_SCHEMAS.METHOD.safeParse({ anchor: 'Bad Anchor!', items: [{ word: 'x' }] }).success).toBe(false);
+    expect(BLOCK_SCHEMAS.FEATURE_CARDS.parse({ items: [{ title: 'Kart' }] }).items[0]).toMatchObject({ tone: 'light', span: 'auto' });
   });
   it('validates block data by type and reports nested paths', () => {
     const bad = blockInputSchema.safeParse({ type: 'CTA', data: { heading: '', cta: { label: 'x', href: 'javascript:x' } } });

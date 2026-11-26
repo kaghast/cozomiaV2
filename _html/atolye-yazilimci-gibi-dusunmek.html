@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F9F9F9">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="assets/js/main.js" defer></script>
+<title>Atölye: Yazılımcı Gibi Düşünmek — Cozomia Academy</title>
+<meta name="description" content="Tasarımcılar için problemi parçalama, akışı mantığa çevirme ve yapay zekâya doğru görev verme atölyesi.">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-video" viewBox="0 0 32 32"><rect x="4" y="8" width="20" height="16" rx="3"/><path d="M12.5 12.5v7l6-3.5z"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="27.5" cy="8" r="2"/></symbol><symbol id="i-live" viewBox="0 0 32 32"><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="16" r="3"/><path d="M10.3 10.3a8 8 0 0 0 0 11.4M21.7 10.3a8 8 0 0 1 0 11.4M6.1 6.1a14 14 0 0 0 0 19.8M25.9 6.1a14 14 0 0 1 0 19.8"/></symbol><symbol id="i-gift" viewBox="0 0 32 32"><rect x="5" y="12" width="22" height="15" rx="2"/><path d="M5 17h22M16 12v15M16 12c-2-4-7-5-7-2s4 2 7 2zM16 12c2-4 7-5 7-2s-4 2-7 2z"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="26" cy="6" r="2"/></symbol><symbol id="i-target" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="6"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="16" r="2"/></symbol><symbol id="i-app" viewBox="0 0 32 32"><rect x="9" y="4" width="14" height="24" rx="3"/><path d="M14 24.5h4"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="12" r="2.4"/></symbol><symbol id="i-mind" viewBox="0 0 32 32"><circle cx="8" cy="9" r="3"/><circle cx="24" cy="9" r="3"/><circle cx="8" cy="23" r="3"/><circle cx="24" cy="23" r="3"/><path d="M11 9h10M8 12v8M24 12v8M10.5 21l11-10"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="16" r="2"/></symbol><symbol id="i-code" viewBox="0 0 32 32"><path d="M11 9l-7 7 7 7M21 9l7 7-7 7M18 6l-4 20"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="25" cy="5" r="2"/></symbol><symbol id="i-ai" viewBox="0 0 32 32"><path d="M16 4c.8 5.6 3.4 8.2 9 9-5.6.8-8.2 3.4-9 9-.8-5.6-3.4-8.2-9-9 5.6-.8 8.2-3.4 9-9z"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="25" cy="25" r="2"/></symbol><symbol id="i-git" viewBox="0 0 32 32"><circle cx="9" cy="7" r="2.5"/><circle cx="9" cy="25" r="2.5"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="23" cy="11" r="2.5"/><path d="M9 9.5v13M23 13.5c0 6-14 4-14 9"/></symbol><symbol id="i-db" viewBox="0 0 32 32"><ellipse cx="16" cy="8" rx="9" ry="3.5"/><path d="M7 8v16c0 2 4 3.5 9 3.5s9-1.5 9-3.5V8M7 16c0 2 4 3.5 9 3.5s9-1.5 9-3.5"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="8" r="1.6"/></symbol><symbol id="i-launch" viewBox="0 0 32 32"><path d="M16 27V10M9 17l7-7 7 7M7 28h18"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="5" r="2"/></symbol><symbol id="i-roadmap" viewBox="0 0 32 32"><path d="M6 24c4 0 4-8 10-8s6-8 10-8"/><circle cx="6" cy="24" r="2.5"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="26" cy="8" r="2.5"/></symbol><symbol id="i-layers" viewBox="0 0 32 32"><path d="M16 5l11 6-11 6-11-6z"/><path d="M5 16l11 6 11-6M5 21l11 6 11-6"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="11" r="1.8"/></symbol><symbol id="i-card" viewBox="0 0 32 32"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M8 20h6"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="23" cy="20" r="2"/></symbol><symbol id="i-calendar" viewBox="0 0 32 32"><rect x="5" y="7" width="22" height="20" rx="3"/><path d="M5 13h22M11 4v5M21 4v5"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="20" cy="20" r="2"/></symbol><symbol id="i-chat" viewBox="0 0 32 32"><path d="M6 8h20a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14l-6 5v-5H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="15.5" r="1.6"/></symbol><symbol id="i-clock" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="16" r="1.6"/></symbol><symbol id="i-pen" viewBox="0 0 32 32"><path d="M16 4l8 10-8 14-8-14z"/><path d="M16 14v6"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="14" r="1.8"/></symbol><symbol id="i-lock" viewBox="0 0 32 32"><rect x="7" y="14" width="18" height="13" rx="3"/><path d="M11 14v-3a5 5 0 0 1 10 0v3"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="20.5" r="1.8"/></symbol><symbol id="i-check-circle" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M11 16.5l3.5 3.5 6.5-7"/></symbol><symbol id="i-tick" viewBox="0 0 32 32"><path d="M7 16.5l6 6 12-13"/></symbol><symbol id="i-arrow" viewBox="0 0 32 32"><path d="M6 16h20M19 9l7 7-7 7"/></symbol><symbol id="i-plus" viewBox="0 0 32 32"><path d="M16 6v20M6 16h20"/></symbol><symbol id="i-flask" viewBox="0 0 32 32"><path d="M12 4h8M13 4v8L6.4 23.6A2.6 2.6 0 0 0 8.7 27.5h14.6a2.6 2.6 0 0 0 2.3-3.9L19 12V4"/><path d="M9.5 19h13"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="23.5" r="1.8"/></symbol><symbol id="i-academy" viewBox="0 0 32 32"><path d="M3 11l13-6 13 6-13 6z"/><path d="M8.5 13.5v6.5c0 2 3.4 4 7.5 4s7.5-2 7.5-4v-6.5"/><path d="M29 11v7"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="29" cy="21" r="1.8"/></symbol><symbol id="i-business" viewBox="0 0 32 32"><rect x="6" y="5" width="13" height="23" rx="1.5"/><path d="M19 12h6a1 1 0 0 1 1 1v15M3 28h26M10 10h1.5M13.5 10H15M10 15h1.5M13.5 15H15M10 20h1.5M13.5 20H15"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="22.5" cy="18" r="1.6"/></symbol><symbol id="i-mail" viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18" rx="3"/><path d="M5 9l11 8 11-8"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="26" cy="6" r="2"/></symbol><symbol id="i-pin" viewBox="0 0 32 32"><path d="M16 28s9-8.2 9-15a9 9 0 0 0-18 0c0 6.8 9 15 9 15z"/><circle style="fill:var(--dot,#B22B25);stroke:none" cx="16" cy="13" r="3"/></symbol></svg>
+<a class="skip" href="#main">İçeriğe geç</a>
+
+<header class="site-header">
+<div class="container">
+<a class="logo" href="index.html" aria-label="Cozomia ana sayfa"><svg viewBox="0 0 546 147" role="img" aria-label="Cozomia"><g>
+<path d="M538.624 94.2931C538.624 96.4309 540.441 98.248 542.579 98.248H545.144V117.168H542.579C536.486 117.168 530.928 114.816 526.866 110.861C522.377 114.816 516.605 117.168 510.191 117.168H497.685C483.79 117.168 472.459 105.837 472.459 91.9415V66.181H519.705V65.3259C519.705 60.1951 515.429 55.9195 510.191 55.9195H475.666V37H510.191C525.904 37 538.624 49.7199 538.624 65.3259V94.2931ZM513.398 98.248C516.819 98.248 519.705 95.4688 519.705 91.9415V85.1005H491.379V91.9415C491.379 95.4688 494.265 98.248 497.685 98.248H513.398Z" fill="#2C2C2C"/>
+<path d="M444 117V63H463V117H444Z" fill="#2C2C2C"/>
+<path d="M444 57V37H463V57H444Z" fill="#2C2C2C"/>
+<path d="M431.12 89.483C431.12 106.479 437.533 111.823 437.533 111.823V111.93L422.248 123.046C417.865 117.809 412.2 107.547 412.2 89.483C412.2 80.8249 412.2 65.7534 412.2 55.9195H396.166V117.168H377.247V55.9195H370.62C365.382 55.9195 361.107 60.1951 361.107 65.3259V117.168H342.187V65.3259C342.187 49.7199 355.014 37 370.62 37H431.12V89.483Z" fill="#2C2C2C"/>
+<path d="M310.417 37C322.603 37 332.543 46.9408 332.543 59.0193V117.168H288.398C276.319 117.168 266.378 107.227 266.378 95.1482V55.9195H266.461V37H310.417ZM313.624 98.248V59.0193C313.624 57.3091 312.127 55.9195 310.417 55.9195H285.298V95.1482C285.298 96.8584 286.688 98.248 288.398 98.248H313.624Z" fill="#2C2C2C"/>
+<path d="M215.136 90.9795C212.999 91.7277 211.502 93.7586 211.502 96.1102V98.248H258.747V117.168H192.583V96.1102C192.583 85.8487 199.103 76.6562 208.723 73.2357L236.194 63.1881C238.438 62.4398 239.828 60.4089 239.828 58.0573V55.9195H192.583V37H258.747V58.0573C258.747 68.3188 252.334 77.5113 242.714 80.9318L215.136 90.9795Z" fill="#2C2C2C"/>
+<path d="M161.813 37C173.998 37 183.939 46.9408 183.939 59.0193V117.168H139.794C127.715 117.168 117.774 107.227 117.774 95.1482V55.9195H117.732V37H161.813ZM165.02 98.248V59.0193C165.02 57.3091 163.523 55.9195 161.813 55.9195H136.694V95.1482C136.694 96.8584 138.083 98.248 139.794 98.248H165.02Z" fill="#2C2C2C"/>
+<path d="M74.1323 44.9644C81.9022 44.9644 88.5334 47.7106 94.0259 53.2031C99.5184 58.6956 102.265 65.3268 102.265 73.0967C102.265 80.8666 99.5184 87.4977 94.0259 92.9902C88.5334 98.4827 81.9022 101.229 74.1323 101.229C66.3624 101.229 59.7313 98.4827 54.2388 92.9902C48.7463 87.4977 46 80.8666 46 73.0967C46 65.3268 48.7463 58.6956 54.2388 53.2031C59.7313 47.7106 66.3624 44.9644 74.1323 44.9644Z" fill="#B22B25"/>
+<path d="M102.673 102.673L124.816 124.816C110.541 139.09 93.3071 146.228 73.1138 146.228C52.9204 146.228 35.6865 139.09 21.4119 124.816C7.1373 110.541 0 93.3071 0 73.1138C0 52.9204 7.1373 35.6865 21.4119 21.4119C35.6865 7.13729 52.9204 0 73.1138 0C93.3071 0 110.541 7.13729 124.816 21.4119L102.673 43.5549C94.5256 35.408 84.6727 31.3345 73.1138 31.3345C61.5548 31.3345 51.7019 35.408 43.5549 43.5549C35.408 51.7019 31.3345 61.5548 31.3345 73.1138C31.3345 84.6727 35.408 94.5256 43.5549 102.673C51.7019 110.82 61.5548 114.893 73.1138 114.893C84.6727 114.893 94.5256 110.82 102.673 102.673Z" fill="#B22B25"/>
+</g></svg></a>
+<nav class="nav" aria-label="Sayfa içi">
+<a href="solo-developer.html">← Tam program</a>
+<a href="#icerik">İçerik</a>
+<a href="#akis">Atölye akışı</a>
+<a href="#kimler">Kimler için</a>
+<a href="#kayit">Kayıt</a>
+</nav>
+<div class="header-cta">
+<a class="btn btn--ghost btn--sm" href="#bilgi">Bilgi al</a>
+<a class="btn btn--red btn--sm" data-pay="atolye" href="#kayit">Satın al</a>
+<button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menüyü aç"><span></span></button>
+</div>
+</div>
+</header>
+<nav class="mobile-menu" id="mobile-menu" aria-label="Mobil menü">
+<a href="solo-developer.html">Tam program</a>
+<a href="#icerik">İçerik</a>
+<a href="#akis">Atölye akışı</a>
+<a href="#kimler">Kimler için</a>
+<a href="#kayit">Kayıt</a>
+<a class="btn btn--red" data-pay="atolye" href="#kayit">Atölyeyi satın al</a>
+</nav>
+
+<main id="main">
+
+<section class="hero" data-parallax-scope>
+<span class="hero-vert label" aria-hidden="true">Atölye — Modül 01</span>
+<div class="container">
+<div class="grid grid--loose items-center">
+<div class="col-12 lg-7">
+<div class="hero-eyebrow intro"><span class="dot-red"></span><span class="label">Atölye · Ayrıca satın alınabilir</span></div>
+<h1 class="display intro" style="--d:.12s">Yazılımcı gibi <span class="accent">düşünmek.</span></h1>
+<p class="lead intro" style="--d:.26s">Kod yazmadan önce zihni kurmak. Tasarımcılar için problemi parçalama, akışı mantığa çevirme ve yapay zekâya doğru görev verme atölyesi.</p>
+<div class="hero-actions cluster intro" style="--d:.4s">
+<a class="btn btn--red btn--magnetic" data-pay="atolye" href="#kayit">Atölyeyi satın al <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+<a class="btn btn--ghost" href="#bilgi">Bilgi al</a>
+</div>
+</div>
+<div class="col-12 lg-5 intro" style="--d:.26s">
+<div class="hero-visual" style="aspect-ratio:1/1">
+<div class="parallax" data-depth="-10" style="position:absolute;inset:0">
+<svg viewBox="0 0 400 400" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">
+<g fill="none" stroke="#2C2C2C" stroke-width=".8">
+<circle cx="80" cy="90" r="22"/><circle cx="320" cy="90" r="22"/><circle cx="80" cy="310" r="22"/><circle cx="320" cy="310" r="22"/>
+<path d="M102 90h196M80 112v176M320 112v176M102 310h196M96 106l88 78M304 106l-88 78M96 294l88-78M304 294l-88-78"/>
+</g>
+<g font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.6" fill="#5C5C5C">
+<text x="60" y="54">GİRDİ</text><text x="294" y="54">KOŞUL</text><text x="60" y="358">DURUM</text><text x="294" y="358">ÇIKTI</text>
+</g>
+</svg>
+</div>
+<div class="parallax" data-depth="24" style="position:absolute;inset:0">
+<div class="orb orb--breathe" style="left:36%;top:36%;width:28%;height:28%"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="stats intro" style="--d:.56s">
+<div><p class="label">Süre</p><p class="h3 mt-s">[X saat]</p></div>
+<div><p class="label">Format</p><p class="h3 mt-s">Çevrimiçi canlı</p></div>
+<div><p class="label">Tarih</p><p class="h3 mt-s">[TARİH]</p></div>
+<div><p class="label">Kontenjan</p><p class="h3 mt-s">[KİŞİ]</p></div>
+</div>
+</div>
+</section>
+
+<!-- 01 İÇERİK -->
+<section class="section" id="icerik">
+<div class="container">
+<div class="sec-head"><span class="label" data-reveal>01</span><span class="label" data-reveal>Ne öğreneceksiniz</span><span class="rule" data-reveal></span></div>
+<h2 class="h2 mb-l" data-reveal>Altı düşünme <span class="accent">alışkanlığı.</span></h2>
+<div class="grid">
+<div class="card card--dark card--split card--tall col-12 md-6" data-reveal>
+<svg class="ic ic--lg" aria-hidden="true"><use href="#i-mind"/></svg>
+<div><p class="label" style="color:var(--red-soft)">01</p><h3 class="h3 mt-s">Problemi parçalara ayırmak</h3><p class="muted mt-s">Büyük bir uygulama fikrini küçük, çözülebilir görevlere bölmek.</p></div>
+</div>
+<div class="card card--split card--tall col-12 md-6" data-reveal style="--d:.08s">
+<svg class="ic ic--lg" aria-hidden="true"><use href="#i-roadmap"/></svg>
+<div><p class="label accent">02</p><h3 class="h3 mt-s">Akıştan algoritmaya</h3><p class="muted mt-s">Kullanıcı akışlarını adımlara, koşullara ve döngülere çevirmek.</p></div>
+</div>
+<div class="card card--split card--mid col-12 md-4" data-reveal>
+<svg class="ic ic--lg" aria-hidden="true"><use href="#i-db"/></svg>
+<div><p class="label accent">03</p><h3 class="h4 mt-s">Veri ve durum</h3><p class="muted mt-s">Her ekranın arkasındaki veri modelini görmek.</p></div>
+</div>
+<div class="card card--split card--mid col-12 md-4" data-reveal style="--d:.08s">
+<svg class="ic ic--lg" aria-hidden="true"><use href="#i-code"/></svg>
+<div><p class="label accent">04</p><h3 class="h4 mt-s">Sözde kodla planlama</h3><p class="muted mt-s">Koda geçmeden önce mantığı düz dille yazmak.</p></div>
+</div>
+<div class="card card--split card--mid col-12 md-4" data-reveal style="--d:.16s">
+<svg class="ic ic--lg" aria-hidden="true"><use href="#i-target"/></svg>
+<div><p class="label accent">05</p><h3 class="h4 mt-s">Hata ayıklama zihniyeti</h3><p class="muted mt-s">Hipotez kur, test et, gözlemle, düzelt.</p></div>
+</div>
+<div class="card card--red col-12" data-reveal style="display:flex;flex-wrap:wrap;align-items:center;gap:2rem">
+<svg class="ic ic--lg" aria-hidden="true"><use href="#i-ai"/></svg>
+<div style="flex:1 1 380px"><p class="label" style="color:rgba(255,255,255,.8)">06</p><h3 class="h3 mt-s">Yapay zekâya görev vermek</h3><p class="muted mt-s" style="max-width:40em">İyi bir spesifikasyon yazmak, bağlamı doğru vermek ve üretilen kodu körü körüne kabul etmeden değerlendirmek.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 02 AKIŞ -->
+<section class="section section--wash" id="akis">
+<div class="container">
+<div class="sec-head"><span class="label" data-reveal>02</span><span class="label" data-reveal>Atölye akışı</span><span class="rule" data-reveal></span></div>
+<div class="grid grid--loose">
+<div class="col-12 lg-5">
+<h2 class="h2" data-reveal>Dört bölüm, <span class="accent">bir plan.</span></h2>
+<p class="lead mt-m" data-reveal>Atölye boyunca kendi uygulama fikriniz üzerinde çalışırsınız. Sonunda elinizde koda geçmeye hazır bir geliştirme planı olur.</p>
+</div>
+<ol role="list" class="agenda col-12 lg-7">
+<li data-reveal><span class="roman">I</span><div><h3 class="h4">Isınma: iki zihin</h3><p class="muted mt-s">Tasarımcı ve yazılımcı bakışının farkları ve ortak noktaları. Bir arayüzü "kod gözüyle" okumak.</p></div></li>
+<li data-reveal><span class="roman">II</span><div><h3 class="h4">Parçala</h3><p class="muted mt-s">Kendi uygulama fikrinizi ekranlara, bileşenlere ve görevlere bölme egzersizi.</p></div></li>
+<li data-reveal><span class="roman">III</span><div><h3 class="h4">Modelle</h3><p class="muted mt-s">Ekran akışından veri modeline ve sözde koda geçiş. Koşullar, döngüler, durumlar.</p></div></li>
+<li data-reveal><span class="roman">IV</span><div><h3 class="h4">Yönlendir</h3><p class="muted mt-s">Planınızı yapay zekâ asistanına spesifikasyon olarak verin, çıktıyı birlikte değerlendirin.</p></div></li>
+</ol>
+</div>
+</div>
+</section>
+
+<!-- 03 KİMLER İÇİN -->
+<section class="section" id="kimler">
+<div class="container">
+<div class="sec-head"><span class="label" data-reveal>03</span><span class="label" data-reveal>Kimler için</span><span class="rule" data-reveal></span></div>
+<div class="grid">
+<div class="card card--split card--mid col-12 md-4" data-reveal><svg class="ic ic--lg" aria-hidden="true"><use href="#i-pen"/></svg><div><h3 class="h4">Kod yazmaya hazırlanan tasarımcılar</h3><p class="muted mt-s">İlk adımı sağlam atmak isteyen UX/UI ve grafik tasarımcılar.</p></div></div>
+<div class="card card--split card--mid col-12 md-4" data-reveal style="--d:.08s"><svg class="ic ic--lg" aria-hidden="true"><use href="#i-ai"/></svg><div><h3 class="h4">Yapay zekâ ile üretip takılanlar</h3><p class="muted mt-s">Araçlarla prototip çıkarıp sonrasını yönetemeyenler.</p></div></div>
+<div class="card card--split card--mid col-12 md-4" data-reveal style="--d:.16s"><svg class="ic ic--lg" aria-hidden="true"><use href="#i-chat"/></svg><div><h3 class="h4">Geliştiricilerle ortak dil arayanlar</h3><p class="muted mt-s">Ürün ekiplerinde daha verimli iş birliği isteyen tasarımcılar.</p></div></div>
+</div>
+</div>
+</section>
+
+<!-- 04 KAYIT -->
+<section class="section section--tight-top" id="kayit">
+<div class="container">
+<div class="sec-head"><span class="label" data-reveal>04</span><span class="label" data-reveal>Kayıt</span><span class="rule" data-reveal></span></div>
+<div class="grid items-stretch">
+<div class="col-12 lg-5 stack" style="--stack:var(--gap)">
+<div class="card stack" data-reveal style="--stack:1.75rem">
+<div><p class="label muted">Atölye</p><h3 class="h3 mt-s">Yazılımcı gibi düşünmek</h3></div>
+<div class="price"><span class="num">[FİYAT]</span><span class="muted">TL · KDV dahil</span></div>
+<ul class="checks">
+<li><svg class="ic ic--sm" aria-hidden="true"><use href="#i-tick"/></svg>Canlı, uygulamalı atölye</li>
+<li><svg class="ic ic--sm" aria-hidden="true"><use href="#i-tick"/></svg>Çalışma şablonları</li>
+<li><svg class="ic ic--sm" aria-hidden="true"><use href="#i-tick"/></svg>Kendi fikriniz için geliştirme planı</li>
+</ul>
+<a class="btn btn--red btn--block" data-pay="atolye" href="#">Atölyeyi satın al <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+<p class="secure"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-lock"/></svg>Güvenli ödeme · iyzico</p>
+</div>
+<a class="card card--dark" href="solo-developer.html" data-reveal style="--d:.08s;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1.25rem">
+<div><p class="label" style="color:var(--red-soft)">Tam program</p><p class="h4 mt-s" style="color:var(--bg)">Atölyenin devamı: Solo Developer eğitimi</p><p class="muted small" style="margin-top:.375rem">30 saat video · 12 canlı ders · kendi uygulamanız</p></div>
+<span style="color:var(--bg)"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+</a>
+</div>
+<div class="card col-12 lg-7" id="bilgi" data-form-box data-reveal style="--d:.08s">
+<div class="form-body">
+<div class="cluster" style="--cluster:.875rem"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="label muted">Bilgi al</span></div>
+<h3 class="h3 mt-s">Atölye hakkında soru sorun.</h3>
+<p class="muted mt-s" style="margin-bottom:2rem">Tarih, kontenjan ve kurumsal katılım için size dönüş yapalım.</p>
+<form class="form" data-lead-form novalidate>
+<input type="hidden" name="kaynak" value="atolye">
+<div class="field"><label for="a-ad">Ad soyad</label><input id="a-ad" name="ad" type="text" autocomplete="name" required></div>
+<div class="field"><label for="a-eposta">E-posta</label><input id="a-eposta" name="eposta" type="email" autocomplete="email" required></div>
+<div class="field full"><label for="a-tel">Telefon</label><input id="a-tel" name="telefon" type="tel" autocomplete="tel"></div>
+<div class="field full"><label for="a-mesaj">Mesajınız</label><textarea id="a-mesaj" name="mesaj"></textarea></div>
+<label class="consent full"><input type="checkbox" name="kvkk" required><span><a href="#">KVKK aydınlatma metnini</a> okudum; iletişim amacıyla bilgilerimin işlenmesini kabul ediyorum.</span></label>
+<p class="form-error full" role="alert">Gönderilemedi. Lütfen tekrar deneyin.</p>
+<button class="btn btn--red btn--block full" type="submit">Gönder <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+</form>
+</div>
+<div class="form-success" role="status">
+<div class="success-mark"><svg class="ic"><use href="#i-tick"/></svg></div>
+<h3 class="h3">Teşekkürler.</h3>
+<p class="muted" style="max-width:26em">Talebiniz bize ulaştı. En kısa sürede e-posta ile dönüş yapacağız.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+</main>
+<footer class="site-footer">
+<div class="container">
+<div class="grid">
+<div class="col-12 lg-5 stack" style="--stack:1.25rem">
+<a class="logo" href="index.html" aria-label="Cozomia ana sayfa"><svg viewBox="0 0 546 147" role="img" aria-label="Cozomia"><g>
+<path d="M538.624 94.2931C538.624 96.4309 540.441 98.248 542.579 98.248H545.144V117.168H542.579C536.486 117.168 530.928 114.816 526.866 110.861C522.377 114.816 516.605 117.168 510.191 117.168H497.685C483.79 117.168 472.459 105.837 472.459 91.9415V66.181H519.705V65.3259C519.705 60.1951 515.429 55.9195 510.191 55.9195H475.666V37H510.191C525.904 37 538.624 49.7199 538.624 65.3259V94.2931ZM513.398 98.248C516.819 98.248 519.705 95.4688 519.705 91.9415V85.1005H491.379V91.9415C491.379 95.4688 494.265 98.248 497.685 98.248H513.398Z" fill="#2C2C2C"/>
+<path d="M444 117V63H463V117H444Z" fill="#2C2C2C"/>
+<path d="M444 57V37H463V57H444Z" fill="#2C2C2C"/>
+<path d="M431.12 89.483C431.12 106.479 437.533 111.823 437.533 111.823V111.93L422.248 123.046C417.865 117.809 412.2 107.547 412.2 89.483C412.2 80.8249 412.2 65.7534 412.2 55.9195H396.166V117.168H377.247V55.9195H370.62C365.382 55.9195 361.107 60.1951 361.107 65.3259V117.168H342.187V65.3259C342.187 49.7199 355.014 37 370.62 37H431.12V89.483Z" fill="#2C2C2C"/>
+<path d="M310.417 37C322.603 37 332.543 46.9408 332.543 59.0193V117.168H288.398C276.319 117.168 266.378 107.227 266.378 95.1482V55.9195H266.461V37H310.417ZM313.624 98.248V59.0193C313.624 57.3091 312.127 55.9195 310.417 55.9195H285.298V95.1482C285.298 96.8584 286.688 98.248 288.398 98.248H313.624Z" fill="#2C2C2C"/>
+<path d="M215.136 90.9795C212.999 91.7277 211.502 93.7586 211.502 96.1102V98.248H258.747V117.168H192.583V96.1102C192.583 85.8487 199.103 76.6562 208.723 73.2357L236.194 63.1881C238.438 62.4398 239.828 60.4089 239.828 58.0573V55.9195H192.583V37H258.747V58.0573C258.747 68.3188 252.334 77.5113 242.714 80.9318L215.136 90.9795Z" fill="#2C2C2C"/>
+<path d="M161.813 37C173.998 37 183.939 46.9408 183.939 59.0193V117.168H139.794C127.715 117.168 117.774 107.227 117.774 95.1482V55.9195H117.732V37H161.813ZM165.02 98.248V59.0193C165.02 57.3091 163.523 55.9195 161.813 55.9195H136.694V95.1482C136.694 96.8584 138.083 98.248 139.794 98.248H165.02Z" fill="#2C2C2C"/>
+<path d="M74.1323 44.9644C81.9022 44.9644 88.5334 47.7106 94.0259 53.2031C99.5184 58.6956 102.265 65.3268 102.265 73.0967C102.265 80.8666 99.5184 87.4977 94.0259 92.9902C88.5334 98.4827 81.9022 101.229 74.1323 101.229C66.3624 101.229 59.7313 98.4827 54.2388 92.9902C48.7463 87.4977 46 80.8666 46 73.0967C46 65.3268 48.7463 58.6956 54.2388 53.2031C59.7313 47.7106 66.3624 44.9644 74.1323 44.9644Z" fill="#B22B25"/>
+<path d="M102.673 102.673L124.816 124.816C110.541 139.09 93.3071 146.228 73.1138 146.228C52.9204 146.228 35.6865 139.09 21.4119 124.816C7.1373 110.541 0 93.3071 0 73.1138C0 52.9204 7.1373 35.6865 21.4119 21.4119C35.6865 7.13729 52.9204 0 73.1138 0C93.3071 0 110.541 7.13729 124.816 21.4119L102.673 43.5549C94.5256 35.408 84.6727 31.3345 73.1138 31.3345C61.5548 31.3345 51.7019 35.408 43.5549 43.5549C35.408 51.7019 31.3345 61.5548 31.3345 73.1138C31.3345 84.6727 35.408 94.5256 43.5549 102.673C51.7019 110.82 61.5548 114.893 73.1138 114.893C84.6727 114.893 94.5256 110.82 102.673 102.673Z" fill="#B22B25"/>
+</g></svg></a>
+<p class="h3 muted" style="font-weight:300;max-width:18em">Dijitalleşin, analiz edin, anlayın, tasarlayın, görselleştirin.</p>
+</div>
+<div class="col-6 md-4 lg-2 lg-start-7">
+<p class="label muted" style="margin-bottom:1rem">Bölümler</p>
+<ul class="footer-links"><li><a href="index.html#labs">Labs</a></li><li><a href="index.html#academy">Academy</a></li><li><a href="index.html#business">Business</a></li></ul>
+</div>
+<div class="col-6 md-4 lg-2">
+<p class="label muted" style="margin-bottom:1rem">Eğitimler</p>
+<ul class="footer-links"><li><a href="solo-developer.html">Solo Developer</a></li><li><a href="atolye-yazilimci-gibi-dusunmek.html">Atölye</a></li></ul>
+</div>
+<div class="col-12 md-4 lg-2">
+<p class="label muted" style="margin-bottom:1rem">Kurumsal</p>
+<ul class="footer-links"><li><a href="index.html#iletisim">İletişim</a></li><li><a href="#">KVKK aydınlatma metni</a></li><li><a href="#">Mesafeli satış sözleşmesi</a></li><li><a href="#">İptal ve iade koşulları</a></li></ul>
+</div>
+</div>
+<div class="footer-bottom"><span>© <span data-year>2026</span> Cozomia. Tüm hakları saklıdır.</span><span>cozomia.com</span></div>
+</div>
+</footer>
+
+<div class="sticky-cta">
+<a class="btn btn--ghost" href="#bilgi">Bilgi al</a>
+<a class="btn btn--red" data-pay="atolye" href="#kayit">Satın al</a>
+</div>
+</body>
+</html>

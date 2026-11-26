@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button, Checkbox, Field, Input, Textarea } from '@cozomia/ui';
+import { Alert, Checkbox, Field, Input, Textarea } from '@cozomia/ui';
 import { formSubmissionSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -82,9 +82,9 @@ export function ContactForm({ formKey, showCompany }: { formKey: string; showCom
         <span>Eğitim ve etkinliklerden e-posta ile haberdar olmak istiyorum. (İsteğe bağlı)</span>
       </label>
       <div>
-        <Button type="submit" size="lg" loading={isSubmitting}>
-          Gönder
-        </Button>
+        <button type="submit" className="cz-btn cz-btn--red cz-btn--block disabled:opacity-60" disabled={isSubmitting} aria-busy={isSubmitting}>
+          {isSubmitting ? 'Gönderiliyor…' : 'Gönder'}
+        </button>
       </div>
     </form>
   );

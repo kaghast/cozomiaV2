@@ -7,3 +7,5 @@ export * from './cms.js';
 export * from './crm.js';
 export * from './commerce.js';
 export * from './collections.js';
+export * from './lms.js';
+export * from './assessment.js';

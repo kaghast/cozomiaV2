@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button } from '@cozomia/ui';
+import { Alert } from '@cozomia/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api/client';
@@ -37,8 +37,8 @@ export function AddToCart({ program }: { program: PublicProgram }) {
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-medium">Dönem seçin</legend>
           {options.map((c) => (
-            <label key={c.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-line p-3 has-[:checked]:border-ink has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-              <input type="radio" name="cohort" value={c.id} checked={cohortId === c.id} disabled={!c.purchasable} onChange={() => setCohortId(c.id)} className="mt-1 accent-[var(--cz-ink)]" />
+            <label key={c.id} className="flex cursor-pointer items-start gap-3 rounded-[14px] border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft/40 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+              <input type="radio" name="cohort" value={c.id} checked={cohortId === c.id} disabled={!c.purchasable} onChange={() => setCohortId(c.id)} className="mt-1 accent-[var(--cz-accent)]" />
               <span className="grid gap-0.5 text-sm">
                 <span className="font-medium">{c.name}</span>
                 <span className="text-muted">
@@ -53,8 +53,8 @@ export function AddToCart({ program }: { program: PublicProgram }) {
       ) : null}
 
       {price ? (
-        <p className="flex items-baseline gap-3">
-          <span className="font-display text-4xl tabular-nums">{formatTl(price.amountMinor)}</span>
+        <p className="cz-price">
+          <span className="cz-num">{formatTl(price.amountMinor)}</span>
           {'regularMinor' in price && typeof price.regularMinor === 'number' ? <s className="text-muted tabular-nums">{formatTl(price.regularMinor)}</s> : null}
           {price.label ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs">{price.label}</span> : null}
         </p>
@@ -64,9 +64,9 @@ export function AddToCart({ program }: { program: PublicProgram }) {
       <p className="-mt-3 text-xs text-muted">KDV dahil.</p>
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <Button size="lg" onClick={add} loading={busy} disabled={!canBuy} data-track="cta" data-track-label="Sepete ekle">
-        {canBuy ? 'Sepete ekle' : 'Şu anda kayıt alınmıyor'}
-      </Button>
+      <button type="button" className="cz-btn cz-btn--red cz-btn--block disabled:cursor-not-allowed disabled:opacity-50" onClick={add} disabled={!canBuy || busy} aria-busy={busy} data-track="cta" data-track-label="Sepete ekle">
+        {busy ? 'Ekleniyor…' : canBuy ? 'Sepete ekle' : 'Şu anda kayıt alınmıyor'}
+      </button>
     </div>
   );
 }

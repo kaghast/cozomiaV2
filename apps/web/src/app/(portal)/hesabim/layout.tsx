@@ -20,6 +20,12 @@ export default async function PortalLayout({ children }: { children: React.React
               <Link href="/hesabim">Hesabım</Link>
             </Button>
             <Button asChild variant="ghost" size="sm">
+              <Link href="/hesabim/egitimlerim">Eğitimlerim</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/hesabim/takvim">Takvim</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
               <Link href="/hesabim/siparisler">Siparişlerim</Link>
             </Button>
             {me.isStaff ? (

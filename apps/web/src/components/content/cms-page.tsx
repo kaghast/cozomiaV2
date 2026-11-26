@@ -1,4 +1,5 @@
 import { Blocks, JsonLd } from '@/components/blocks/blocks';
+import { PageIntro } from '@/components/site/page-intro';
 import { type PublicPage, type SiteData } from '@/lib/cms';
 import { organizationJsonLd } from '@/lib/seo';
 
@@ -10,9 +11,9 @@ export function CmsPage({ page, site, preview = false }: { page: Pick<PublicPage
   const startsWithHero = page.blocks[0]?.type === 'HERO';
   if (page.template === 'LEGAL') {
     return (
-      <article className="mx-auto max-w-3xl px-6 pt-16">
-        <h1 className="font-display text-4xl font-medium md:text-5xl">{page.title}</h1>
-        <div className="-mx-6 [&_section]:py-8 [&_section>div]:max-w-3xl">
+      <article>
+        <PageIntro title={page.title} />
+        <div className="[&_.cz-section]:pt-0 [&_.cz-section]:pb-12">
           <Blocks blocks={page.blocks} media={page.media} preview={preview} />
         </div>
       </article>
@@ -20,13 +21,7 @@ export function CmsPage({ page, site, preview = false }: { page: Pick<PublicPage
   }
   return (
     <>
-      {!startsWithHero ? (
-        <header className="border-b border-line">
-          <div className="mx-auto max-w-6xl px-6 py-16 md:py-20">
-            <h1 className="font-display text-5xl font-medium md:text-6xl">{page.title}</h1>
-          </div>
-        </header>
-      ) : null}
+      {!startsWithHero ? <PageIntro title={page.title} /> : null}
       <Blocks blocks={page.blocks} media={page.media} preview={preview} />
       {page.isHome ? <JsonLd data={organizationJsonLd(site)} /> : null}
     </>

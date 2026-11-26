@@ -18,9 +18,10 @@
 }
 .cz-prose h2 {
   font-family: var(--cz-font-display);
-  font-size: 1.75rem;
-  line-height: 1.2;
-  font-weight: 500;
+  font-size: clamp(1.625rem, 1.3rem + 1vw, 2.125rem);
+  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   margin-top: 2em;
 }
 .cz-prose h3 {
@@ -46,15 +47,16 @@
   margin-top: 0.4em;
 }
 .cz-prose a {
+  color: var(--cz-accent);
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: var(--cz-line-strong);
+  text-decoration-thickness: 1px;
 }
 .cz-prose a:hover {
-  text-decoration-color: var(--cz-ink);
+  color: var(--cz-accent-strong);
 }
 .cz-prose blockquote {
-  border-left: 2px solid var(--cz-ink);
+  border-left: 2px solid var(--cz-accent);
   padding-left: 1.25em;
   font-family: var(--cz-font-display);
   font-size: 1.25rem;

@@ -19,7 +19,8 @@ import { RevalidateService } from './revalidate.service.js';
 
 const LOCALE = 'tr';
 const SETTINGS_KEY = 'site';
-export const MENU_KEYS = ['HEADER', 'FOOTER'] as const;
+/** HEADER = primary nav, HEADER_CTA = header buttons, EDUCATION = secondary (education) nav, FOOTER = footer links. */
+export const MENU_KEYS = ['HEADER', 'HEADER_CTA', 'EDUCATION', 'FOOTER'] as const;
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -93,7 +94,7 @@ export class SiteService {
       include: { page: true },
     });
     const paths = new Map(live.map((t) => [t.pageId, pagePath(t.publishedSlug!, t.page.isHome)]));
-    const out: Record<string, { label: string; href: string; external: boolean; openInNewTab: boolean }[]> = { HEADER: [], FOOTER: [] };
+    const out: Record<string, { label: string; href: string; external: boolean; openInNewTab: boolean }[]> = { HEADER: [], HEADER_CTA: [], EDUCATION: [], FOOTER: [] };
     for (const m of menus) {
       out[m.key] = m.items.flatMap((i) => {
         const href = i.pageId ? paths.get(i.pageId) : i.url;

@@ -1,3 +1,4 @@
+import { PageIntro } from '@/components/site/page-intro';
 import { cn } from '@cozomia/ui';
 import Link from 'next/link';
 import { PostCard } from '@/components/content/post-card';
@@ -11,15 +12,12 @@ export async function BlogIndex({ title, lead, page, category }: { title: string
 
   return (
     <>
-      <header className="border-b border-line">
-        <div className="mx-auto max-w-6xl px-6 py-16 md:py-20">
-          <h1 className="font-display text-5xl font-medium md:text-6xl">{title}</h1>
-          {lead ? <p className="mt-5 max-w-2xl text-lg text-muted">{lead}</p> : null}
+      <PageIntro eyebrow="Blog" title={title} lead={lead}>
           {categories.length ? (
-            <nav aria-label="Kategoriler" className="mt-8">
+            <nav aria-label="Kategoriler" className="mt-10">
               <ul className="flex flex-wrap gap-2 text-sm">
                 <li>
-                  <Link href="/blog" aria-current={!category ? 'page' : undefined} className={cn('inline-block rounded-full border px-3 py-1', !category ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink')}>
+                  <Link href="/blog" aria-current={!category ? 'page' : undefined} className={cn('inline-block rounded-full border px-3 py-1', !category ? 'border-accent bg-accent text-accent-contrast' : 'border-line hover:border-ink')}>
                     Tümü
                   </Link>
                 </li>
@@ -28,7 +26,7 @@ export async function BlogIndex({ title, lead, page, category }: { title: string
                     <Link
                       href={`/blog/kategori/${c.slug}`}
                       aria-current={category === c.slug ? 'page' : undefined}
-                      className={cn('inline-block rounded-full border px-3 py-1', category === c.slug ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink')}
+                      className={cn('inline-block rounded-full border px-3 py-1', category === c.slug ? 'border-accent bg-accent text-accent-contrast' : 'border-line hover:border-ink')}
                     >
                       {c.name}
                     </Link>
@@ -37,9 +35,8 @@ export async function BlogIndex({ title, lead, page, category }: { title: string
               </ul>
             </nav>
           ) : null}
-        </div>
-      </header>
-      <div className="mx-auto max-w-6xl px-6 py-14">
+      </PageIntro>
+      <div className="cz-container pb-[var(--cz-section-y)]">
         {posts.data.length ? (
           <div className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
             {posts.data.map((p) => (

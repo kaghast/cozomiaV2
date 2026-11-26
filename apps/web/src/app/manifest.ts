@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/hesabim',
     scope: '/',
     display: 'standalone',
-    background_color: '#fafaf7',
-    theme_color: '#fafaf7',
+    background_color: '#f9f9f9',
+    theme_color: '#f9f9f9',
     // Provisional icons (neutral wordmark tiles) until the official logo is supplied.
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -10,7 +10,7 @@ import { api } from '@/lib/api/client';
  * Login state is fetched in the browser so public pages stay statically cacheable.
  * Anonymous visitors (no CSRF cookie = never logged in here) cause no API call at all.
  */
-export function AccountMenu() {
+export function AccountMenu({ compact = false }: { compact?: boolean }) {
   const [me, setMe] = useState<MeDto | null | undefined>(undefined);
 
   useEffect(() => {
@@ -24,6 +24,18 @@ export function AccountMenu() {
       .catch(() => setMe(null));
   }, []);
 
+  if (compact) {
+    // Public site header: a single quiet text link next to the CMS-managed buttons.
+    if (me === undefined) return <span className="inline-block w-14" aria-hidden="true" />;
+    const cls = 'whitespace-nowrap px-1 text-sm font-medium text-ink hover:text-accent';
+    if (!me) return <Link href="/giris" className={cls}>Giriş yap</Link>;
+    return (
+      <>
+        {me.isStaff ? <Link href="/yonetim" className={cls}>Yönetim</Link> : null}
+        <Link href="/hesabim" className={cls}>Hesabım</Link>
+      </>
+    );
+  }
   if (me === undefined) return <div className="h-8 w-40" aria-hidden="true" />;
   if (!me) {
     return (

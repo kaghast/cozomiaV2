@@ -1,6 +1,6 @@
 import '@/app/globals.css';
 import { type Metadata, type Viewport } from 'next';
-import { Fraunces, Inter } from 'next/font/google';
+import { Inter, Inter_Tight, JetBrains_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
@@ -8,10 +8,10 @@ import { Providers } from '@/components/providers';
 import { Tracker } from '@/components/site/tracker';
 import { SITE_URL } from '@/lib/env';
 
-// Provisional typefaces (self-hosted by next/font, no runtime requests to Google).
-// Replace with the brand typography once supplied (brand/README.md).
-const sans = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap' });
-const display = Fraunces({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap' });
+// Brand typefaces from the design files (self-hosted by next/font at build time — CSP font-src 'self').
+const sans = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap', weight: ['400', '500', '600'] });
+const display = Inter_Tight({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap', weight: ['200', '300', '400', '500', '600'] });
+const mono = JetBrains_Mono({ subsets: ['latin', 'latin-ext'], variable: '--font-mono', display: 'swap', weight: ['400', '500'] });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common');
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#fafaf7',
+  themeColor: '#f9f9f9',
   width: 'device-width',
   initialScale: 1,
 };
@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const messages = await getMessages();
   const t = await getTranslations('common');
   return (
-    <html lang="tr" className={`${sans.variable} ${display.variable}`}>
+    <html lang="tr" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
       <body className="min-h-dvh">
         <a
           href="#main"
