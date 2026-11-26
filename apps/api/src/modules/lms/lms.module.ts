@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CommunicationModule, CommunicationWorkerModule } from '../communication/communication.module.js';
 import { CrmModule, CrmWorkerModule } from '../crm/crm.module.js';
 import { AssessLearnerController, AssessStaffController, PublicCertificateController } from './assess.controllers.js';
 import { AssessmentsService } from './assessments.service.js';
@@ -12,9 +13,9 @@ import { LearnerController, LmsStaffController } from './lms.controllers.js';
 
 const services = [LmsAccess, CurriculumService, LearnerService, DeliveryService, SessionReminderJob, CertificatesService, AssignmentsService, AssessmentsService];
 
-@Module({ imports: [CrmModule], controllers: [LmsStaffController, LearnerController, AssessStaffController, AssessLearnerController, PublicCertificateController], providers: services, exports: [LmsAccess] })
+@Module({ imports: [CrmModule, CommunicationModule], controllers: [LmsStaffController, LearnerController, AssessStaffController, AssessLearnerController, PublicCertificateController], providers: services, exports: [LmsAccess] })
 export class LmsModule {}
 
 /** Worker: live-session reminders. */
-@Module({ imports: [CrmWorkerModule], providers: services })
+@Module({ imports: [CrmWorkerModule, CommunicationWorkerModule], providers: services })
 export class LmsWorkerModule {}

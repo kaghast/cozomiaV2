@@ -1,0 +1,437 @@
+import { STAFF_ROLES } from '@cozomia/shared';
+import {
+  type AgentMessageInput,
+  type CannedResponseInput,
+  type ChatSettings,
+  chatSettingsSchema,
+  type ChatStartInput,
+  type ConversationListQuery,
+  type ConversationUpdateInput,
+} from '@cozomia/validation';
+import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@cozomia/database';
+import { AppException } from '../../common/http/app-exception.js';
+import { MailJobs } from '../../common/mail/mail.service.js';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { randomToken, sha256 } from '../../common/security/crypto.js';
+import { APP_CONFIG, type AppConfig } from '../../config/env.js';
+import { ActivityService } from '../crm/activity.service.js';
+import { ContactsService } from '../crm/contacts.service.js';
+import { type AuthUser } from '../identity/index.js';
+import { AuditService, pageMeta } from '../system/index.js';
+import { chatReplyMail } from './communication.mails.js';
+import { NotificationsService } from './notifications.service.js';
+import { RealtimeService, rooms } from './realtime.service.js';
+
+const SETTINGS_KEY = 'chat';
+/** Offline reply e-mails are batched: at most one per conversation in this window. */
+const REPLY_MAIL_GAP_MS = 15 * 60_000;
+
+/** Who the widget is talking as: a signed-in user, or the holder of a conversation token. */
+export interface ChatIdentity {
+  user?: AuthUser | null;
+  token?: string | null;
+}
+
+const convInclude = {
+  assignee: { select: { id: true, email: true, profile: { select: { firstName: true, lastName: true } } } },
+  contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, lifecycle: true } },
+} satisfies Prisma.ConversationInclude;
+type ConvRow = Prisma.ConversationGetPayload<{ include: typeof convInclude }>;
+type MessageRow = Prisma.MessageGetPayload<{ include: { sender: { select: { id: true; profile: { select: { firstName: true } } } } } }>;
+
+const personName = (u: { email: string; profile: { firstName: string; lastName: string } | null } | null) =>
+  u ? `${u.profile?.firstName ?? ''} ${u.profile?.lastName ?? ''}`.trim() || u.email : null;
+
+/**
+ * Live chat (ADR-034). Conversations belong to a signed-in user or to an anonymous visitor who
+ * holds a random token (only its hash is stored). Customer messages set the status to OPEN
+ * (needs an agent), agent replies to PENDING (waiting on the customer). Internal notes never
+ * leave the staff side. Every change is pushed to `/inbox` (agents) and `/chat` (the customer).
+ */
+@Injectable()
+export class ChatService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly contacts: ContactsService,
+    private readonly activity: ActivityService,
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeService,
+    private readonly audit: AuditService,
+    private readonly mail: MailJobs,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /* ───────────── settings ───────────── */
+
+  async settings(): Promise<ChatSettings> {
+    const row = await this.prisma.setting.findUnique({ where: { key: SETTINGS_KEY } });
+    return chatSettingsSchema.parse(row?.value ?? {});
+  }
+
+  async saveSettings(input: ChatSettings, actorId: string) {
+    const value = chatSettingsSchema.parse(input);
+    await this.prisma.setting.upsert({ where: { key: SETTINGS_KEY }, create: { key: SETTINGS_KEY, value, updatedBy: actorId }, update: { value, updatedBy: actorId } });
+    await this.audit.record({ actorUserId: actorId, action: 'chat.settings.update', entityType: 'setting', entityId: SETTINGS_KEY, after: value });
+    return value;
+  }
+
+  async status() {
+    const settings = await this.settings();
+    const online = settings.enabled ? (await this.realtime.count('/inbox', rooms.agents)) > 0 : false;
+    return { ...settings, online };
+  }
+
+  /* ───────────── customer side ───────────── */
+
+  /** The customer's current conversation (latest one for a user, the token's one otherwise). */
+  async findForCustomer(id: ChatIdentity) {
+    if (id.token) {
+      const c = await this.prisma.conversation.findUnique({ where: { tokenHash: sha256(id.token) } });
+      if (c && !c.deletedAt) return c;
+    }
+    if (id.user) return this.prisma.conversation.findFirst({ where: { userId: id.user.id, channel: 'WEB_CHAT', deletedAt: null }, orderBy: { lastMessageAt: 'desc' } });
+    return null;
+  }
+
+  async start(input: ChatStartInput & { name: string; message: string }, id: ChatIdentity) {
+    const settings = await this.settings();
+    if (!settings.enabled) throw AppException.badRequest('VALIDATION_FAILED', 'Canlı destek şu anda kapalı.');
+    // One live thread per customer: writing again continues it.
+    const existing = await this.findForCustomer(id);
+    if (existing && existing.status !== 'CLOSED') {
+      await this.customerSend(existing.id, input.message);
+      return { conversation: await this.customerView(existing.id), token: null };
+    }
+
+    const user = id.user ? await this.prisma.user.findUnique({ where: { id: id.user.id }, include: { profile: true, crmContact: true } }) : null;
+    const email = user?.email ?? input.email ?? null;
+    const online = (await this.realtime.count('/inbox', rooms.agents)) > 0;
+    if (!email && (settings.requireEmail || !online)) throw AppException.badRequest('VALIDATION_FAILED', 'Size dönebilmemiz için e-posta adresinizi yazın.');
+
+    let contactId = user?.crmContact?.id ?? null;
+    let contactCreated = false;
+    if (!contactId && email) {
+      const [firstName, ...rest] = input.name.trim().split(/\s+/);
+      const r = await this.contacts.findOrCreateByEmail({ email, firstName: firstName ?? input.name, lastName: rest.join(' '), userId: user?.id ?? null, leadSource: 'Canlı destek' });
+      contactId = r.id;
+      contactCreated = r.created;
+    }
+
+    const token = user ? null : randomToken(32);
+    const now = new Date();
+    const conv = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.conversation.create({
+        data: {
+          channel: 'WEB_CHAT',
+          status: 'OPEN',
+          userId: user?.id ?? null,
+          contactId,
+          visitorId: input.visitorId ?? null,
+          tokenHash: token ? sha256(token) : null,
+          customerName: input.name.slice(0, 120),
+          customerEmail: email,
+          startPath: input.path ?? null,
+          lastMessageAt: now,
+          lastInboundAt: now,
+        },
+      });
+      await tx.message.create({ data: { conversationId: c.id, direction: 'IN', body: input.message } });
+      if (contactId) {
+        if (contactCreated) await this.activity.record({ contactId, type: 'CONTACT_CREATED', channel: 'CHAT', subjectType: 'conversation', subjectId: c.id }, tx);
+        await this.activity.record({ contactId, visitorId: input.visitorId ?? null, type: 'CHAT_STARTED', channel: 'CHAT', subjectType: 'conversation', subjectId: c.id, pageUrl: input.path, metadata: { preview: input.message.slice(0, 140) } }, tx);
+      }
+      return c;
+    });
+
+    await this.pushToAgents(conv.id, 'conversation:new');
+    for (const agentId of await this.agentIds())
+      await this.notifications.notify({ userId: agentId, event: 'CHAT_NEW', title: `Yeni görüşme: ${input.name}`, body: input.message.slice(0, 200), link: `/yonetim/gelen-kutusu?c=${conv.id}` });
+    return { conversation: await this.customerView(conv.id), token };
+  }
+
+  async customerSend(conversationId: string, body: string) {
+    const now = new Date();
+    const msg = await this.prisma.$transaction(async (tx) => {
+      const m = await tx.message.create({ data: { conversationId, direction: 'IN', body } });
+      // Writing again reopens a closed thread.
+      await tx.conversation.update({ where: { id: conversationId }, data: { status: 'OPEN', closedAt: null, lastMessageAt: now, lastInboundAt: now, customerReadAt: now } });
+      return tx.message.findUniqueOrThrow({ where: { id: m.id }, include: { sender: { select: { id: true, profile: { select: { firstName: true } } } } } });
+    });
+    this.realtime.emit('/chat', rooms.conversation(conversationId), 'message:new', customerMessage(msg));
+    await this.pushToAgents(conversationId, 'message:new', msg);
+    return customerMessage(msg);
+  }
+
+  async customerView(conversationId: string) {
+    const c = await this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId }, include: { assignee: { select: { profile: { select: { firstName: true } } } } } });
+    const messages = await this.prisma.message.findMany({
+      where: { conversationId, OR: [{ direction: { in: ['IN', 'OUT'] } }, { direction: 'SYSTEM', meta: { path: ['public'], equals: true } }] },
+      orderBy: { createdAt: 'asc' },
+      take: 500,
+      include: { sender: { select: { id: true, profile: { select: { firstName: true } } } } },
+    });
+    return { id: c.id, status: c.status, name: c.customerName, agent: c.assignee?.profile?.firstName ?? null, messages: messages.map(customerMessage) };
+  }
+
+  async customerRead(conversationId: string) {
+    await this.prisma.conversation.update({ where: { id: conversationId }, data: { customerReadAt: new Date() } });
+    await this.pushToAgents(conversationId, 'conversation:update');
+  }
+
+  /* ───────────── agent side ───────────── */
+
+  async list(q: ConversationListQuery, actor: AuthUser) {
+    const where: Prisma.ConversationWhereInput = {
+      deletedAt: null,
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.channel ? { channel: q.channel } : {}),
+      ...(q.assigned === 'me' ? { assigneeId: actor.id } : q.assigned === 'none' ? { assigneeId: null } : {}),
+      ...(q.tag ? { tags: { has: q.tag.toLocaleLowerCase('tr') } } : {}),
+      ...(q.q
+        ? {
+            OR: [
+              { customerName: { contains: q.q, mode: 'insensitive' } },
+              { customerEmail: { contains: q.q, mode: 'insensitive' } },
+              { messages: { some: { body: { contains: q.q, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
+    };
+    const [total, rows] = await Promise.all([
+      this.prisma.conversation.count({ where }),
+      this.prisma.conversation.findMany({ where, include: convInclude, orderBy: { lastMessageAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
+    ]);
+    const summaries = await this.summaries(rows);
+    return { data: summaries, meta: pageMeta(q, total) };
+  }
+
+  /** Counts for the inbox tabs and the admin menu badge. */
+  async counts(actor: AuthUser) {
+    const [open, mine, unassigned, pending] = await Promise.all([
+      this.prisma.conversation.count({ where: { deletedAt: null, status: 'OPEN' } }),
+      this.prisma.conversation.count({ where: { deletedAt: null, status: { not: 'CLOSED' }, assigneeId: actor.id } }),
+      this.prisma.conversation.count({ where: { deletedAt: null, status: 'OPEN', assigneeId: null } }),
+      this.prisma.conversation.count({ where: { deletedAt: null, status: 'PENDING' } }),
+    ]);
+    return { open, mine, unassigned, pending };
+  }
+
+  async get(id: string) {
+    const c = await this.prisma.conversation.findFirst({ where: { id, deletedAt: null }, include: convInclude });
+    if (!c) throw AppException.notFound('Görüşme bulunamadı.');
+    const messages = await this.prisma.message.findMany({
+      where: { conversationId: id },
+      orderBy: { createdAt: 'asc' },
+      take: 1000,
+      include: { sender: { select: { id: true, profile: { select: { firstName: true } } } } },
+    });
+    const [summary] = await this.summaries([c]);
+    return { ...summary!, startPath: c.startPath, customerPhone: c.customerPhone, customerReadAt: c.customerReadAt, messages: messages.map(agentMessage) };
+  }
+
+  async reply(id: string, input: AgentMessageInput & { body: string }, actor: AuthUser) {
+    const c = await this.prisma.conversation.findFirst({ where: { id, deletedAt: null } });
+    if (!c) throw AppException.notFound('Görüşme bulunamadı.');
+    const internal = input.internal ?? false;
+    const now = new Date();
+    const msg = await this.prisma.$transaction(async (tx) => {
+      const m = await tx.message.create({ data: { conversationId: id, direction: internal ? 'NOTE' : 'OUT', senderUserId: actor.id, body: input.body } });
+      if (!internal) {
+        // Replying claims an unassigned thread and hands the turn to the customer.
+        await tx.conversation.update({ where: { id }, data: { lastMessageAt: now, agentReadAt: now, status: c.status === 'CLOSED' ? 'CLOSED' : 'PENDING', ...(c.assigneeId ? {} : { assigneeId: actor.id }) } });
+      }
+      return tx.message.findUniqueOrThrow({ where: { id: m.id }, include: { sender: { select: { id: true, profile: { select: { firstName: true } } } } } });
+    });
+    await this.pushToAgents(id, 'message:new', msg);
+    if (!internal) {
+      this.realtime.emit('/chat', rooms.conversation(id), 'message:new', customerMessage(msg));
+      await this.notifyCustomerOfReply(id, msg);
+    }
+    return agentMessage(msg);
+  }
+
+  async update(id: string, input: ConversationUpdateInput, actor: AuthUser) {
+    const c = await this.prisma.conversation.findFirst({ where: { id, deletedAt: null } });
+    if (!c) throw AppException.notFound('Görüşme bulunamadı.');
+    const data: Prisma.ConversationUpdateInput = {};
+    const lines: { body: string; public: boolean }[] = [];
+    const actorName = personName(await this.prisma.user.findUnique({ where: { id: actor.id }, select: { email: true, profile: true } })) ?? actor.email;
+
+    if (input.assigneeId !== undefined && input.assigneeId !== c.assigneeId) {
+      if (input.assigneeId) {
+        const agent = await this.prisma.user.findFirst({ where: { id: input.assigneeId, ...agentWhere }, select: { id: true, email: true, profile: true } });
+        if (!agent) throw AppException.badRequest('VALIDATION_FAILED', 'Bu kişi canlı destek görüşmelerine bakamıyor.');
+        data.assignee = { connect: { id: agent.id } };
+        lines.push({ body: agent.id === actor.id ? `${actorName} görüşmeyi üstlendi.` : `${actorName} görüşmeyi ${personName(agent)} kişisine aktardı.`, public: false });
+      } else {
+        data.assignee = { disconnect: true };
+        lines.push({ body: `${actorName} atamayı kaldırdı.`, public: false });
+      }
+    }
+    if (input.status && input.status !== c.status) {
+      data.status = input.status;
+      data.closedAt = input.status === 'CLOSED' ? new Date() : null;
+      if (input.status === 'CLOSED') lines.push({ body: 'Görüşme kapatıldı. Yeni bir mesaj yazarak tekrar başlatabilirsiniz.', public: true });
+      else if (c.status === 'CLOSED') lines.push({ body: `${actorName} görüşmeyi yeniden açtı.`, public: false });
+    }
+    if (input.tags) data.tags = [...new Set(input.tags)];
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({ where: { id }, data });
+      for (const l of lines) await tx.message.create({ data: { conversationId: id, direction: 'SYSTEM', senderUserId: actor.id, body: l.body, meta: l.public ? { public: true } : undefined } });
+    });
+    await this.audit.record({ actorUserId: actor.id, action: 'chat.conversation.update', entityType: 'conversation', entityId: id, before: { status: c.status, assigneeId: c.assigneeId, tags: c.tags }, after: input });
+
+    if (input.assigneeId && input.assigneeId !== actor.id && input.assigneeId !== c.assigneeId) {
+      const assignee = await this.prisma.user.findUnique({ where: { id: input.assigneeId }, select: { email: true } });
+      await this.notifications.notify({ userId: input.assigneeId, event: 'CHAT_ASSIGNED', title: `${actorName} size bir görüşme aktardı`, body: c.customerName ?? undefined, link: `/yonetim/gelen-kutusu?c=${id}`, mail: assignee ? assignedMail(assignee.email, actorName, c.customerName ?? 'Ziyaretçi', `${this.config.WEB_ORIGIN}/yonetim/gelen-kutusu?c=${id}`) : null });
+    }
+    if (input.status) this.realtime.emit('/chat', rooms.conversation(id), 'conversation:update', { status: input.status });
+    await this.pushToAgents(id, 'conversation:update');
+    return this.get(id);
+  }
+
+  async markRead(id: string) {
+    await this.prisma.conversation.update({ where: { id }, data: { agentReadAt: new Date() } });
+    await this.pushToAgents(id, 'conversation:update');
+  }
+
+  async linkContact(id: string, input: { contactId: string } | { create: true }, actor: AuthUser) {
+    const c = await this.prisma.conversation.findFirst({ where: { id, deletedAt: null } });
+    if (!c) throw AppException.notFound('Görüşme bulunamadı.');
+    let contactId: string;
+    if ('contactId' in input) {
+      if (!(await this.prisma.contact.count({ where: { id: input.contactId, deletedAt: null } }))) throw AppException.notFound('Kişi bulunamadı.');
+      contactId = input.contactId;
+    } else {
+      if (!c.customerEmail) throw AppException.badRequest('VALIDATION_FAILED', 'Kişi kaydı için e-posta adresi gerekli.');
+      const [firstName, ...rest] = (c.customerName ?? c.customerEmail).split(/\s+/);
+      contactId = (await this.contacts.findOrCreateByEmail({ email: c.customerEmail, firstName: firstName!, lastName: rest.join(' '), leadSource: 'Canlı destek' })).id;
+    }
+    await this.prisma.conversation.update({ where: { id }, data: { contactId } });
+    await this.activity.record({ contactId, type: 'CHAT_STARTED', channel: 'CHAT', subjectType: 'conversation', subjectId: id, actorUserId: actor.id, occurredAt: c.createdAt });
+    await this.pushToAgents(id, 'conversation:update');
+    return this.get(id);
+  }
+
+  /** Staff who may handle chats (assignment / transfer targets). */
+  async agents() {
+    const rows = await this.prisma.user.findMany({ where: agentWhere, select: { id: true, email: true, profile: { select: { firstName: true, lastName: true } } }, orderBy: { email: 'asc' } });
+    const online = new Set<string>();
+    for (const r of rows) if ((await this.realtime.count('/inbox', rooms.user(r.id))) > 0) online.add(r.id);
+    return rows.map((r) => ({ id: r.id, name: personName(r), email: r.email, online: online.has(r.id) }));
+  }
+
+  /* ───────────── canned responses ───────────── */
+
+  canned() {
+    return this.prisma.cannedResponse.findMany({ orderBy: { shortcut: 'asc' } });
+  }
+
+  async saveCanned(id: string | null, input: CannedResponseInput, actorId: string) {
+    try {
+      const row = id ? await this.prisma.cannedResponse.update({ where: { id }, data: input }) : await this.prisma.cannedResponse.create({ data: input });
+      await this.audit.record({ actorUserId: actorId, action: id ? 'chat.canned.update' : 'chat.canned.create', entityType: 'canned_response', entityId: row.id, after: input });
+      return row;
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002') throw AppException.conflict('Bu kısayol zaten kullanılıyor.');
+      if ((err as { code?: string }).code === 'P2025') throw AppException.notFound('Hazır yanıt bulunamadı.');
+      throw err;
+    }
+  }
+
+  async deleteCanned(id: string, actorId: string) {
+    await this.prisma.cannedResponse.delete({ where: { id } }).catch(() => {
+      throw AppException.notFound('Hazır yanıt bulunamadı.');
+    });
+    await this.audit.record({ actorUserId: actorId, action: 'chat.canned.delete', entityType: 'canned_response', entityId: id });
+  }
+
+  /* ───────────── helpers ───────────── */
+
+  private async agentIds() {
+    return (await this.prisma.user.findMany({ where: agentWhere, select: { id: true } })).map((u) => u.id);
+  }
+
+  private async summaries(rows: ConvRow[]) {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const unread = await this.prisma.$queryRaw<{ conversation_id: string; n: bigint }[]>`
+      SELECT m.conversation_id, count(*) AS n FROM messages m JOIN conversations c ON c.id = m.conversation_id
+      WHERE m.conversation_id = ANY(${ids}::uuid[]) AND m.direction = 'IN' AND (c.agent_read_at IS NULL OR m.created_at > c.agent_read_at)
+      GROUP BY m.conversation_id`;
+    const last = await this.prisma.$queryRaw<{ conversation_id: string; body: string; direction: string; created_at: Date }[]>`
+      SELECT DISTINCT ON (conversation_id) conversation_id, body, direction, created_at FROM messages
+      WHERE conversation_id = ANY(${ids}::uuid[]) AND direction IN ('IN', 'OUT')
+      ORDER BY conversation_id, created_at DESC`;
+    const u = new Map(unread.map((r) => [r.conversation_id, Number(r.n)]));
+    const l = new Map(last.map((r) => [r.conversation_id, r]));
+    return rows.map((c) => ({
+      id: c.id,
+      channel: c.channel,
+      status: c.status,
+      customerName: c.customerName ?? c.contact?.firstName ?? 'Ziyaretçi',
+      customerEmail: c.customerEmail,
+      userId: c.userId,
+      tags: c.tags,
+      assignee: c.assignee ? { id: c.assignee.id, name: personName(c.assignee) } : null,
+      contact: c.contact ? { id: c.contact.id, name: `${c.contact.firstName} ${c.contact.lastName}`.trim(), email: c.contact.email, phone: c.contact.phone, lifecycle: c.contact.lifecycle } : null,
+      lastMessage: l.get(c.id) ? { body: l.get(c.id)!.body.slice(0, 160), direction: l.get(c.id)!.direction, at: l.get(c.id)!.created_at } : null,
+      unread: u.get(c.id) ?? 0,
+      lastMessageAt: c.lastMessageAt,
+      createdAt: c.createdAt,
+      closedAt: c.closedAt,
+    }));
+  }
+
+  /** Pushes the fresh summary (and optionally the message) to every agent. */
+  private async pushToAgents(id: string, event: 'conversation:new' | 'conversation:update' | 'message:new', msg?: MessageRow) {
+    const c = await this.prisma.conversation.findUnique({ where: { id }, include: convInclude });
+    if (!c) return;
+    const [summary] = await this.summaries([c]);
+    this.realtime.emit('/inbox', rooms.agents, 'conversation:upsert', summary);
+    if (event === 'message:new' && msg) this.realtime.emit('/inbox', rooms.agents, 'message:new', { conversationId: id, message: agentMessage(msg) });
+  }
+
+  /**
+   * The customer isn't looking at the chat: tell them a reply is waiting. Signed-in users get a
+   * notification (in-app + e-mail per preferences); anonymous visitors who left an e-mail get one
+   * e-mail per 15 minutes at most (a reply they asked for — not marketing).
+   */
+  private async notifyCustomerOfReply(id: string, msg: MessageRow) {
+    if ((await this.realtime.count('/chat', rooms.conversation(id))) > 0) return;
+    const c = await this.prisma.conversation.findUniqueOrThrow({ where: { id } });
+    const recent = await this.prisma.message.count({ where: { conversationId: id, direction: 'OUT', id: { not: msg.id }, createdAt: { gt: new Date(Date.now() - REPLY_MAIL_GAP_MS) }, meta: { path: ['emailed'], equals: true } } });
+    if (recent) return;
+    const link = `${this.config.WEB_ORIGIN}${c.startPath ?? '/'}${(c.startPath ?? '/').includes('?') ? '&' : '?'}sohbet=1`;
+    const agentName = msg.sender?.profile?.firstName ?? 'Cozomia';
+    if (c.userId) {
+      const user = await this.prisma.user.findUnique({ where: { id: c.userId }, select: { email: true } });
+      await this.notifications.notify({ userId: c.userId, event: 'CHAT_REPLY', title: `${agentName} mesajınızı yanıtladı`, body: msg.body.slice(0, 200), link: `${c.startPath ?? '/'}?sohbet=1`, mail: user ? chatReplyMail(user.email, agentName, msg.body, link) : null });
+    } else if (c.customerEmail) {
+      await this.mail.queue(chatReplyMail(c.customerEmail, agentName, msg.body, link));
+    } else return;
+    await this.prisma.message.update({ where: { id: msg.id }, data: { meta: { emailed: true } } });
+  }
+
+}
+
+/** Active staff whose roles grant chat.handle (SUPER_ADMIN holds every permission). */
+const agentWhere: Prisma.UserWhereInput = {
+  status: 'ACTIVE',
+  deletedAt: null,
+  roles: { some: { role: { OR: [{ key: 'SUPER_ADMIN' }, { permissions: { some: { permission: { key: 'chat.handle' } } } }], key: { in: STAFF_ROLES } } } },
+};
+
+function customerMessage(m: MessageRow) {
+  return { id: m.id, from: m.direction === 'IN' ? 'customer' : m.direction === 'OUT' ? 'agent' : 'system', body: m.body, agent: m.direction === 'OUT' ? (m.sender?.profile?.firstName ?? null) : null, createdAt: m.createdAt };
+}
+
+function agentMessage(m: MessageRow) {
+  return { id: m.id, direction: m.direction, body: m.body, sender: m.sender ? { id: m.sender.id, name: m.sender.profile?.firstName ?? null } : null, status: m.status, public: Boolean((m.meta as { public?: boolean } | null)?.public), createdAt: m.createdAt };
+}
+
+function assignedMail(to: string, by: string, customer: string, link: string) {
+  return chatReplyMail(to, by, `${customer} ile görüşme size aktarıldı.`, link, 'Size bir görüşme aktarıldı');
+}

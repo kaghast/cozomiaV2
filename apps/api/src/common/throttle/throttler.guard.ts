@@ -22,6 +22,8 @@ export class ClientIpThrottlerGuard extends ThrottlerGuard {
    * the internal token but no forwarded IP; they are trusted and not rate limited.
    */
   protected override async shouldSkip(context: ExecutionContext): Promise<boolean> {
+    // Socket.IO events (typing) carry no HTTP request; chat messages themselves go over HTTP and are limited there.
+    if (context.getType() !== 'http') return true;
     const req = context.switchToHttp().getRequest<Request>();
     return isTrustedServerRequest(req) && !req.headers['x-forwarded-for'];
   }

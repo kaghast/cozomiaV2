@@ -1,8 +1,8 @@
+import { NotificationsService } from '../communication/notifications.service.js';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type Logger } from 'pino';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { LOGGER } from '../../common/logging/logger.js';
-import { MailJobs } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { ActivityService } from '../crm/activity.service.js';
 import { OutboxService } from '../system/index.js';
@@ -21,7 +21,7 @@ export class CommerceSyncService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxService,
     private readonly activity: ActivityService,
-    private readonly mail: MailJobs,
+    private readonly notifications: NotificationsService,
     @Inject(INVOICE_PROVIDER) private readonly invoices: InvoiceProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(LOGGER) private readonly logger: Logger,
@@ -61,7 +61,7 @@ export class CommerceSyncService implements OnModuleInit {
         await tx.contact.updateMany({ where: { id: order.contactId!, lifecycle: { in: ['LEAD', 'PROSPECT'] } }, data: { lifecycle: 'CUSTOMER' } });
       });
     }
-    await this.mail.queue(orderPaidMail(order.user.email, order.user.profile?.firstName ?? '', order, `${this.config.WEB_ORIGIN}/hesabim/siparisler`));
+    await this.notifications.notify({ userId: order.userId, event: 'ORDER_PAID', title: `Ödemeniz alındı: ${order.number}`, body: 'Siparişiniz onaylandı. Eğitimlerinize Eğitimlerim sayfasından ulaşabilirsiniz.', link: '/hesabim/siparisler', mail: orderPaidMail(order.user.email, order.user.profile?.firstName ?? '', order, `${this.config.WEB_ORIGIN}/hesabim/siparisler`) });
     if (order.totalMinor > 0) {
       const res = await this.invoices.issue(order).catch((err: Error) => ({ status: 'FAILED' as const, message: err.message }));
       await this.prisma.order.update({ where: { id: order.id }, data: { invoiceStatus: res.status, ...('number' in res && res.number ? { invoiceNumber: res.number } : {}) } });

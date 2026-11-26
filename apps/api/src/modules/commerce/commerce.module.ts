@@ -1,3 +1,4 @@
+import { CommunicationModule, CommunicationWorkerModule } from '../communication/communication.module.js';
 import { Inject, Injectable, Module, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { type Logger } from 'pino';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
@@ -97,7 +98,7 @@ const services = [
 ];
 
 @Module({
-  imports: [CmsModule, CrmModule],
+  imports: [CmsModule, CrmModule, CommunicationModule],
   controllers: [PublicCatalogController, CartController, CheckoutController, PaymentCallbackController, CatalogAdminController, OrdersAdminController],
   providers: services,
   exports: [PaymentsService, OrdersService],
@@ -105,5 +106,5 @@ const services = [
 export class CommerceModule {}
 
 /** Worker: reconciler + outbox subscribers. */
-@Module({ imports: [CmsWorkerModule, CrmWorkerModule], providers: services })
+@Module({ imports: [CmsWorkerModule, CrmWorkerModule, CommunicationWorkerModule], providers: services })
 export class CommerceWorkerModule {}

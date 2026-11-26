@@ -83,13 +83,19 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Tests: pre-test (11), post-test + report (12), time limit, surveys, assignments, certificates; scoring unit tests
 - [ ] Owner: protected video provider (ADR-012)
 
-## Phase 5 — Communication
-- [ ] Web chat widget, agent inbox, assignment/transfer, notes, tags, canned responses
+## Phase 5 — Communication (split: 5A chat + notifications ✅ 2026-11-26 · 5B WhatsApp pending)
+
+### Phase 5A ✅ implemented 2026-11-26 (ADR-034)
+- [x] Web chat widget (pre-chat form, offline e-mail capture, typing, unread badge, reopen), agent inbox with filters/search, assignment/transfer, internal notes, tags, canned responses (“/shortcut”), read state, CRM contact matching/creation
+- [x] Unified inbox (channel-aware; WhatsApp threads land here in 5B)
+- [x] Notification center: in-app bell (admin, portal, site header), live over `/user`, e-mail copies, per-event preferences; LMS and order e-mails routed through it
+- [x] Socket.IO Redis adapter + worker emitter
+- [x] Tests: live chat (scenario 14), notifications/preferences
+
+### Phase 5B — remaining
+- [ ] WhatsApp Cloud API: webhook verify + signature, inbound/outbound, statuses, contact matching/creation, templates sync, 24 h window (scenario 15) — needs Meta credentials (D-07)
 - [ ] Proactive invitations with rules + frequency limits
-- [ ] WhatsApp Cloud API: webhook verify + signature, inbound/outbound, statuses, contact matching/creation, templates sync, 24 h window
-- [ ] Unified inbox
-- [ ] Notification center: templates, preferences, in-app, email, web push, WhatsApp; İYS hook
-- [ ] Tests: live chat, WhatsApp webhook (scenarios 14, 15)
+- [ ] Web push; WhatsApp notification channel; notification templates in the admin; İYS hook
 
 ## Phase 6 — Optimization & hardening
 - [ ] Performance budget (Lighthouse CI), query review, caching

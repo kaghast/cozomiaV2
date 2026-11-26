@@ -62,6 +62,11 @@ model User {
   instructorPrograms     ProgramInstructor[] @relation("InstructorPrograms")
   liveSessionsLed        LiveSession[]       @relation("SessionInstructor")
   announcements          Announcement[]      @relation("AnnouncementAuthor")
+  conversations          Conversation[]      @relation("ConversationUser")
+  conversationsAssigned  Conversation[]      @relation("ConversationAssignee")
+  messagesSent           Message[]           @relation("MessageSender")
+  notifications          Notification[]
+  notificationPrefs      NotificationPreference[]
 
   // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
   @@index([email])
@@ -778,6 +783,7 @@ model Contact {
   consents    ConsentRecord[]
   orders      Order[]
   enrollments Enrollment[]
+  conversations Conversation[]
 
   @@index([email])
   @@index([phone])
@@ -2117,4 +2123,140 @@ model Certificate {
   enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
 
   @@map("certificates")
+}
+
+/* ───────────── Phase 5 — communication (ADR-034) ───────────── */
+
+enum ConversationChannel {
+  WEB_CHAT
+  WHATSAPP
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  CLOSED
+}
+
+enum MessageDirection {
+  /// From the customer.
+  IN
+  /// From staff to the customer.
+  OUT
+  /// Internal staff note, never shown to the customer.
+  NOTE
+  /// System line (assigned, closed …), shown to staff; customer-visible ones are flagged in `meta`.
+  SYSTEM
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+/// One support thread with a visitor/customer (web chat now, WhatsApp in 5B).
+model Conversation {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  channel          ConversationChannel @default(WEB_CHAT)
+  status           ConversationStatus  @default(OPEN)
+  contactId        String?             @map("contact_id") @db.Uuid
+  /// Analytics visitor id when known (no FK: visitor rows exist only with analytics consent).
+  visitorId        String?             @map("visitor_id") @db.Uuid
+  userId           String?             @map("user_id") @db.Uuid
+  assigneeId       String?             @map("assignee_id") @db.Uuid
+  /// SHA-256 of the widget's secret conversation token (anonymous visitors); the token itself lives only in the visitor's cookie.
+  tokenHash        String?             @unique @map("token_hash") @db.VarChar(64)
+  customerName     String?             @map("customer_name") @db.VarChar(120)
+  customerEmail    String?             @map("customer_email") @db.VarChar(254)
+  customerPhone    String?             @map("customer_phone") @db.VarChar(20)
+  startPath        String?             @map("start_path") @db.VarChar(500)
+  tags             String[]            @default([])
+  /// WhatsApp: customer wa_id (5B).
+  externalThreadId String?             @map("external_thread_id") @db.VarChar(64)
+  lastMessageAt    DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  lastInboundAt    DateTime?           @map("last_inbound_at") @db.Timestamptz(3)
+  agentReadAt      DateTime?           @map("agent_read_at") @db.Timestamptz(3)
+  customerReadAt   DateTime?           @map("customer_read_at") @db.Timestamptz(3)
+  closedAt         DateTime?           @map("closed_at") @db.Timestamptz(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(3)
+
+  contact  Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  user     User?     @relation("ConversationUser", fields: [userId], references: [id], onDelete: SetNull)
+  assignee User?     @relation("ConversationAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  messages Message[]
+
+  @@index([status, assigneeId, lastMessageAt(sort: Desc)])
+  @@index([contactId])
+  @@index([userId])
+  @@index([channel, externalThreadId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  direction      MessageDirection
+  senderUserId   String?          @map("sender_user_id") @db.Uuid
+  /// Plain text; rendered as text everywhere (never HTML).
+  body           String
+  status         MessageStatus    @default(SENT)
+  error          String?          @db.VarChar(500)
+  meta           Json?
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?        @relation("MessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model CannedResponse {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  title     String   @db.VarChar(120)
+  /// Typed as "/shortcut" in the composer.
+  shortcut  String   @unique @db.VarChar(40)
+  body      String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("canned_responses")
+}
+
+/// In-app notification inbox (bell). E-mail copies follow `notification_preferences`.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String    @db.VarChar(64)
+  title     String    @db.VarChar(200)
+  body      String?   @db.VarChar(1000)
+  link      String?   @db.VarChar(500)
+  payload   Json?
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+/// Opt-outs per event and channel; a missing row means the event's default.
+model NotificationPreference {
+  userId    String   @map("user_id") @db.Uuid
+  eventKey  String   @map("event_key") @db.VarChar(64)
+  channel   String   @db.VarChar(16)
+  enabled   Boolean
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventKey, channel])
+  @@map("notification_preferences")
 }

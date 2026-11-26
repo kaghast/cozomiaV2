@@ -4,6 +4,7 @@ import { COOKIES, type MeDto } from '@cozomia/shared';
 import { Button } from '@cozomia/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { api } from '@/lib/api/client';
 
 /**
@@ -31,6 +32,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
     if (!me) return <Link href="/giris" className={cls}>Giriş yap</Link>;
     return (
       <>
+        <NotificationBell tone="site" />
         {me.isStaff ? <Link href="/yonetim" className={cls}>Yönetim</Link> : null}
         <Link href="/hesabim" className={cls}>Hesabım</Link>
       </>

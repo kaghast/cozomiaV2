@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
@@ -13,6 +14,7 @@ import { AppModule } from './app.module.js';
 import { type AppConfig } from './config/env.js';
 import { ProblemDetailsFilter } from './common/http/problem.filter.js';
 import { PinoNestLogger } from './common/logging/logger.js';
+import { RedisService } from './common/redis/redis.module.js';
 
 import { API_PREFIX_PATH as API_PREFIX } from './common/storage/paths.js';
 
@@ -50,12 +52,12 @@ export async function createApp(config: AppConfig, logger: Logger): Promise<INes
     origin: config.corsOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['content-type', 'authorization', 'x-csrf-token', 'x-client', 'x-request-id', 'accept-language', 'idempotency-key'],
+    allowedHeaders: ['content-type', 'authorization', 'x-csrf-token', 'x-client', 'x-request-id', 'accept-language', 'idempotency-key', 'x-chat-token'],
     // content-disposition: file name + inline/attachment for authenticated downloads (fetch + blob).
     exposedHeaders: ['x-request-id', 'content-disposition'],
     maxAge: 600,
   });
-  app.useWebSocketAdapter(new CorsIoAdapter(app, config.corsOrigins));
+  app.useWebSocketAdapter(new CorsIoAdapter(app, config.corsOrigins, app.get(RedisService)));
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalFilters(new ProblemDetailsFilter(logger));
   app.enableShutdownHooks();
@@ -82,16 +84,20 @@ class CorsIoAdapter extends IoAdapter {
   constructor(
     app: INestApplication,
     private readonly origins: string[],
+    private readonly redis: RedisService,
   ) {
     super(app);
   }
 
   override createIOServer(port: number | undefined, options?: ServerOptions): Server {
-    return super.createIOServer(port, {
+    const server = super.createIOServer(port, {
       ...(options as ServerOptions),
       cors: { origin: this.origins, credentials: true },
-      // Small payloads only; the agent channel never uploads.
+      // Small payloads only; chat text and events, never uploads.
       maxHttpBufferSize: 64 * 1024,
     } as ServerOptions) as Server;
+    // Redis adapter: rooms and emits span every api replica (chat, inbox, notifications).
+    if (this.redis.client) server.adapter(createAdapter(this.redis.duplicate(), this.redis.duplicate()));
+    return server;
   }
 }

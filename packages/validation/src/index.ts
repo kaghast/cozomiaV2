@@ -9,3 +9,4 @@ export * from './commerce.js';
 export * from './collections.js';
 export * from './lms.js';
 export * from './assessment.js';
+export * from './communication.js';

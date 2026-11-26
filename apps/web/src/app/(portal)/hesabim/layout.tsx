@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LogoutButton } from '@/components/logout-button';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Wordmark } from '@/components/wordmark';
 import { getMe } from '@/lib/api/server';
 
@@ -33,6 +34,7 @@ export default async function PortalLayout({ children }: { children: React.React
                 <Link href="/yonetim">{t('admin')}</Link>
               </Button>
             ) : null}
+            <NotificationBell />
             <span className="hidden text-sm text-muted sm:inline">
               {me.firstName} {me.lastName}
             </span>

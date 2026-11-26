@@ -1,5 +1,7 @@
 import '@/styles/site.css';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { ChatWidget } from '@/components/site/chat-widget';
 import { ConsentBanner, ConsentSettingsLink } from '@/components/site/consent-banner';
 import { EducationSubNav, SiteEffects, SiteHeader } from '@/components/site/site-header';
 import { Wordmark } from '@/components/wordmark';
@@ -107,6 +109,9 @@ export default async function PublicLayout({ children }: { children: React.React
         </div>
       </footer>
       <SiteEffects />
+      <Suspense fallback={null}>
+        <ChatWidget privacyHref={privacyNotice?.path ?? null} />
+      </Suspense>
       {/* Policy links appear only once those pages are published (no dead links). */}
       <ConsentBanner cookiePolicyHref={cookiePolicy?.path ?? null} privacyNoticeHref={privacyNotice?.path ?? null} />
     </div>

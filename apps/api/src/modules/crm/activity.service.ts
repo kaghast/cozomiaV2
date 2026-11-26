@@ -42,6 +42,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   ORDER_REFUNDED: 'İade yapıldı',
   ENROLLED: 'Programa kaydoldu',
   CERTIFICATE_ISSUED: 'Sertifika aldı',
+  CHAT_STARTED: 'Canlı destek görüşmesi başlattı',
   page_view: 'Sayfa görüntüledi',
   cta_click: 'Butona tıkladı',
 };

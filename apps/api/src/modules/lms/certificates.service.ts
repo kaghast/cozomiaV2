@@ -1,3 +1,4 @@
+import { NotificationsService } from '../communication/notifications.service.js';
 import fontkit from '@pdf-lib/fontkit';
 import { Inject, Injectable } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
@@ -5,7 +6,6 @@ import { randomInt } from 'node:crypto';
 import { PDFDocument, rgb } from 'pdf-lib';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { AppException } from '../../common/http/app-exception.js';
-import { MailJobs } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { ActivityService } from '../crm/activity.service.js';
 import { AuditService } from '../system/index.js';
@@ -32,7 +32,7 @@ export class CertificatesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly activity: ActivityService,
-    private readonly mail: MailJobs,
+    private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -113,7 +113,7 @@ export class CertificatesService {
     if (!cert) throw new Error('Could not allocate a certificate serial');
     await this.audit.record({ actorUserId: actorId, action: 'lms.certificate.issue', entityType: 'certificate', entityId: cert.id, after: { enrollmentId, serial: cert.serial, automatic: !actorId } });
     if (e.contactId) await this.activity.record({ contactId: e.contactId, type: 'CERTIFICATE_ISSUED', channel: 'PORTAL', subjectType: 'certificate', subjectId: cert.id, metadata: { program: e.program.title, serial: cert.serial } });
-    await this.mail.queue(certificateMail(e.user.email, name, e.program.title, `${this.config.WEB_ORIGIN}/hesabim/egitimlerim`, this.verifyUrl(cert.serial)));
+    await this.notifications.notify({ userId: e.userId, event: 'CERTIFICATE_ISSUED', title: `Sertifikanız hazır: ${e.program.title}`, body: `Sertifika no: ${cert.serial}`, link: '/hesabim/egitimlerim', mail: certificateMail(e.user.email, name, e.program.title, `${this.config.WEB_ORIGIN}/hesabim/egitimlerim`, this.verifyUrl(cert.serial)) });
     return cert;
   }
 

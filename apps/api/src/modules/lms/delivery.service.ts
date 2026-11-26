@@ -1,3 +1,4 @@
+import { NotificationsService } from '../communication/notifications.service.js';
 import { type LiveSessionInput } from '@cozomia/validation';
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { type Logger } from 'pino';
@@ -5,7 +6,6 @@ import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { AppException } from '../../common/http/app-exception.js';
 import { JobsService } from '../../common/jobs/jobs.service.js';
 import { LOGGER } from '../../common/logging/logger.js';
-import { MailJobs } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { dataKey, decryptField, encryptField } from '../../common/security/crypto.js';
 import { ContactsService } from '../crm/contacts.service.js';
@@ -25,7 +25,7 @@ export class DeliveryService {
     private readonly prisma: PrismaService,
     private readonly access: LmsAccess,
     private readonly audit: AuditService,
-    private readonly mail: MailJobs,
+    private readonly notifications: NotificationsService,
     private readonly contacts: ContactsService,
     private readonly activity: ActivityService,
     private readonly certificates: CertificatesService,
@@ -75,8 +75,8 @@ export class DeliveryService {
     });
     await this.audit.record({ actorUserId: actorId, action: moved ? 'lms.session.reschedule' : 'lms.session.update', entityType: 'live_session', entityId: id, before: { startsAt: before.startsAt }, after: { startsAt: input.startsAt } });
     if (moved && input.startsAt > new Date()) {
-      for (const to of await this.learnerEmails(s.cohortId)) {
-        await this.mail.queue(sessionChangedMail(to, { title: s.title, program: before.cohort.program.title, startsAt: s.startsAt, previousStartsAt: before.startsAt }, this.calendarLink));
+      for (const l of await this.cohortRecipients(s.cohortId)) {
+        await this.notifications.notify({ userId: l.id, event: 'LMS_SESSION', title: `Ders saati değişti: ${s.title}`, body: before.cohort.program.title, link: '/hesabim/takvim', mail: sessionChangedMail(l.email, { title: s.title, program: before.cohort.program.title, startsAt: s.startsAt, previousStartsAt: before.startsAt }, this.calendarLink) });
       }
     }
     return s;
@@ -89,7 +89,8 @@ export class DeliveryService {
     const updated = await this.prisma.liveSession.update({ where: { id }, data: { status: 'CANCELLED', cancelReason: reason } });
     await this.audit.record({ actorUserId: actorId, action: 'lms.session.cancel', entityType: 'live_session', entityId: id, after: { reason } });
     if (s.startsAt > new Date()) {
-      for (const to of await this.learnerEmails(s.cohortId)) await this.mail.queue(sessionCancelledMail(to, { title: s.title, program: s.cohort.program.title, startsAt: s.startsAt, reason }, this.calendarLink));
+      for (const l of await this.cohortRecipients(s.cohortId))
+        await this.notifications.notify({ userId: l.id, event: 'LMS_SESSION', title: `Ders iptal edildi: ${s.title}`, body: reason, link: '/hesabim/takvim', mail: sessionCancelledMail(l.email, { title: s.title, program: s.cohort.program.title, startsAt: s.startsAt, reason }, this.calendarLink) });
     }
     return updated;
   }
@@ -145,8 +146,10 @@ export class DeliveryService {
     const a = await this.prisma.announcement.create({ data: { programId, cohortId: input.cohortId ?? null, title: input.title, body: input.body, authorId: actorId } });
     await this.audit.record({ actorUserId: actorId, action: 'lms.announcement.create', entityType: 'announcement', entityId: a.id });
     if (input.notify) {
-      const emails = await this.prisma.enrollment.findMany({ where: { programId, status: { in: ['ACTIVE', 'COMPLETED'] }, ...(input.cohortId ? { cohortId: input.cohortId } : {}) }, select: { user: { select: { email: true } } } });
-      for (const e of new Set(emails.map((x) => x.user.email))) await this.mail.queue(announcementMail(e, { title: a.title, body: a.body, program: program.title }, `${this.config.WEB_ORIGIN}/hesabim`));
+      const rows = await this.prisma.enrollment.findMany({ where: { programId, status: { in: ['ACTIVE', 'COMPLETED'] }, ...(input.cohortId ? { cohortId: input.cohortId } : {}) }, select: { user: { select: { id: true, email: true } } } });
+      const users = new Map(rows.map((x) => [x.user.id, x.user.email]));
+      for (const [userId, email] of users)
+        await this.notifications.notify({ userId, event: 'LMS_ANNOUNCEMENT', title: `${program.title}: ${a.title}`, body: a.body.slice(0, 300), link: `/hesabim/egitimlerim/${programId}`, mail: announcementMail(email, { title: a.title, body: a.body, program: program.title }, `${this.config.WEB_ORIGIN}/hesabim`) });
     }
     return a;
   }
@@ -231,8 +234,8 @@ export class DeliveryService {
         }
         const claimed = await this.prisma.liveSession.updateMany({ where: { id: s.id, [field]: null }, data: { [field]: now } });
         if (!claimed.count) continue; // another process got it
-        for (const to of await this.learnerEmails(s.cohortId)) {
-          await this.mail.queue(sessionReminderMail(to, { title: s.title, program: s.cohort.program.title, startsAt: s.startsAt }, hours, this.calendarLink));
+        for (const l of await this.cohortRecipients(s.cohortId)) {
+          await this.notifications.notify({ userId: l.id, event: 'LMS_SESSION', title: hours === 24 ? `Yarın canlı dersiniz var: ${s.title}` : `Canlı dersiniz 1 saat sonra: ${s.title}`, body: s.cohort.program.title, link: '/hesabim/takvim', mail: sessionReminderMail(l.email, { title: s.title, program: s.cohort.program.title, startsAt: s.startsAt }, hours, this.calendarLink) });
           sent++;
         }
       }
@@ -242,10 +245,10 @@ export class DeliveryService {
 
   /* ───────────── helpers ───────────── */
 
-  private async learnerEmails(cohortId: string): Promise<string[]> {
+  private async cohortRecipients(cohortId: string): Promise<{ id: string; email: string }[]> {
     // Learners who finished the lessons (COMPLETED) still belong to the cohort and its live sessions.
-    const rows = await this.prisma.enrollment.findMany({ where: { cohortId, status: { in: ['ACTIVE', 'COMPLETED'] } }, select: { user: { select: { email: true } } } });
-    return [...new Set(rows.map((r) => r.user.email))];
+    const rows = await this.prisma.enrollment.findMany({ where: { cohortId, status: { in: ['ACTIVE', 'COMPLETED'] } }, select: { user: { select: { id: true, email: true } } } });
+    return [...new Map(rows.map((r) => [r.user.id, r.user])).values()];
   }
 
   private async assertCohort(programId: string, cohortId: string, lessonId?: string | null) {

@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { AdminNav, type NavItem } from '@/components/admin/admin-nav';
 import { GlobalSearch } from '@/components/admin/global-search';
 import { LogoutButton } from '@/components/logout-button';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Wordmark } from '@/components/wordmark';
 import { can, getMe } from '@/lib/api/server';
 
@@ -39,6 +40,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/yonetim/menuler', label: 'Menüler', group: 'İçerik', show: can(me, 'content.read') },
     { href: '/yonetim/yonlendirmeler', label: 'Yönlendirmeler', group: 'İçerik', show: can(me, 'seo.manage') },
     { href: '/yonetim/site-ayarlari', label: 'Site ayarları', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/gelen-kutusu', label: 'Gelen kutusu', group: 'İletişim', show: can(me, 'chat.handle') },
+    { href: '/yonetim/gelen-kutusu/ayarlar', label: 'Canlı destek ayarları', group: 'İletişim', show: can(me, 'chat.manage') },
     { href: '/yonetim/kisiler', label: 'Kişiler', group: 'CRM', show: can(me, 'crm.read') },
     { href: '/yonetim/kurumlar', label: 'Kurumlar', group: 'CRM', show: can(me, 'crm.read') },
     { href: '/yonetim/firsatlar', label: 'Fırsatlar', group: 'CRM', show: can(me, 'crm.read') },
@@ -73,6 +76,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="mr-auto flex-1">
             <GlobalSearch />
           </div>
+          <NotificationBell />
           <Button asChild variant="ghost" size="sm">
             <Link href="/">{t('common.backToSite')}</Link>
           </Button>

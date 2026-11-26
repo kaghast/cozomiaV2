@@ -1,9 +1,9 @@
+import { NotificationsService } from '../communication/notifications.service.js';
 import { type AssignmentInput } from '@cozomia/validation';
 import { Inject, Injectable } from '@nestjs/common';
 import { type Prisma } from '@cozomia/database';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { AppException } from '../../common/http/app-exception.js';
-import { MailJobs } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { StorageService } from '../../common/storage/storage.service.js';
 import { type AuthUser } from '../identity/index.js';
@@ -24,7 +24,7 @@ export class AssignmentsService {
     private readonly learner: LearnerService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
-    private readonly mail: MailJobs,
+    private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -93,9 +93,15 @@ export class AssignmentsService {
     // A passed (or simply graded, when no pass mark) assignment completes its lesson.
     const passed = input.status === 'GRADED' && (s.assignment.passScore === null || (input.score ?? 0) >= s.assignment.passScore);
     if (passed) await this.learner.markCompleted(s.enrollmentId, s.assignment.lesson.id);
-    await this.mail.queue(
-      gradedMail(s.enrollment.user.email, { title: s.assignment.title, program: s.assignment.lesson.module.program.title, status: input.status, score: input.score ?? null, maxScore: s.assignment.maxScore }, `${this.config.WEB_ORIGIN}/hesabim/egitimlerim/${programId}/${s.assignment.lesson.id}`),
-    );
+    const lessonPath = `/hesabim/egitimlerim/${programId}/${s.assignment.lesson.id}`;
+    await this.notifications.notify({
+      userId: s.enrollment.userId,
+      event: 'LMS_GRADED',
+      title: input.status === 'GRADED' ? `Ödeviniz değerlendirildi: ${s.assignment.title}` : `Ödeviniz düzeltme için geri gönderildi: ${s.assignment.title}`,
+      body: input.status === 'GRADED' && input.score != null ? `Puan: ${input.score}/${s.assignment.maxScore}` : (input.feedback ?? null),
+      link: lessonPath,
+      mail: gradedMail(s.enrollment.user.email, { title: s.assignment.title, program: s.assignment.lesson.module.program.title, status: input.status, score: input.score ?? null, maxScore: s.assignment.maxScore }, `${this.config.WEB_ORIGIN}${lessonPath}`),
+    });
     return updated;
   }
 
