@@ -16,6 +16,8 @@ export const chatStartSchema = z.object({
   path: z.string().trim().max(500).startsWith('/').optional(),
   /** Analytics visitor id, sent only when the visitor accepted analytics. */
   visitorId: uuidSchema.optional(),
+  /** Proactive invitation the visitor answered (5B). */
+  invitationId: uuidSchema.optional(),
 });
 export type ChatStartInput = z.input<typeof chatStartSchema>;
 
@@ -79,12 +81,13 @@ export type ChatSettings = z.output<typeof chatSettingsSchema>;
 
 /* ───────────── notifications ───────────── */
 
-export const NOTIFICATION_CHANNELS = ['IN_APP', 'EMAIL'] as const;
+export const NOTIFICATION_CHANNELS = ['IN_APP', 'EMAIL', 'PUSH'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 
 /**
  * Notification events. `email` = whether an e-mail copy exists; `locked` = channels that cannot be
- * turned off (security / contractual messages); `staff` = shown only to staff.
+ * turned off (security / contractual messages); `staff` = shown only to staff. Every event can also
+ * go out as a web push to the user's subscribed browsers (PUSH, on by default once subscribed).
  */
 export const NOTIFICATION_EVENTS = {
   ORDER_PAID: { label: 'Sipariş ve ödeme onayları', email: true, locked: ['EMAIL'], staff: false },
@@ -106,6 +109,14 @@ export const notificationPreferencesSchema = z.object({
 });
 export type NotificationPreferencesInput = z.input<typeof notificationPreferencesSchema>;
 
+/** Browser PushSubscription.toJSON() (5B). */
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(1000),
+  keys: z.object({ p256dh: z.string().min(16).max(200), auth: z.string().min(8).max(100) }),
+});
+export type PushSubscriptionInput = z.input<typeof pushSubscriptionSchema>;
+export const pushUnsubscribeSchema = z.object({ endpoint: z.string().max(1000) });
+
 export const notificationListQuerySchema = z.object({
   unread: z
     .enum(['true', 'false'])
@@ -115,3 +126,81 @@ export const notificationListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
+
+/* ───────────── proactive invitations (5B) ───────────── */
+
+const pagePattern = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^\/[^\s]*$/, 'Sayfa deseni "/" ile başlamalı, boşluk içermemeli (ör. /egitimler/*).');
+
+export const invitationRuleSchema = z.object({
+  name: z.string().trim().min(1, 'Ad gerekli.').max(120),
+  isActive: z.boolean().default(true),
+  delaySeconds: z.coerce.number().int().min(5).max(600).default(20),
+  pagePatterns: z.array(pagePattern).max(20).default([]),
+  minPageViews: z.coerce.number().int().min(1).max(50).default(1),
+  returningOnly: z.boolean().default(false),
+  message: z.string().trim().min(1, 'Davet metni gerekli.').max(300),
+  maxPerDay: z.coerce.number().int().min(1).max(10).default(1),
+  cooldownHours: z.coerce.number().int().min(0).max(168).default(24),
+  sortOrder: z.coerce.number().int().min(0).max(1000).default(0),
+});
+export type InvitationRuleInput = z.input<typeof invitationRuleSchema>;
+
+/** The widget asks whether a rule may invite this visitor now. */
+export const invitationClaimSchema = z.object({
+  visitorId: uuidSchema,
+  ruleId: uuidSchema,
+  path: z.string().trim().max(500).startsWith('/'),
+  pageViews: z.coerce.number().int().min(0).max(10_000).default(1),
+});
+export const invitationRespondSchema = z.object({ visitorId: uuidSchema, action: z.enum(['ACCEPTED', 'DISMISSED']) });
+/** An agent invites a visitor from the live visitors screen. */
+export const manualInvitationSchema = z.object({ visitorId: uuidSchema, message: z.string().trim().min(1).max(300) });
+
+/** "/egitimler/*" → prefix match, "/iletisim" → exact (trailing slash ignored), empty list → every page. */
+export function pathMatches(patterns: readonly string[], path: string): boolean {
+  if (!patterns.length) return true;
+  const clean = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
+  const target = clean(path.split(/[?#]/)[0] ?? '/');
+  return patterns.some((raw) => {
+    const p = clean(raw.trim());
+    if (p.endsWith('*')) return target.startsWith(p.slice(0, -1));
+    return target === p;
+  });
+}
+
+/* ───────────── WhatsApp (5B) ───────────── */
+
+/** Customer-service window: free-form replies only within 24 h of the customer's last message. */
+export const WHATSAPP_WINDOW_MS = 24 * 3600_000;
+
+export const whatsappTemplateSendSchema = z.object({
+  templateId: uuidSchema,
+  params: z.array(z.string().trim().min(1, 'Şablon değişkenleri boş olamaz.').max(500)).max(20).default([]),
+});
+export type WhatsappTemplateSendInput = z.input<typeof whatsappTemplateSendSchema>;
+
+/** Start a WhatsApp conversation with a CRM contact (business-initiated: template only). */
+export const whatsappStartSchema = whatsappTemplateSendSchema.extend({ contactId: uuidSchema });
+
+/** "{{1}}" placeholders filled in order. */
+export function renderTemplate(body: string, params: readonly string[]): string {
+  return body.replace(/\{\{(\d+)\}\}/g, (m, n: string) => params[Number(n) - 1] ?? m);
+}
+
+/**
+ * Turkish/E.164 phone → WhatsApp id (digits with country code, no "+"): "0532 123 45 67",
+ * "+90 532…", "5321234567" → "905321234567". Returns null when it can't be a mobile number.
+ */
+export function toWaId(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  let d = phone.replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = `90${d.slice(1)}`;
+  else if (d.length === 10 && d.startsWith('5')) d = `90${d}`;
+  return d.length >= 10 && d.length <= 15 ? d : null;
+}

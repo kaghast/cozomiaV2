@@ -13,7 +13,7 @@ export default async function Page() {
   return (
     <>
       <PageHeader title="Canlı ziyaretçiler" />
-      <LiveVisitors />
+      <LiveVisitors canInvite={can(me, 'chat.handle')} />
     </>
   );
 }

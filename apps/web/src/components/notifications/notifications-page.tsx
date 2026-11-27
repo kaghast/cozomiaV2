@@ -7,10 +7,13 @@ import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { ago, type NotificationItem } from './notification-bell';
 
+type Channel = 'IN_APP' | 'EMAIL' | 'PUSH';
+const CHANNEL_LABEL: Record<Channel, string> = { IN_APP: 'uygulama içi', EMAIL: 'e-posta', PUSH: 'anlık' };
+
 interface Pref {
   eventKey: string;
   label: string;
-  channels: { channel: 'IN_APP' | 'EMAIL'; locked: boolean; enabled: boolean }[];
+  channels: { channel: Channel; locked: boolean; enabled: boolean }[];
 }
 
 export function NotificationList() {
@@ -89,7 +92,7 @@ export function NotificationPreferences() {
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
-  const toggle = async (eventKey: string, channel: 'IN_APP' | 'EMAIL', enabled: boolean) => {
+  const toggle = async (eventKey: string, channel: Channel, enabled: boolean) => {
     setSaved(false);
     setError(null);
     setPrefs((p) => p?.map((x) => (x.eventKey === eventKey ? { ...x, channels: x.channels.map((c) => (c.channel === channel ? { ...c, enabled } : c)) } : x)) ?? p);
@@ -127,6 +130,9 @@ export function NotificationPreferences() {
               <th scope="col" className="w-28 px-4 py-2.5 text-center font-medium">
                 E-posta
               </th>
+              <th scope="col" className="w-28 px-4 py-2.5 text-center font-medium">
+                Anlık
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -135,13 +141,13 @@ export function NotificationPreferences() {
                 <th scope="row" className="px-4 py-3 text-left font-normal">
                   {p.label}
                 </th>
-                {(['IN_APP', 'EMAIL'] as const).map((ch) => {
+                {(['IN_APP', 'EMAIL', 'PUSH'] as const).map((ch) => {
                   const c = p.channels.find((x) => x.channel === ch);
                   return (
                     <td key={ch} className="px-4 py-3 text-center">
                       {c ? (
                         <Checkbox
-                          aria-label={`${p.label} — ${ch === 'EMAIL' ? 'e-posta' : 'uygulama içi'}`}
+                          aria-label={`${p.label} — ${CHANNEL_LABEL[ch]}`}
                           checked={c.enabled}
                           disabled={c.locked}
                           title={c.locked ? 'Bu bildirim kapatılamaz.' : undefined}

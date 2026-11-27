@@ -1,13 +1,14 @@
 # Development Status
 
-Last updated: 2026-11-25
+Last updated: 2026-11-27
 
 ## Current stage
 
 **Phase 4 — LMS (4A delivery + 4B assessment): implemented and verified locally** (2026-11-26), on branch `phase-4-lms` (4A + 4B uncommitted). Branches are stacked: `phase-2-crm-analytics` → `phase-3-commerce` → `phase-1b-cms` → `phase-4-lms`; none is merged into `main` and the repository has no git remote.
 **Site design (ADR-033):** public site restyled from `_html/` — brand tokens, logo, sticky primary nav, CMS-managed header buttons and education (secondary) menu, section blocks (method, steps, bento cards, marquee, programme spotlight), programme landing pages with section subnav (uncommitted).
 **Phase 5A — live chat, unified inbox, notification center (ADR-034): implemented and verified locally** (2026-11-26) on branch `phase-5-communication` (uncommitted; stacked on `phase-4-lms`).
-Next: Phase 5B (WhatsApp Cloud API — needs Meta credentials D-07; proactive invitations; web push; İYS hook). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
+**Phase 5B — WhatsApp Cloud API, proactive invitations, web push, İYS hook (ADR-035): implemented and verified locally** (2026-11-27) on branch `phase-5b-communication` (uncommitted; stacked on `phase-5-communication`). WhatsApp and İYS run against local adapters; live runs need Meta (D-07) and İYS (D-14) access — see DEPLOYMENT.md §7b–7c.
+Next: Phase 6 (optimization & hardening). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
 ## Verified
@@ -15,7 +16,8 @@ Still not done: first deploy to a real Coolify server.
 | Check | Result |
 |---|---|
 | `build`, `typecheck`, `lint` (all packages) | ✅ |
-| Tests | ✅ 123 passing — API 103 (incl. 9 live chat / notification tests, incl. 6 assessment/assignment/certificate tests + 4 scoring unit tests, 6 LMS scenario tests, 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 17, shared 3 |
+| Tests | ✅ 138 passing — API 118 (incl. 15 Phase 5B tests: WhatsApp scenario 15, invitations, web push, İYS; 9 live chat / notification tests, incl. 6 assessment/assignment/certificate tests + 4 scoring unit tests, 6 LMS scenario tests, 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 17, shared 3 |
+| Phase 5B in the browser | ✅ signed inbound WhatsApp webhook → thread appears live in the inbox with the WhatsApp label → agent reply delivered by the fake adapter with live status; templates synced and listed with approval state; İYS sweep reported 2 consents; invitation rule created → consented visitor on `/egitimler` gets the invitation after the delay; agent invites a visitor from the live list → shown instantly with the agent's name → accepting opens a new chat starting with the invitation, assigned to that agent; notifications page shows the push card (blocked in the embedded browser) and the “Anlık” column. Found and fixed: delivery status arriving before the message, invitations blocked for visitors with a closed chat, re-invite button hidden after an answered invitation |
 | Phase 4B in the browser | ✅ template created in the question builder → published as the program's pre-test → learner takes it (autosave, submit) → result 100 % with the correct answer revealed; certificate rule switched on → the qualifying learner gets a certificate automatically; PDF renders correctly (Turkish letters, serial, verification link); public `/sertifika/{serial}` shows it as valid |
 | Phase 4A in the browser | ✅ admin adds a module and lesson, writes content, publishes, uploads a PDF (stored privately); plans a live session 10 min ahead → learner dashboard shows it with "Derse katıl" (inside the 30-min window); program view with lock state and a staff-only draft label; lesson player with join button, content and material; PDF download 200 for the learner / 401 without a session; "Dersi tamamladım" → progress 100 %; no CSP violations. Found and fixed: download file names were hidden by CORS (`content-disposition` now exposed) |
 | Phase 1B in the browser | ✅ admin creates a published project (Turkish title → slug) → `/projeler/…` renders; generated OG card shows Turkish letters correctly; two images dropped on the media library upload in parallel with progress; focal point set by clicking, crop previews follow, saved; page blocks reorder by drag-and-drop; new "Koleksiyon listesi" block in the picker; login, admin and public pages run under the new CSP without violations |
@@ -25,7 +27,7 @@ Still not done: first deploy to a real Coolify server.
 | Docker images / Coolify deploy | ⚠️ not run (no Docker on this machine) |
 | Worker + real Redis | ⚠️ not run (inline jobs; reconciler runs in the api process locally) |
 
-Critical scenarios covered: 1–14, 16, 17, 18 (15, WhatsApp, comes with Phase 5B).
+Critical scenarios covered: 1–18 (15 against the local WhatsApp adapter; not yet against Meta).
 
 Bugs found and fixed during Phase 3 (pre-existing): every timestamp was stored shifted by the DB session time zone (local Postgres runs Europe/Istanbul; now pinned to UTC — **local dev data written before this fix is off by 3 hours**); the outbox dispatcher's 5 s transaction timeout was too short for batches with handlers (now 60 s, batch 20).
 
@@ -89,5 +91,8 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D37 | Certificate PDFs use a provisional font and layout (Geist, OFL) | brand typeface/design with the brand assets; consider storing issued PDFs |
 | D38 | Report screens query live tables (no materialized views yet, DATABASE §13) | add views if reports slow down |
 | D39 | No conversation participants table; read state lives on the conversation | add if multi-agent watchers are needed |
-| D40 | Notification templates live in code (no admin editor yet); no delivery log table | 5B with web push / WhatsApp channels |
+| D40 | Notification templates live in code (no admin editor yet); no delivery log table; WhatsApp is not a notification channel yet | needs approved Meta templates per event |
 | D41 | Chat attachments not supported (text only) | add with media scanning |
+| D42 | WhatsApp media is referenced (id + caption), not downloaded; agents can't send media | add with media scanning (D41) |
+| D43 | One WhatsApp number per installation, credentials in env (no `whatsapp_accounts` / `integration_secrets`) | add tables if several numbers are needed |
+| D44 | İYS source mappings (ADMIN, WHATSAPP) and WhatsApp-as-MESAJ need legal confirmation; consents changed directly in İYS are not pulled back | legal review (R-05); pull sync later |

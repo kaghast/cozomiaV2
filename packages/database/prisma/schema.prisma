@@ -67,6 +67,8 @@ model User {
   messagesSent           Message[]           @relation("MessageSender")
   notifications          Notification[]
   notificationPrefs      NotificationPreference[]
+  pushSubscriptions      PushSubscription[]
+  invitationsSent        ChatInvitation[]    @relation("InvitationSender")
 
   // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
   @@index([email])
@@ -2207,6 +2209,8 @@ model Message {
   status         MessageStatus    @default(SENT)
   error          String?          @db.VarChar(500)
   meta           Json?
+  /// Provider message id (WhatsApp `wamid…`); unique, so a redelivered webhook is ignored.
+  externalId     String?          @unique @map("external_id") @db.VarChar(128)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -2259,4 +2263,112 @@ model NotificationPreference {
 
   @@id([userId, eventKey, channel])
   @@map("notification_preferences")
+}
+
+/* ───────────── Phase 5B (ADR-035) ───────────── */
+
+enum InvitationStatus {
+  SENT
+  ACCEPTED
+  DISMISSED
+  EXPIRED
+}
+
+/// Proactive chat invitation rule: shown on matching pages after a delay, with frequency limits.
+model ChatInvitationRule {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String   @db.VarChar(120)
+  isActive      Boolean  @default(true) @map("is_active")
+  delaySeconds  Int      @default(20) @map("delay_seconds")
+  /// "/egitimler/*" style patterns; empty = every public page.
+  pagePatterns  String[] @default([]) @map("page_patterns")
+  minPageViews  Int      @default(1) @map("min_page_views")
+  returningOnly Boolean  @default(false) @map("returning_only")
+  message       String   @db.VarChar(300)
+  /// Invitations from this rule per visitor per 24 h.
+  maxPerDay     Int      @default(1) @map("max_per_day")
+  /// No invitation (from any rule) to a visitor within this many hours of the previous one.
+  cooldownHours Int      @default(24) @map("cooldown_hours")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  invitations ChatInvitation[]
+
+  @@map("chat_invitation_rules")
+}
+
+model ChatInvitation {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  ruleId         String?          @map("rule_id") @db.Uuid
+  /// Analytics visitor id (invitations exist only for visitors who accepted analytics).
+  visitorId      String           @map("visitor_id") @db.Uuid
+  sentById       String?          @map("sent_by_id") @db.Uuid
+  message        String           @db.VarChar(300)
+  path           String?          @db.VarChar(500)
+  status         InvitationStatus @default(SENT)
+  conversationId String?          @map("conversation_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  respondedAt    DateTime?        @map("responded_at") @db.Timestamptz(3)
+
+  rule   ChatInvitationRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  sentBy User?               @relation("InvitationSender", fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([visitorId, createdAt(sort: Desc)])
+  @@index([ruleId, createdAt])
+  @@map("chat_invitations")
+}
+
+/// Approved message templates synced from the WhatsApp Business Account.
+model WhatsappTemplate {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  externalId String?  @map("external_id") @db.VarChar(64)
+  name       String   @db.VarChar(512)
+  language   String   @db.VarChar(16)
+  /// MARKETING / UTILITY / AUTHENTICATION
+  category   String   @db.VarChar(32)
+  /// APPROVED / PENDING / REJECTED / PAUSED / DISABLED
+  status     String   @db.VarChar(32)
+  /// BODY component text with {{1}}… placeholders.
+  body       String
+  paramCount Int      @default(0) @map("param_count")
+  components Json
+  syncedAt   DateTime @default(now()) @map("synced_at") @db.Timestamptz(3)
+
+  @@unique([name, language])
+  @@map("whatsapp_templates")
+}
+
+/// Browser push subscription (one per browser profile / device).
+model PushSubscription {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  endpoint   String    @unique @db.VarChar(1000)
+  p256dh     String    @db.VarChar(200)
+  auth       String    @db.VarChar(100)
+  userAgent  String?   @map("user_agent") @db.VarChar(120)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// İYS (İleti Yönetim Sistemi) registration state of a communication consent record.
+model IysSync {
+  consentRecordId String    @id @map("consent_record_id") @db.Uuid
+  /// EPOSTA / MESAJ / ARAMA
+  type            String    @db.VarChar(10)
+  /// PENDING / SENT / FAILED / SKIPPED
+  status          String    @default("PENDING") @db.VarChar(10)
+  attempts        Int       @default(0)
+  transactionId   String?   @map("transaction_id") @db.VarChar(100)
+  error           String?   @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  syncedAt        DateTime? @map("synced_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("iys_syncs")
 }

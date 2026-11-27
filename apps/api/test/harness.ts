@@ -3,6 +3,7 @@ import { createPrismaClient } from '@cozomia/database';
 import { seed } from '@cozomia/database/seed';
 import { type INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import webpush from 'web-push';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config/env.js';
 import { JobsService } from '../src/common/jobs/jobs.service.js';
@@ -12,6 +13,9 @@ import { PrismaService } from '../src/common/prisma/prisma.service.js';
 import { PasswordService } from '../src/modules/identity/password.service.js';
 
 export const PASSWORD = 'güvenliParola2026';
+export const WA_APP_SECRET = 'test-whatsapp-app-secret';
+export const WA_VERIFY_TOKEN = 'test-verify-token';
+export const WA_PHONE_ID = '1000000001';
 
 export interface Harness {
   app: INestApplication;
@@ -27,13 +31,14 @@ export async function createHarness(): Promise<Harness> {
   const url = process.env.TEST_DATABASE_URL!;
   const db = createPrismaClient({ url, max: 2 });
   await db.$executeRawUnsafe(
-    `TRUNCATE users, roles, permissions, sessions, verification_tokens, outbox_events, background_job_logs, settings, pages, page_translations, page_blocks, posts, post_translations, taxonomies, media, media_variants, navigation_menus, navigation_items, redirects, form_definitions, form_submissions, companies, contacts, customer_tags, contact_tags, crm_notes, crm_tasks, pipelines, pipeline_stages, leads, lead_stage_history, crm_activities, visitors, visitor_sessions, analytics_events, collection_items, media_folders, programs, course_modules, lessons, lesson_prerequisites, lesson_materials, lesson_progress, live_sessions, attendances, announcements, program_instructors, assignments, submissions, assessment_templates, assessment_questions, assessment_options, assessments, assessment_attempts, assessment_answers, program_cohorts, products, prices, coupons, carts, cart_items, orders, order_items, payments, payment_attempts, refunds, refund_items, checkout_recovery_actions, enrollments, conversations, messages, canned_responses, notifications, notification_preferences RESTART IDENTITY CASCADE`,
+    `TRUNCATE users, roles, permissions, sessions, verification_tokens, outbox_events, background_job_logs, settings, pages, page_translations, page_blocks, posts, post_translations, taxonomies, media, media_variants, navigation_menus, navigation_items, redirects, form_definitions, form_submissions, companies, contacts, customer_tags, contact_tags, crm_notes, crm_tasks, pipelines, pipeline_stages, leads, lead_stage_history, crm_activities, visitors, visitor_sessions, analytics_events, collection_items, media_folders, programs, course_modules, lessons, lesson_prerequisites, lesson_materials, lesson_progress, live_sessions, attendances, announcements, program_instructors, assignments, submissions, assessment_templates, assessment_questions, assessment_options, assessments, assessment_attempts, assessment_answers, program_cohorts, products, prices, coupons, carts, cart_items, orders, order_items, payments, payment_attempts, refunds, refund_items, checkout_recovery_actions, enrollments, conversations, messages, canned_responses, notifications, notification_preferences, chat_invitation_rules, chat_invitations, whatsapp_templates, push_subscriptions, iys_syncs RESTART IDENTITY CASCADE`,
   );
   // audit_logs / consent_records are append-only (triggers); TRUNCATE bypasses row triggers.
   await db.$executeRawUnsafe(`TRUNCATE audit_logs, consent_records, content_revisions, payment_events, certificates`);
   await seed(db);
   await db.$disconnect();
 
+  const vapid = webpush.generateVAPIDKeys();
   const config = loadConfig({
     APP_ENV: 'test',
     NODE_ENV: 'test',
@@ -46,6 +51,13 @@ export async function createHarness(): Promise<Harness> {
     LOG_LEVEL: 'fatal',
     WEB_ORIGIN: 'http://localhost:3000',
     STORAGE_LOCAL_DIR: process.env.TEST_STORAGE_DIR ?? '../../.local/test-storage',
+    WHATSAPP_PROVIDER: 'fake',
+    WHATSAPP_APP_SECRET: WA_APP_SECRET,
+    WHATSAPP_VERIFY_TOKEN: WA_VERIFY_TOKEN,
+    WHATSAPP_PHONE_NUMBER_ID: WA_PHONE_ID,
+    IYS_PROVIDER: 'fake',
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_KEY: vapid.privateKey,
   });
   const app = await createApp(config, createLogger((process.env.TEST_LOG_LEVEL as 'fatal') ?? 'fatal'));
   await app.init();

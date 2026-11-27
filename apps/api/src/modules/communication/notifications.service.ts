@@ -4,6 +4,7 @@ import { type Logger } from 'pino';
 import { LOGGER } from '../../common/logging/logger.js';
 import { MailJobs, type MailMessage } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { PushService } from './push.service.js';
 import { RealtimeService, rooms } from './realtime.service.js';
 
 export interface NotifyInput {
@@ -29,6 +30,7 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly mail: MailJobs,
     private readonly realtime: RealtimeService,
+    private readonly push: PushService,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -43,6 +45,7 @@ export class NotificationsService {
         this.realtime.emit('/user', rooms.user(input.userId), 'notification:new', { notification: view(n), unread });
       }
       if (input.mail && prefs.EMAIL) await this.mail.queue(input.mail);
+      if (prefs.PUSH) await this.push.queue(input.userId, { title: input.title, body: input.body ?? null, url: input.link ?? null });
     } catch (err) {
       this.logger.warn({ err, event: input.event }, 'Notification failed');
     }
@@ -57,7 +60,7 @@ export class NotificationsService {
     const def = NOTIFICATION_EVENTS[event];
     const rows = await this.prisma.notificationPreference.findMany({ where: { userId, eventKey: event } });
     const pref = (c: NotificationChannel) => (def.locked as readonly string[]).includes(c) || (rows.find((r) => r.channel === c)?.enabled ?? true);
-    return { IN_APP: pref('IN_APP'), EMAIL: def.email && pref('EMAIL') };
+    return { IN_APP: pref('IN_APP'), EMAIL: def.email && pref('EMAIL'), PUSH: pref('PUSH') };
   }
 
   /* ───────────── inbox ───────────── */
@@ -91,7 +94,7 @@ export class NotificationsService {
       return {
         eventKey: key,
         label: def.label,
-        channels: NOTIFICATION_CHANNELS.filter((c) => c === 'IN_APP' || def.email).map((channel) => ({
+        channels: NOTIFICATION_CHANNELS.filter((c) => c !== 'EMAIL' || def.email).map((channel) => ({
           channel,
           locked: (def.locked as readonly string[]).includes(channel),
           enabled: (def.locked as readonly string[]).includes(channel) || (rows.find((r) => r.eventKey === key && r.channel === channel)?.enabled ?? true),

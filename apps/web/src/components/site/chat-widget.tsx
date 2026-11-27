@@ -1,6 +1,7 @@
 'use client';
 
 import { COOKIES } from '@cozomia/shared';
+import { pathMatches } from '@cozomia/validation';
 import { MessageCircle, X } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +9,7 @@ import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { useRealtime } from '@/lib/realtime';
 import { hasAnalyticsConsent } from './consent-banner';
-import { VISITOR_COOKIE } from './consent-events';
+import { CONSENT_CHANGED_EVENT, VISITOR_COOKIE } from './consent-events';
 import { Icon } from './icon';
 
 interface Status {
@@ -18,7 +19,14 @@ interface Status {
   greeting: string;
   offlineMessage: string;
   requireEmail: boolean;
+  invitationRules: { id: string; delaySeconds: number; pagePatterns: string[]; minPageViews: number }[];
 }
+interface Invitation {
+  id: string;
+  message: string;
+  agent: string | null;
+}
+const PAGE_VIEWS_KEY = 'cz_chat_pv';
 interface ChatMessage {
   id: string;
   from: 'customer' | 'agent' | 'system';
@@ -42,6 +50,12 @@ const cookie = (name: string) =>
         .split('; ')
         .find((c) => c.startsWith(`${name}=`))
         ?.slice(name.length + 1);
+
+/** Analytics visitor id, only with analytics consent (invitations are for consented visitors only). */
+const consentedVisitorId = () => {
+  const id = hasAnalyticsConsent() ? cookie(VISITOR_COOKIE) : undefined;
+  return id && /^[0-9a-f-]{36}$/.test(id) ? id : null;
+};
 
 /**
  * Live-chat bubble on the public site (ADR-034). Strictly necessary for the service the visitor
@@ -67,6 +81,10 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
   const lastTyping = useRef(0);
   const openRef = useRef(open);
   openRef.current = open;
+  const [visitorId, setVisitorId] = useState<string | null>(null);
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const [answered, setAnswered] = useState<Invitation | null>(null);
+  const [pageViews, setPageViews] = useState(0);
 
   const loadConversation = useCallback(async () => {
     const r = await api<{ data: Conversation | null }>('/chat/conversation', { noRefresh: true }).catch(() => ({ data: null }));
@@ -82,6 +100,67 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
     // A returning visitor (cookie) or a signed-in user may already have a thread.
     void loadConversation();
   }, [loadConversation]);
+
+  // Visitor id appears once analytics is accepted (the tracker sets the cookie on its first send).
+  useEffect(() => {
+    const read = () => setVisitorId(consentedVisitorId());
+    read();
+    const t = setTimeout(read, 1500);
+    window.addEventListener(CONSENT_CHANGED_EVENT, read);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener(CONSENT_CHANGED_EVENT, read);
+    };
+  }, [pathname]);
+
+  // Pages seen in this tab session (for "at least N pages" rules).
+  useEffect(() => {
+    if (!visitorId) return;
+    try {
+      const n = Number(sessionStorage.getItem(PAGE_VIEWS_KEY) ?? '0') + 1;
+      sessionStorage.setItem(PAGE_VIEWS_KEY, String(n));
+      setPageViews(n);
+    } catch {
+      setPageViews(1);
+    }
+  }, [pathname, visitorId]);
+
+  // Visitors with a closed (finished) conversation may be invited again.
+  const canInvite = Boolean(visitorId && status?.enabled && status.online && loaded && (!conv || conv.status === 'CLOSED') && !pathname.startsWith('/odeme'));
+
+  // Rule-based invitation: first matching rule's timer; the server decides (frequency limits).
+  useEffect(() => {
+    if (!canInvite || open || invitation || answered || !status) return;
+    const rule = status.invitationRules.find((r) => pathMatches(r.pagePatterns, pathname) && pageViews >= r.minPageViews);
+    if (!rule) return;
+    const t = setTimeout(() => {
+      api<{ data: Invitation | null }>('/chat/invitations', { method: 'POST', noRefresh: true, body: { visitorId, ruleId: rule.id, path: pathname, pageViews } })
+        .then((r) => {
+          if (r.data && !openRef.current) setInvitation(r.data);
+        })
+        .catch(() => undefined);
+    }, rule.delaySeconds * 1000);
+    return () => clearTimeout(t);
+  }, [canInvite, open, invitation, answered, status, pathname, pageViews, visitorId]);
+
+  // Personal invitations from an agent watching the live visitors screen.
+  useRealtime('/visitor', { invitation: (inv: Invitation) => !openRef.current && setInvitation(inv) }, canInvite, visitorId ? { visitorId } : undefined);
+
+  const respond = (inv: Invitation, action: 'ACCEPTED' | 'DISMISSED') =>
+    void api(`/chat/invitations/${inv.id}/respond`, { method: 'POST', noRefresh: true, body: { visitorId, action } }).catch(() => undefined);
+  const acceptInvitation = () => {
+    if (!invitation) return;
+    respond(invitation, 'ACCEPTED');
+    setAnswered(invitation);
+    setInvitation(null);
+    setOpen(true);
+  };
+  const dismissInvitation = () => {
+    if (!invitation) return;
+    respond(invitation, 'DISMISSED');
+    setInvitation(null);
+    setAnswered({ ...invitation, id: '' }); // no further invitations on this page view
+  };
 
   // Opened from a reply e-mail ("?sohbet=1").
   useEffect(() => {
@@ -145,19 +224,22 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
   if (pathname.startsWith('/odeme')) return null; // keep the payment page distraction-free
 
   const needEmail = !status?.online || status.requireEmail;
+  // Accepting an invitation after a finished conversation starts a new one (fresh pre-chat form).
+  const thread = conv && !(answered?.id && conv.status === 'CLOSED') ? conv : null;
 
   const start = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const visitorId = hasAnalyticsConsent() ? cookie(VISITOR_COOKIE) : undefined;
+      const vid = consentedVisitorId();
       const r = await api<{ data: Conversation }>('/chat/conversation', {
         method: 'POST',
         noRefresh: true,
-        body: { name: form.name, email: form.email || undefined, message: form.message, path: pathname, ...(visitorId && /^[0-9a-f-]{36}$/.test(visitorId) ? { visitorId } : {}) },
+        body: { name: form.name, email: form.email || undefined, message: form.message, path: pathname, ...(vid ? { visitorId: vid, ...(answered?.id ? { invitationId: answered.id } : {}) } : {}) },
       });
       setConv(r.data);
+      setAnswered(null);
       setForm((f) => ({ ...f, message: '' }));
     } catch (err) {
       setError(errorMessage(err));
@@ -185,6 +267,18 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
 
   return (
     <>
+      {invitation && !open ? (
+        <div role="status" aria-live="polite" className="fixed right-5 bottom-24 z-[65] w-[min(20rem,calc(100vw-2.5rem))] rounded-[18px] border border-[var(--cz-line-soft)] bg-surface p-4 text-ink shadow-[0_30px_60px_-30px_rgb(44_44_44/0.45)]">
+          <button type="button" onClick={dismissInvitation} aria-label="Daveti kapat" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full text-muted hover:bg-sunken">
+            <X className="size-4" aria-hidden />
+          </button>
+          {invitation.agent ? <p className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">{invitation.agent}</p> : null}
+          <p className="mt-1 pr-6 text-sm">{invitation.message}</p>
+          <button type="button" onClick={acceptInvitation} className="cz-btn cz-btn--red mt-3 w-full justify-center">
+            Yanıtla <Icon name="arrow" />
+          </button>
+        </div>
+      ) : null}
       <button
         ref={launcher}
         type="button"
@@ -213,15 +307,15 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
             </p>
             <p className="mt-1 flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] uppercase opacity-80">
               <span aria-hidden className={`size-2 rounded-full ${status?.online ? 'bg-success' : 'bg-line-strong'}`} />
-              {status?.online ? (conv?.agent ? `${conv.agent} yanıtlıyor` : 'Çevrim içi') : 'Çevrim dışı · e-postayla döneriz'}
+              {status?.online ? (thread?.agent ? `${thread.agent} yanıtlıyor` : 'Çevrim içi') : 'Çevrim dışı · e-postayla döneriz'}
             </p>
           </header>
 
-          {conv ? (
+          {thread ? (
             <>
               <div ref={scroller} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-paper px-4 py-4" aria-live="polite" aria-relevant="additions">
                 {status?.greeting ? <Bubble from="agent" body={status.greeting} /> : null}
-                {conv.messages.map((m) =>
+                {thread.messages.map((m) =>
                   m.from === 'system' ? (
                     <p key={m.id} className="px-4 text-center text-xs text-muted">
                       {m.body}
@@ -263,7 +357,7 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
                         e.currentTarget.form?.requestSubmit();
                       }
                     }}
-                    placeholder={conv.status === 'CLOSED' ? 'Yeni bir mesajla görüşmeyi yeniden başlatın…' : 'Mesajınızı yazın…'}
+                    placeholder={thread.status === 'CLOSED' ? 'Yeni bir mesajla görüşmeyi yeniden başlatın…' : 'Mesajınızı yazın…'}
                     className="max-h-32 min-h-11 flex-1 resize-none rounded-[14px] border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-accent"
                   />
                   <button type="submit" disabled={busy || !text.trim()} aria-label="Gönder" className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-contrast disabled:opacity-50">
@@ -274,7 +368,7 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
             </>
           ) : loaded ? (
             <form onSubmit={start} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
-              <p className="text-sm text-muted">{status?.online ? status.greeting : status?.offlineMessage}</p>
+              {answered?.id ? <Bubble from="agent" body={answered.message} meta={answered.agent ?? undefined} /> : <p className="text-sm text-muted">{status?.online ? status.greeting : status?.offlineMessage}</p>}
               <label className="grid gap-1 text-sm font-semibold" htmlFor="cz-chat-name">
                 Adınız
                 <input

@@ -6,6 +6,7 @@ export {
   type AuthedRequest,
   CurrentUser,
   Public,
+  RequireAnyPermission,
   RequirePermissions,
   SkipCsrf,
 } from './auth.decorators.js';

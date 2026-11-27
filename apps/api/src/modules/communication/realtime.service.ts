@@ -1,10 +1,15 @@
+import { type PermissionKey } from '@cozomia/shared';
 import { Emitter } from '@socket.io/redis-emitter';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { type Redis } from 'ioredis';
 import { type Namespace } from 'socket.io';
 import { RedisService } from '../../common/redis/redis.module.js';
 
-export type RealtimeNamespace = '/chat' | '/inbox' | '/user';
+export type RealtimeNamespace = '/chat' | '/inbox' | '/user' | '/visitor';
+export type InboxChannel = 'WEB_CHAT' | 'WHATSAPP';
+export const INBOX_CHANNELS: InboxChannel[] = ['WEB_CHAT', 'WHATSAPP'];
+/** Which permission lets an agent see a channel's conversations (ADR-035). */
+export const INBOX_PERMISSION: Record<InboxChannel, PermissionKey> = { WEB_CHAT: 'chat.handle', WHATSAPP: 'whatsapp.handle' };
 
 /**
  * One way to push realtime events from anywhere (HTTP handlers, jobs, the worker process).
@@ -57,5 +62,8 @@ export class RealtimeService implements OnModuleDestroy {
 export const rooms = {
   user: (id: string) => `user:${id}`,
   conversation: (id: string) => `conv:${id}`,
-  agents: 'agents',
+  /** Agents allowed to handle a channel. */
+  agents: (channel: InboxChannel) => `agents:${channel}`,
+  /** A site visitor's widget (proactive invitations). */
+  visitor: (visitorId: string) => `visitor:${visitorId}`,
 };

@@ -83,7 +83,7 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Tests: pre-test (11), post-test + report (12), time limit, surveys, assignments, certificates; scoring unit tests
 - [ ] Owner: protected video provider (ADR-012)
 
-## Phase 5 — Communication (split: 5A chat + notifications ✅ 2026-11-26 · 5B WhatsApp pending)
+## Phase 5 — Communication ✅ (5A chat + notifications · 5B WhatsApp, invitations, push, İYS — 2026-11-27)
 
 ### Phase 5A ✅ implemented 2026-11-26 (ADR-034)
 - [x] Web chat widget (pre-chat form, offline e-mail capture, typing, unread badge, reopen), agent inbox with filters/search, assignment/transfer, internal notes, tags, canned responses (“/shortcut”), read state, CRM contact matching/creation
@@ -92,10 +92,12 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Socket.IO Redis adapter + worker emitter
 - [x] Tests: live chat (scenario 14), notifications/preferences
 
-### Phase 5B — remaining
-- [ ] WhatsApp Cloud API: webhook verify + signature, inbound/outbound, statuses, contact matching/creation, templates sync, 24 h window (scenario 15) — needs Meta credentials (D-07)
-- [ ] Proactive invitations with rules + frequency limits
-- [ ] Web push; WhatsApp notification channel; notification templates in the admin; İYS hook
+### Phase 5B ✅ implemented 2026-11-27 (ADR-035)
+- [x] WhatsApp Cloud API: webhook verify + signature, inbound/outbound, statuses, contact matching/creation, templates sync, 24 h window, marketing consent + “DUR” opt-out, business-initiated threads (scenario 15) — verified with the local adapter; **live run needs Meta credentials (D-07)**
+- [x] Proactive invitations: rules + frequency limits, personal invitations from the live visitors screen, acceptance stats
+- [x] Web push (VAPID) as a notification channel with per-event opt-out
+- [x] İYS hook (consent sweep, ONAY/RET, retries, admin status) — live run needs İYS access (D-14)
+- [ ] WhatsApp as a notification channel; notification templates in the admin (D40 — needs approved Meta templates per event)
 
 ## Phase 6 — Optimization & hardening
 - [ ] Performance budget (Lighthouse CI), query review, caching

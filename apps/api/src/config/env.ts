@@ -75,6 +75,31 @@ export const envSchema = z
     /** A checkout left on the provider page becomes ABANDONED after this (if reconciliation finds no payment). */
     PAYMENT_ABANDON_MINUTES: z.coerce.number().int().min(5).max(24 * 60).default(30),
 
+    /** WhatsApp Cloud API (ADR-035): `fake` = local adapter (never in production), `cloud` = Meta Graph API. */
+    WHATSAPP_PROVIDER: z.enum(['cloud', 'fake', 'disabled']).default('disabled'),
+    WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+    WHATSAPP_WABA_ID: z.string().optional(),
+    /** App Secret: verifies X-Hub-Signature-256 on webhooks. */
+    WHATSAPP_APP_SECRET: z.string().optional(),
+    /** Our own random string, entered in the Meta webhook settings. */
+    WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+    WHATSAPP_DISPLAY_PHONE: z.string().optional(),
+    WHATSAPP_GRAPH_URL: z.url().default('https://graph.facebook.com/v23.0'),
+
+    /** Web push (VAPID). Push is off until both keys are set (`pnpm --filter @cozomia/api vapid`). */
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    VAPID_SUBJECT: z.string().default('mailto:destek@cozomia.com'),
+
+    /** İYS consent registration: `fake` logs only (never in production). */
+    IYS_PROVIDER: z.enum(['iys', 'fake', 'disabled']).default('disabled'),
+    IYS_BASE_URL: z.url().default('https://api.iys.org.tr'),
+    IYS_USERNAME: z.string().optional(),
+    IYS_PASSWORD: z.string().optional(),
+    IYS_CODE: z.string().optional(),
+    IYS_BRAND_CODE: z.string().optional(),
+
     OPENAPI_ENABLED: bool.default(true),
     SEED_ADMIN_EMAIL: z.string().optional(),
   })
@@ -88,7 +113,19 @@ export const envSchema = z
         ctx.addIssue({ code: 'custom', path: ['PAYMENT_PROVIDER'], message: 'must be iyzico (or disabled) in production' });
       if (!env.DATA_ENCRYPTION_KEY)
         ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'required in production' });
+      if (env.WHATSAPP_PROVIDER === 'fake')
+        ctx.addIssue({ code: 'custom', path: ['WHATSAPP_PROVIDER'], message: 'must be cloud (or disabled) in production' });
+      if (env.IYS_PROVIDER === 'fake')
+        ctx.addIssue({ code: 'custom', path: ['IYS_PROVIDER'], message: 'must be iys (or disabled) in production' });
     }
+    if (env.WHATSAPP_PROVIDER !== 'disabled')
+      for (const k of ['WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', ...(env.WHATSAPP_PROVIDER === 'cloud' ? (['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_WABA_ID'] as const) : [])] as const)
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: `required when WHATSAPP_PROVIDER=${env.WHATSAPP_PROVIDER}` });
+    if (env.IYS_PROVIDER === 'iys')
+      for (const k of ['IYS_USERNAME', 'IYS_PASSWORD', 'IYS_CODE', 'IYS_BRAND_CODE'] as const)
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when IYS_PROVIDER=iys' });
+    if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY))
+      ctx.addIssue({ code: 'custom', path: ['VAPID_PRIVATE_KEY'], message: 'set both VAPID keys or neither' });
     if (env.STORAGE_DRIVER === 's3') {
       for (const k of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_BASE_URL'] as const)
         if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when STORAGE_DRIVER=s3' });

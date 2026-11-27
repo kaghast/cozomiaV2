@@ -54,7 +54,7 @@ export class AnalyticsController {
   }
 }
 
-@Module({ imports: [CrmModule], controllers: [AnalyticsController], providers: [AnalyticsService, PresenceService, AgentGateway, AnalyticsRetention] })
+@Module({ imports: [CrmModule], controllers: [AnalyticsController], providers: [AnalyticsService, PresenceService, AgentGateway, AnalyticsRetention], exports: [PresenceService] })
 export class AnalyticsModule {}
 
 /** Worker: the ingest job handler and the retention sweep. */

@@ -25,6 +25,8 @@ export async function createApp(config: AppConfig, logger: Logger): Promise<INes
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config, logger), {
     logger: new PinoNestLogger(logger),
     bufferLogs: false,
+    // Raw body kept for webhook signature checks (WhatsApp X-Hub-Signature-256).
+    rawBody: true,
   });
 
   app.set('trust proxy', config.TRUST_PROXY);

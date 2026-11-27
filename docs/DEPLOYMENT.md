@@ -122,6 +122,23 @@ The adapter (`apps/api/src/modules/commerce/payments/iyzico.provider.ts`) talks 
 
 If case 1 shows `VERIFICATION_FAILED … imza doğrulanamadı`, the response-signature field order differs from the documented one: fix `verify()` field lists, never disable the check (it fails closed — nothing is granted). Also confirm in the iyzico merchant panel that the callback URL host (`api.cozomia.com`) is allowed.
 
+## 7b. WhatsApp go-live checklist (Meta Cloud API)
+
+Prerequisites (EXTERNAL-DEPENDENCIES D-07): verified Meta Business, a WhatsApp Business Account, a phone number not used in the WhatsApp app, a System User with a permanent token (`whatsapp_business_messaging`, `whatsapp_business_management`), the app's App Secret.
+
+1. Set `WHATSAPP_PROVIDER=cloud`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`, `WHATSAPP_APP_SECRET`, a random `WHATSAPP_VERIFY_TOKEN`, optionally `WHATSAPP_DISPLAY_PHONE`; redeploy api + worker.
+2. In the Meta app → WhatsApp → Configuration: callback URL `https://api.cozomia.com/api/v1/webhooks/whatsapp`, the same verify token, subscribe to the **messages** field. Meta calls the GET handshake; it must succeed.
+3. Create templates in WhatsApp Manager (Turkish, UTILITY for service follow-ups, MARKETING only with consent), wait for approval, then *İletişim ayarları → WhatsApp → Meta'dan senkronize et*.
+4. Test from a personal phone: message the number → thread in the inbox (contact matched/created); reply → delivered/read ticks; wait > 24 h or use a test thread → free text refused, template accepted; send “DUR” → WhatsApp consent withdrawn; a FAILED message shows Meta's reason.
+
+## 7c. İYS go-live
+
+Requires İYS brand registration and API credentials (D-14, legal R-05). Set `IYS_PROVIDER=iys`, `IYS_USERNAME`, `IYS_PASSWORD`, `IYS_CODE`, `IYS_BRAND_CODE` (`IYS_BASE_URL` defaults to production; use İYS's test URL on staging first). The worker registers every e-mail/SMS/WhatsApp consent within five minutes, including the history recorded before; check *İletişim ayarları → İYS* for failures. Confirm the source-code mappings with legal before go-live (DEVELOPMENT-STATUS D44).
+
+## 7d. Web push
+
+Generate keys once (`pnpm --filter @cozomia/api vapid`) and set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT`). Rotating the keys invalidates all browser subscriptions; users re-enable push on *Hesabım → Bildirimler*.
+
 ## 8. Local development quickstart
 
 ```

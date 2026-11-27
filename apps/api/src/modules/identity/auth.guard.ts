@@ -6,6 +6,7 @@ import { safeEqual } from '../../common/security/crypto.js';
 import { AccessService } from './access.service.js';
 import {
   type AuthedRequest,
+  ANY_PERMISSIONS_KEY,
   type AuthUser,
   IS_PUBLIC,
   PERMISSIONS_KEY,
@@ -20,7 +21,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * Global guard — deny by default.
  * 1. CSRF: unsafe requests that carry auth cookies (and no bearer token) must echo the CSRF cookie in a header.
  * 2. Authentication: bearer token (mobile) or access cookie (web); session family must still be active.
- * 3. Authorization: every permission in @RequirePermissions must be held (SUPER_ADMIN passes).
+ * 3. Authorization: every permission in @RequirePermissions must be held, and one of
+ *    @RequireAnyPermission (SUPER_ADMIN passes both).
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -38,6 +40,7 @@ export class AuthGuard implements CanActivate {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets) ?? false;
     const skipCsrf = this.reflector.getAllAndOverride<boolean>(SKIP_CSRF, targets) ?? false;
     const required = this.reflector.getAllAndOverride<PermissionKey[]>(PERMISSIONS_KEY, targets) ?? [];
+    const anyOf = this.reflector.getAllAndOverride<PermissionKey[]>(ANY_PERMISSIONS_KEY, targets) ?? [];
 
     const bearer = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
     const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
@@ -58,6 +61,7 @@ export class AuthGuard implements CanActivate {
     if (isPublic) return true;
     if (!user) throw AppException.unauthenticated();
     if (required.length && !this.access.can(user, required)) throw AppException.forbidden();
+    if (anyOf.length && !anyOf.some((p) => this.access.can(user, [p]))) throw AppException.forbidden();
     return true;
   }
 

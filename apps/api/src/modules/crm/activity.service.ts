@@ -43,6 +43,8 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   ENROLLED: 'Programa kaydoldu',
   CERTIFICATE_ISSUED: 'Sertifika aldı',
   CHAT_STARTED: 'Canlı destek görüşmesi başlattı',
+  WHATSAPP_STARTED: 'WhatsApp görüşmesi başlattı',
+  WHATSAPP_OPT_OUT: 'WhatsApp pazarlama mesajlarını durdurdu',
   page_view: 'Sayfa görüntüledi',
   cta_click: 'Butona tıkladı',
 };

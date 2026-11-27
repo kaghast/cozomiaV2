@@ -18,6 +18,7 @@ export type AuthedRequest = Request & { user?: AuthUser; id?: string };
 
 export const IS_PUBLIC = 'auth:public';
 export const PERMISSIONS_KEY = 'auth:permissions';
+export const ANY_PERMISSIONS_KEY = 'auth:any-permissions';
 export const SKIP_CSRF = 'auth:skip-csrf';
 
 /** Route needs no authentication (a valid session is still attached when present). */
@@ -26,6 +27,10 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Authenticated user must hold ALL listed permissions (SUPER_ADMIN always passes). */
 export const RequirePermissions = (...permissions: PermissionKey[]) =>
   SetMetadata(PERMISSIONS_KEY, permissions);
+
+/** Authenticated user must hold AT LEAST ONE of the listed permissions (e.g. any inbox channel). */
+export const RequireAnyPermission = (...permissions: PermissionKey[]) =>
+  SetMetadata(ANY_PERMISSIONS_KEY, permissions);
 
 /** For endpoints that establish a session rather than rely on one (login, register…). */
 export const SkipCsrf = () => SetMetadata(SKIP_CSRF, true);

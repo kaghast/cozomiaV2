@@ -133,7 +133,7 @@ describe('Scenario 14 — live chat', () => {
   });
 
   it('a visitor who is not watching gets one reply e-mail per 15 minutes', async () => {
-    for (const s of sockets.filter((s) => s.nsp === '/chat')) s.disconnect();
+    for (const s of sockets.filter((s) => (s as unknown as { nsp: string }).nsp === '/chat')) s.disconnect();
     await new Promise((r) => setTimeout(r, 200));
     const before = h.mail.outbox.filter((m) => m.to === 'ayse@example.com').length;
     for (const body of ['Kayıt için Eğitimler sayfasından dönem seçebilirsiniz.', 'Ek olarak taksit seçeneği de var.'])

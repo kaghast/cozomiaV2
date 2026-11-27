@@ -1,10 +1,11 @@
 'use client';
 
-import { Alert, Card, CardBody, CardHeader, CardTitle, Table, Td, Th } from '@cozomia/ui';
+import { Alert, Button, Card, CardBody, CardHeader, CardTitle, Input, Table, Td, Th } from '@cozomia/ui';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
-import { refreshSession } from '@/lib/api/client';
+import { api, refreshSession } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/errors';
 import { API_PUBLIC_URL } from '@/lib/env';
 
 interface LiveVisitor {
@@ -43,8 +44,49 @@ function elapsed(ms: number) {
  * Live visitors on the public site (Socket.IO `/agent`). Only visitors who accepted analytics
  * cookies appear; a visitor drops off ~90 s after their tab stops sending heartbeats.
  */
-export function LiveVisitors() {
+interface Invitation {
+  id: string;
+  visitorId: string;
+  status: 'SENT' | 'ACCEPTED' | 'DISMISSED' | 'EXPIRED';
+  createdAt: string;
+}
+const INVITE_LABEL: Record<Invitation['status'], string> = { SENT: 'Davet edildi', ACCEPTED: 'Daveti kabul etti', DISMISSED: 'Daveti kapattı', EXPIRED: 'Davet yanıtsız' };
+const DEFAULT_INVITE = 'Merhaba! Aradığınızı bulmanıza yardımcı olabilir miyim?';
+
+export function LiveVisitors({ canInvite = false }: { canInvite?: boolean }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [invites, setInvites] = useState<Record<string, Invitation>>({});
+  const [inviting, setInviting] = useState<string | null>(null);
+  const [message, setMessage] = useState(DEFAULT_INVITE);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const visitorKey = (snap?.visitors ?? []).map((v) => v.visitorId).join(',');
+
+  // Invitation state for the visitors on the list (refreshed when the list changes, and every 15 s).
+  useEffect(() => {
+    if (!canInvite || !visitorKey) return;
+    const load = () =>
+      api<{ data: Invitation[] }>(`/inbox/invitations/recent?visitorIds=${visitorKey}`)
+        .then((r) => {
+          const latest: Record<string, Invitation> = {};
+          for (const i of r.data) latest[i.visitorId] ??= i;
+          setInvites(latest);
+        })
+        .catch(() => undefined);
+    void load();
+    const t = setInterval(load, 15_000);
+    return () => clearInterval(t);
+  }, [canInvite, visitorKey]);
+
+  const invite = async (visitorId: string) => {
+    setInviteError(null);
+    try {
+      const r = await api<{ data: { id: string; createdAt: string } }>('/inbox/invitations', { method: 'POST', body: { visitorId, message } });
+      setInvites((m) => ({ ...m, [visitorId]: { id: r.data.id, visitorId, status: 'SENT', createdAt: r.data.createdAt } }));
+      setInviting(null);
+    } catch (e) {
+      setInviteError(errorMessage(e));
+    }
+  };
   const [status, setStatus] = useState<Status>('connecting');
   const [now, setNow] = useState(() => Date.now());
 
@@ -117,6 +159,7 @@ export function LiveVisitors() {
         </Card>
       ) : null}
 
+      {inviteError ? <Alert tone="danger">{inviteError}</Alert> : null}
       <Card>
         <CardHeader>
           <CardTitle>Aktif ziyaretçiler</CardTitle>
@@ -134,6 +177,7 @@ export function LiveVisitors() {
                   <Th className="text-right">Görüntüleme</Th>
                   <Th className="text-right">Sitede</Th>
                   <Th>Kişi</Th>
+                  {canInvite ? <Th className="text-right">Sohbet</Th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -151,6 +195,40 @@ export function LiveVisitors() {
                     <Td className="text-right tabular-nums">{v.pageViews}</Td>
                     <Td className="text-right tabular-nums">{elapsed(now - v.since)}</Td>
                     <Td>{v.contact ? <Link href={`/yonetim/kisiler/${v.contact.id}`}>{v.contact.name}</Link> : <span className="text-muted">Anonim</span>}</Td>
+                    {canInvite ? (
+                      <Td className="text-right">
+                        {inviting === v.visitorId ? (
+                          <form
+                            className="flex min-w-72 items-center gap-2"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void invite(v.visitorId);
+                            }}
+                          >
+                            <label className="sr-only" htmlFor={`inv-${v.visitorId}`}>
+                              Davet mesajı
+                            </label>
+                            <Input id={`inv-${v.visitorId}`} autoFocus value={message} maxLength={300} onChange={(e) => setMessage(e.target.value)} className="h-8 text-sm" />
+                            <Button size="sm" type="submit" disabled={!message.trim()}>
+                              Gönder
+                            </Button>
+                            <Button size="sm" variant="ghost" type="button" onClick={() => setInviting(null)}>
+                              Vazgeç
+                            </Button>
+                          </form>
+                        ) : (
+                          <span className="inline-flex items-center gap-2">
+                            {invites[v.visitorId] ? <span className="text-xs text-muted">{INVITE_LABEL[invites[v.visitorId]!.status]}</span> : null}
+                            {/* One pending invitation at a time, and at least 2 minutes between invitations (the API enforces it too). */}
+                            {!invites[v.visitorId] || (invites[v.visitorId]!.status !== 'SENT' && now - new Date(invites[v.visitorId]!.createdAt).getTime() > 120_000) ? (
+                              <Button size="sm" variant="outline" onClick={() => setInviting(v.visitorId)}>
+                                {invites[v.visitorId] ? 'Tekrar davet et' : 'Sohbete davet et'}
+                              </Button>
+                            ) : null}
+                          </span>
+                        )}
+                      </Td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

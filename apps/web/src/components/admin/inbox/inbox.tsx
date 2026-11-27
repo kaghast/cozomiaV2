@@ -2,7 +2,7 @@
 
 import { Alert, Badge, Button, cn, Input, Select, Textarea } from '@cozomia/ui';
 import { CONVERSATION_STATUS_LABELS } from '@cozomia/validation';
-import { Lock, MessageSquare, Search, Send, StickyNote, UserRound } from 'lucide-react';
+import { AlertTriangle, Check, CheckCheck, Clock, Lock, MessageSquare, Plus, Search, Send, StickyNote, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { ago } from '@/components/notifications/notification-bell';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { useRealtime } from '@/lib/realtime';
+import { NewWhatsapp, TemplateComposer, useWaTemplates, type WaTemplate } from './whatsapp-tools';
 
 type Status = 'OPEN' | 'PENDING' | 'CLOSED';
 interface Summary {
@@ -18,6 +19,7 @@ interface Summary {
   status: Status;
   customerName: string;
   customerEmail: string | null;
+  customerPhone: string | null;
   userId: string | null;
   tags: string[];
   assignee: { id: string; name: string | null } | null;
@@ -34,13 +36,19 @@ interface Msg {
   body: string;
   sender: { id: string; name: string | null } | null;
   public: boolean;
+  status: 'QUEUED' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+  error: string | null;
+  template: string | null;
   createdAt: string;
 }
 interface Detail extends Summary {
   startPath: string | null;
   customerReadAt: string | null;
+  windowEndsAt: string | null;
   messages: Msg[];
 }
+type Channel = 'WEB_CHAT' | 'WHATSAPP';
+const CHANNEL_LABEL: Record<Channel, string> = { WEB_CHAT: 'Web sohbet', WHATSAPP: 'WhatsApp' };
 interface Agent {
   id: string;
   name: string | null;
@@ -67,7 +75,8 @@ const STATUS_TONE: Record<Status, 'danger' | 'info' | 'neutral'> = { OPEN: 'dang
 const time = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 const day = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' });
 
-function matches(tab: TabKey, c: Summary, me: string) {
+function matches(tab: TabKey, c: Summary, me: string, channel: Channel | '') {
+  if (channel && c.channel !== channel) return false;
   switch (tab) {
     case 'open':
       return c.status === 'OPEN';
@@ -82,7 +91,7 @@ function matches(tab: TabKey, c: Summary, me: string) {
   }
 }
 
-/** Unified inbox (web chat now; WhatsApp threads appear here in 5B). Live over `/inbox`. */
+/** Unified inbox: web chat + WhatsApp, each shown to agents allowed to handle it. Live over `/inbox`. */
 export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -90,6 +99,10 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
   const selectedId = params.get('c');
   const [tab, setTab] = useState<TabKey>((params.get('tab') as TabKey) ?? 'open');
   const [q, setQ] = useState('');
+  const [channel, setChannel] = useState<Channel | ''>('');
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [composeWa, setComposeWa] = useState(false);
+  const templates = useWaTemplates(channels.includes('WHATSAPP'));
   const [list, setList] = useState<Summary[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -99,6 +112,15 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
   const [error, setError] = useState<string | null>(null);
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
+  // A delivery status can arrive before the message itself (the send job is fast): keep it until then.
+  const lateStatus = useRef(new Map<string, Pick<Msg, 'status' | 'error'>>());
+  const withStatus = (m: Msg): Msg => {
+    const s = lateStatus.current.get(m.id);
+    if (!s) return m;
+    lateStatus.current.delete(m.id);
+    return { ...m, ...s };
+  };
+  const addMessage = (m: Msg) => setDetail((d) => (d && !d.messages.some((x) => x.id === m.id) ? { ...d, messages: [...d.messages, withStatus(m)] } : d));
 
   const select = (id: string | null) => {
     const sp = new URLSearchParams(params.toString());
@@ -110,15 +132,18 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
   const loadList = useCallback(async () => {
     const def = TABS.find((t) => t.key === tab)!;
     try {
-      const r = await api<{ data: Summary[] }>(`/inbox/conversations?pageSize=100&${def.q}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+      const r = await api<{ data: Summary[] }>(`/inbox/conversations?pageSize=100&${def.q}${channel ? `&channel=${channel}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
       setList(r.data);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, [tab, q]);
+  }, [tab, q, channel]);
   const loadCounts = useCallback(() => {
-    api<{ data: { open: number; mine: number; unassigned: number; pending: number } }>('/inbox/counts')
-      .then((r) => setCounts({ open: r.data.open, mine: r.data.mine, none: r.data.unassigned, pending: r.data.pending }))
+    api<{ data: { open: number; mine: number; unassigned: number; pending: number; channels: Channel[] } }>('/inbox/counts')
+      .then((r) => {
+        setCounts({ open: r.data.open, mine: r.data.mine, none: r.data.unassigned, pending: r.data.pending });
+        setChannels(r.data.channels);
+      })
       .catch(() => undefined);
   }, []);
   const loadDetail = useCallback(async (id: string) => {
@@ -137,9 +162,13 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
   }, [loadList]);
   useEffect(() => {
     loadCounts();
-    api<{ data: Agent[] }>('/inbox/agents').then((r) => setAgents(r.data)).catch(() => undefined);
     api<{ data: Canned[] }>('/inbox/canned').then((r) => setCanned(r.data)).catch(() => undefined);
   }, [loadCounts]);
+  // Assignment targets depend on the channel (chat.handle vs whatsapp.handle).
+  const detailChannel = detail?.channel;
+  useEffect(() => {
+    if (detailChannel) api<{ data: Agent[] }>(`/inbox/agents?channel=${detailChannel}`).then((r) => setAgents(r.data)).catch(() => undefined);
+  }, [detailChannel]);
   useEffect(() => {
     if (selectedId) void loadDetail(selectedId);
     else setDetail(null);
@@ -151,16 +180,25 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
         if (!prev) return prev;
         const rest = prev.filter((x) => x.id !== c.id);
         const view = c.id === selectedRef.current ? { ...c, unread: 0 } : c;
-        return matches(tab, c, meId) ? [view, ...rest].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)) : rest;
+        return matches(tab, c, meId, channel) ? [view, ...rest].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)) : rest;
       });
       setDetail((d) => (d && d.id === c.id ? { ...d, ...c, unread: 0 } : d));
       loadCounts();
     },
     'message:new': (p: { conversationId: string; message: Msg }) => {
       if (p.conversationId !== selectedRef.current) return;
-      setDetail((d) => (d && !d.messages.some((m) => m.id === p.message.id) ? { ...d, messages: [...d.messages, p.message] } : d));
+      addMessage(p.message);
       if (p.message.direction === 'IN') void api(`/inbox/conversations/${p.conversationId}/read`, { method: 'POST' }).catch(() => undefined);
       setTyping((t) => ({ ...t, [p.conversationId]: 0 }));
+    },
+    'message:status': (p: { conversationId: string; messageId: string; status: Msg['status']; error: string | null }) => {
+      if (p.conversationId !== selectedRef.current) return;
+      lateStatus.current.set(p.messageId, { status: p.status, error: p.error });
+      setDetail((d) => {
+        if (!d || !d.messages.some((m) => m.id === p.messageId)) return d;
+        lateStatus.current.delete(p.messageId);
+        return { ...d, messages: d.messages.map((m) => (m.id === p.messageId ? { ...m, status: p.status, error: p.error } : m)) };
+      });
     },
     typing: (p: { conversationId: string; from: string }) => {
       if (p.from === 'customer') setTyping((t) => ({ ...t, [p.conversationId]: Date.now() }));
@@ -185,6 +223,11 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
         <div className="grid gap-2 border-b border-line p-3">
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-semibold">Gelen kutusu</h1>
+            {channels.includes('WHATSAPP') ? (
+              <Button size="sm" variant="ghost" onClick={() => setComposeWa(true)} aria-label="Yeni WhatsApp mesajı" title="Yeni WhatsApp mesajı">
+                <Plus className="size-4" aria-hidden />
+              </Button>
+            ) : null}
             <span className={cn('flex items-center gap-1.5 text-xs', status === 'live' ? 'text-success' : 'text-muted')}>
               <span className={cn('size-2 rounded-full', status === 'live' ? 'bg-success' : 'bg-line-strong')} aria-hidden />
               {status === 'live' ? 'Çevrim içi' : 'Bağlanıyor…'}
@@ -193,8 +236,17 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
           <label className="relative block">
             <span className="sr-only">Görüşmelerde ara</span>
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad, e-posta veya mesaj" className="pl-8" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad, e-posta, telefon veya mesaj" className="pl-8" />
           </label>
+          {channels.length > 1 ? (
+            <div role="group" aria-label="Kanal" className="flex gap-1 text-xs">
+              {(['', 'WEB_CHAT', 'WHATSAPP'] as const).map((ch) => (
+                <button key={ch || 'all'} type="button" aria-pressed={channel === ch} onClick={() => setChannel(ch)} className={cn('rounded-md border px-2 py-0.5', channel === ch ? 'border-ink text-ink' : 'border-line text-muted hover:bg-sunken')}>
+                  {ch ? CHANNEL_LABEL[ch] : 'Tüm kanallar'}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div role="tablist" aria-label="Filtre" className="flex flex-wrap gap-1">
             {TABS.map((t) => (
               <button
@@ -227,7 +279,7 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
                   {c.unread ? <span className="rounded-full bg-accent px-1.5 text-[11px] leading-5 font-semibold text-accent-contrast tabular-nums">{c.unread}</span> : null}
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-subtle">
-                  <span>{c.channel === 'WHATSAPP' ? 'WhatsApp' : 'Web sohbet'}</span>
+                  <span className={c.channel === 'WHATSAPP' ? 'font-medium text-success' : undefined}>{CHANNEL_LABEL[c.channel]}</span>
                   <span aria-hidden>·</span>
                   <span>{c.assignee ? c.assignee.name : 'Atanmamış'}</span>
                   {c.tags.map((t) => (
@@ -243,9 +295,20 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
       </section>
 
       {/* conversation */}
-      {detail ? (
+      {composeWa ? (
+        <NewWhatsapp
+          templates={templates}
+          onCancel={() => setComposeWa(false)}
+          onStarted={(id) => {
+            setComposeWa(false);
+            select(id);
+            void loadList();
+          }}
+        />
+      ) : detail ? (
         <Conversation
           key={detail.id}
+          templates={templates}
           detail={detail}
           agents={agents}
           canned={canned}
@@ -255,7 +318,7 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
           error={error}
           onBack={() => select(null)}
           onUpdate={update}
-          onSent={(m) => setDetail((d) => (d && !d.messages.some((x) => x.id === m.id) ? { ...d, messages: [...d.messages, m] } : d))}
+          onSent={addMessage}
         />
       ) : (
         <div className="hidden place-items-center p-10 text-center text-muted lg:grid">
@@ -273,6 +336,7 @@ export function Inbox({ meId, canLinkContact }: { meId: string; canLinkContact: 
 }
 
 function Conversation({
+  templates,
   detail,
   agents,
   canned,
@@ -284,6 +348,7 @@ function Conversation({
   onUpdate,
   onSent,
 }: {
+  templates: WaTemplate[];
   detail: Detail;
   agents: Agent[];
   canned: Canned[];
@@ -302,6 +367,14 @@ function Conversation({
   const [tagInput, setTagInput] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
   const lastTyping = useRef(0);
+  const whatsapp = detail.channel === 'WHATSAPP';
+  const windowOpen = !whatsapp || (detail.windowEndsAt !== null && new Date(detail.windowEndsAt).getTime() > Date.now());
+  const [showTemplates, setShowTemplates] = useState(false);
+  const sendTemplate = async (templateId: string, params: string[]) => {
+    const r = await api<{ data: Msg }>(`/inbox/conversations/${detail.id}/template`, { method: 'POST', body: { templateId, params } });
+    onSent(r.data);
+    setShowTemplates(false);
+  };
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
@@ -332,7 +405,7 @@ function Conversation({
     setText(v);
     if (!internal && Date.now() - lastTyping.current > 2500) {
       lastTyping.current = Date.now();
-      emit('typing', { conversationId: detail.id });
+      emit('typing', { conversationId: detail.id, channel: detail.channel });
     }
   };
 
@@ -345,7 +418,7 @@ function Conversation({
         </button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{detail.customerName}</h2>
-          <p className="truncate text-xs text-muted">{detail.customerEmail ?? 'E-posta yok'}</p>
+          <p className="truncate text-xs text-muted">{whatsapp ? `WhatsApp · ${detail.customerPhone ?? ''}` : (detail.customerEmail ?? 'E-posta yok')}</p>
         </div>
         <Badge tone={STATUS_TONE[detail.status]}>{CONVERSATION_STATUS_LABELS[detail.status]}</Badge>
         <label className="flex items-center gap-1.5 text-sm">
@@ -424,11 +497,14 @@ function Conversation({
                         <Lock className="size-3" aria-hidden /> İç not{m.sender?.name ? ` · ${m.sender.name}` : ''}
                       </span>
                     ) : null}
+                    {m.template ? <span className="mb-0.5 block text-[11px] font-semibold opacity-70">Şablon · {m.template}</span> : null}
                     {m.body}
-                    <span className={cn('mt-0.5 block text-right text-[10px]', m.direction === 'OUT' ? 'text-paper/60' : 'text-subtle')}>
+                    <span className={cn('mt-0.5 flex items-center justify-end gap-1 text-[10px]', m.direction === 'OUT' ? 'text-paper/60' : 'text-subtle')}>
                       {m.direction === 'OUT' && m.sender?.name ? `${m.sender.name} · ` : ''}
                       {time.format(new Date(m.createdAt))}
+                      {whatsapp && m.direction === 'OUT' ? <DeliveryMark status={m.status} /> : null}
                     </span>
+                    {m.status === 'FAILED' ? <span className="mt-1 block text-[11px] font-medium">⚠ Gönderilemedi{m.error ? `: ${m.error}` : ''}</span> : null}
                   </div>
                 </div>
               )}
@@ -463,6 +539,17 @@ function Conversation({
             {sendError}
           </Alert>
         ) : null}
+        {whatsapp && (!windowOpen || showTemplates) ? (
+          <div className="mb-3 rounded-md border border-line p-3">
+            {!windowOpen ? (
+              <p className="mb-2 flex items-start gap-1.5 text-sm text-warning">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                Müşterinin son mesajının üzerinden 24 saat geçti. WhatsApp yalnızca onaylı şablonlara izin veriyor; iç not yazmaya devam edebilirsiniz.
+              </p>
+            ) : null}
+            <TemplateComposer templates={templates} onSend={sendTemplate} />
+          </div>
+        ) : null}
         <div className="mb-2 flex items-center gap-1 text-xs">
           <button type="button" onClick={() => setInternal(false)} aria-pressed={!internal} className={cn('flex items-center gap-1 rounded-full px-2.5 py-1', !internal ? 'bg-ink text-paper' : 'text-muted hover:bg-sunken')}>
             <Send className="size-3" aria-hidden /> Yanıt
@@ -470,7 +557,14 @@ function Conversation({
           <button type="button" onClick={() => setInternal(true)} aria-pressed={internal} className={cn('flex items-center gap-1 rounded-full px-2.5 py-1', internal ? 'bg-warning-soft text-warning' : 'text-muted hover:bg-sunken')}>
             <StickyNote className="size-3" aria-hidden /> İç not
           </button>
-          <span className="ml-auto text-subtle">Hazır yanıt için “/” yazın · Gönder: Ctrl+Enter</span>
+          {whatsapp && windowOpen ? (
+            <button type="button" onClick={() => setShowTemplates((v) => !v)} aria-pressed={showTemplates} className="rounded-full px-2.5 py-1 text-muted hover:bg-sunken">
+              Şablon
+            </button>
+          ) : null}
+          <span className="ml-auto text-subtle">
+            {whatsapp && detail.windowEndsAt && windowOpen ? `Serbest yazım: ${day.format(new Date(detail.windowEndsAt))} ${time.format(new Date(detail.windowEndsAt))} · ` : ''}Hazır yanıt için “/” · Ctrl+Enter
+          </span>
         </div>
         <label className="sr-only" htmlFor="composer">
           {internal ? 'İç not' : 'Yanıt'}
@@ -491,7 +585,7 @@ function Conversation({
           className={cn(internal && 'bg-warning-soft/40')}
         />
         <div className="mt-2 flex justify-end">
-          <Button type="submit" size="sm" loading={busy} disabled={!text.trim()}>
+          <Button type="submit" size="sm" loading={busy} disabled={!text.trim() || (!internal && !windowOpen)}>
             {internal ? 'Notu ekle' : 'Gönder'}
           </Button>
         </div>
@@ -525,6 +619,16 @@ function CustomerPanel({ detail, canLinkContact, onLinked }: { detail: Detail; c
         <div>
           <dt className="text-xs text-muted">E-posta</dt>
           <dd>{detail.customerEmail ? <a href={`mailto:${detail.customerEmail}`} className="underline">{detail.customerEmail}</a> : '—'}</dd>
+        </div>
+        {detail.customerPhone ? (
+          <div>
+            <dt className="text-xs text-muted">Telefon</dt>
+            <dd>{detail.customerPhone}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt className="text-xs text-muted">Kanal</dt>
+          <dd>{CHANNEL_LABEL[detail.channel]}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted">Hesap</dt>
@@ -560,5 +664,17 @@ function CustomerPanel({ detail, canLinkContact, onLinked }: { detail: Detail; c
         <p className="mt-3 text-muted">Kişi kaydı yok.</p>
       )}
     </aside>
+  );
+}
+
+/** WhatsApp delivery state of an outgoing message. */
+function DeliveryMark({ status }: { status: Msg['status'] }) {
+  const label = { QUEUED: 'Gönderiliyor', SENT: 'Gönderildi', DELIVERED: 'İletildi', READ: 'Okundu', FAILED: 'Gönderilemedi' }[status];
+  const Icon = status === 'QUEUED' ? Clock : status === 'SENT' ? Check : status === 'FAILED' ? AlertTriangle : CheckCheck;
+  return (
+    <span title={label} className={cn('inline-flex', status === 'READ' && 'text-sky-300')}>
+      <Icon className="size-3" aria-hidden />
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }
