@@ -66,6 +66,11 @@ export function UserDetail({
     onSuccess: (r) => onDone(r.data, tc('saved')),
     onError,
   });
+  const resetMfa = useMutation({
+    mutationFn: () => api<{ data: AdminUserDto }>(`/admin/users/${id}/mfa`, { method: 'DELETE' }),
+    onSuccess: (r) => onDone(r.data, 'İki adımlı doğrulama sıfırlandı; kullanıcı bir sonraki girişte yeniden kuracak.'),
+    onError,
+  });
   const revokeSessions = useMutation({
     mutationFn: () => api(`/admin/users/${id}/sessions/revoke`, { method: 'POST', body: {} }),
     onSuccess: () => setNotice({ tone: 'success', text: t('sessionsRevoked') }),
@@ -86,6 +91,7 @@ export function UserDetail({
           <CardTitle className="flex flex-wrap items-center gap-3">
             {u.profile ? `${u.profile.firstName} ${u.profile.lastName}` : u.email}
             <Badge tone={STATUS_TONE[u.status]}>{t(`status.${u.status}`)}</Badge>
+            <Badge tone={u.mfaEnabled ? 'success' : 'neutral'}>{u.mfaEnabled ? '2FA açık' : '2FA kapalı'}</Badge>
           </CardTitle>
           <CardDescription>{u.email}</CardDescription>
         </CardHeader>
@@ -167,6 +173,15 @@ export function UserDetail({
                 confirmLabel={t('revokeSessions')}
                 onConfirm={() => revokeSessions.mutateAsync().then(() => undefined)}
               />
+              {u.mfaEnabled ? (
+                <ConfirmDialog
+                  trigger={<Button variant="outline">İki adımlı doğrulamayı sıfırla</Button>}
+                  title="İki adımlı doğrulama sıfırlansın mı?"
+                  description="Telefonunu kaybeden kullanıcılar için. Doğrulama uygulaması ve kurtarma kodları geçersiz olur, açık oturumları kapanır. Kimliğini başka bir kanaldan doğruladıktan sonra yapın."
+                  confirmLabel="Sıfırla"
+                  onConfirm={() => resetMfa.mutateAsync().then(() => undefined)}
+                />
+              ) : null}
             </CardBody>
           </Card>
         ) : null}

@@ -9,6 +9,8 @@ export interface AccessContext {
   roles: SystemRole[];
   permissions: ReadonlySet<PermissionKey>;
   isSuperAdmin: boolean;
+  /** Two-step verification is on. */
+  mfaEnabled: boolean;
 }
 
 const TTL_MS = 30_000;
@@ -34,6 +36,7 @@ export class AccessService {
         id: true,
         email: true,
         status: true,
+        mfa: { select: { enabledAt: true } },
         roles: {
           select: {
             role: { select: { key: true, permissions: { select: { permission: { select: { key: true } } } } } },
@@ -51,6 +54,7 @@ export class AccessService {
             user.roles.flatMap((r) => r.role.permissions.map((p) => p.permission.key as PermissionKey)),
           ),
           isSuperAdmin: user.roles.some((r) => r.role.key === 'SUPER_ADMIN'),
+          mfaEnabled: Boolean(user.mfa?.enabledAt),
         }
       : null;
     this.cache.set(userId, { at: Date.now(), ctx });

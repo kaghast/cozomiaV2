@@ -34,8 +34,8 @@ model User {
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
   profile                UserProfile?
-  roles                  UserRole[]          @relation("UserRoles")
-  rolesGranted           UserRole[]          @relation("RolesGrantedBy")
+  roles                  UserRole[]               @relation("UserRoles")
+  rolesGranted           UserRole[]               @relation("RolesGrantedBy")
   sessions               Session[]
   oauthAccounts          OAuthAccount[]
   verificationTokens     VerificationToken[]
@@ -46,29 +46,34 @@ model User {
   pagesAuthored          Page[]
   revisionsCreated       ContentRevision[]
   formSubmissionsHandled FormSubmission[]
-  crmContact             Contact?            @relation("ContactUser")
-  contactsOwned          Contact[]           @relation("ContactOwner")
-  companiesOwned         Company[]           @relation("CompanyOwner")
-  crmNotes               CrmNote[]           @relation("NoteAuthor")
-  tasksAssigned          CrmTask[]           @relation("TaskAssignee")
-  tasksCreated           CrmTask[]           @relation("TaskCreator")
-  leadsOwned             Lead[]              @relation("LeadOwner")
-  stageChanges           LeadStageHistory[]  @relation("StageChanger")
-  crmActivitiesActed     CrmActivity[]       @relation("ActivityActor")
-  visitors               Visitor[]           @relation("VisitorUser")
-  carts                  Cart[]              @relation("UserCarts")
-  orders                 Order[]             @relation("UserOrders")
-  enrollments            Enrollment[]        @relation("UserEnrollments")
-  instructorPrograms     ProgramInstructor[] @relation("InstructorPrograms")
-  liveSessionsLed        LiveSession[]       @relation("SessionInstructor")
-  announcements          Announcement[]      @relation("AnnouncementAuthor")
-  conversations          Conversation[]      @relation("ConversationUser")
-  conversationsAssigned  Conversation[]      @relation("ConversationAssignee")
-  messagesSent           Message[]           @relation("MessageSender")
+  crmContact             Contact?                 @relation("ContactUser")
+  contactsOwned          Contact[]                @relation("ContactOwner")
+  companiesOwned         Company[]                @relation("CompanyOwner")
+  crmNotes               CrmNote[]                @relation("NoteAuthor")
+  tasksAssigned          CrmTask[]                @relation("TaskAssignee")
+  tasksCreated           CrmTask[]                @relation("TaskCreator")
+  leadsOwned             Lead[]                   @relation("LeadOwner")
+  stageChanges           LeadStageHistory[]       @relation("StageChanger")
+  crmActivitiesActed     CrmActivity[]            @relation("ActivityActor")
+  visitors               Visitor[]                @relation("VisitorUser")
+  carts                  Cart[]                   @relation("UserCarts")
+  orders                 Order[]                  @relation("UserOrders")
+  enrollments            Enrollment[]             @relation("UserEnrollments")
+  instructorPrograms     ProgramInstructor[]      @relation("InstructorPrograms")
+  liveSessionsLed        LiveSession[]            @relation("SessionInstructor")
+  announcements          Announcement[]           @relation("AnnouncementAuthor")
+  conversations          Conversation[]           @relation("ConversationUser")
+  conversationsAssigned  Conversation[]           @relation("ConversationAssignee")
+  messagesSent           Message[]                @relation("MessageSender")
   notifications          Notification[]
   notificationPrefs      NotificationPreference[]
   pushSubscriptions      PushSubscription[]
-  invitationsSent        ChatInvitation[]    @relation("InvitationSender")
+  invitationsSent        ChatInvitation[]         @relation("InvitationSender")
+  mfa                    UserMfa?
+  mfaRecoveryCodes       MfaRecoveryCode[]
+  mfaChallenges          MfaChallenge[]
+  dataRequests           DataRequest[]            @relation("DataRequestUser")
+  dataRequestsHandled    DataRequest[]            @relation("DataRequestHandler")
 
   // Partial unique index `users_email_active_key` (WHERE deleted_at IS NULL) is created in SQL migration.
   @@index([email])
@@ -773,18 +778,18 @@ model Contact {
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt      DateTime?        @map("deleted_at") @db.Timestamptz(3)
 
-  user        User?           @relation("ContactUser", fields: [userId], references: [id], onDelete: SetNull)
-  owner       User?           @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  company     Company?        @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  tags        ContactTag[]
-  notes       CrmNote[]
-  tasks       CrmTask[]
-  leads       Lead[]
-  activities  CrmActivity[]
-  visitors    Visitor[]
-  consents    ConsentRecord[]
-  orders      Order[]
-  enrollments Enrollment[]
+  user          User?           @relation("ContactUser", fields: [userId], references: [id], onDelete: SetNull)
+  owner         User?           @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  company       Company?        @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  tags          ContactTag[]
+  notes         CrmNote[]
+  tasks         CrmTask[]
+  leads         Lead[]
+  activities    CrmActivity[]
+  visitors      Visitor[]
+  consents      ConsentRecord[]
+  orders        Order[]
+  enrollments   Enrollment[]
   conversations Conversation[]
 
   @@index([email])
@@ -2127,7 +2132,9 @@ model Certificate {
   @@map("certificates")
 }
 
-/* ───────────── Phase 5 — communication (ADR-034) ───────────── */
+/**
+ * ───────────── Phase 5 — communication (ADR-034) ─────────────
+ */
 
 enum ConversationChannel {
   WEB_CHAT
@@ -2265,7 +2272,9 @@ model NotificationPreference {
   @@map("notification_preferences")
 }
 
-/* ───────────── Phase 5B (ADR-035) ───────────── */
+/**
+ * ───────────── Phase 5B (ADR-035) ─────────────
+ */
 
 enum InvitationStatus {
   SENT
@@ -2371,4 +2380,101 @@ model IysSync {
 
   @@index([status, createdAt])
   @@map("iys_syncs")
+}
+
+// ───────────────────────────── Phase 6A: staff 2FA, KVKK data requests ─────────────────────────────
+
+/// TOTP second factor (RFC 6238, SHA-1, 6 digits, 30 s). `secret` is AES-256-GCM encrypted (base32 inside).
+model UserMfa {
+  userId       String    @id @map("user_id") @db.Uuid
+  secret       String    @db.VarChar(200)
+  /// Null while enrolment is pending (secret shown, first code not yet confirmed).
+  enabledAt    DateTime? @map("enabled_at") @db.Timestamptz(3)
+  /// Last accepted 30 s time step — a code can be used only once.
+  lastUsedStep Int?      @map("last_used_step")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_mfa")
+}
+
+/// One-time recovery codes (SHA-256 of the normalized code).
+model MfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash") @db.VarChar(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
+}
+
+/// Password accepted, second factor pending. Short-lived, single-use, limited attempts.
+model MfaChallenge {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  tokenHash String     @unique @map("token_hash") @db.VarChar(64)
+  client    ClientType @default(WEB)
+  attempts  Int        @default(0)
+  expiresAt DateTime   @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?  @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("mfa_challenges")
+}
+
+enum DataRequestType {
+  /// KVKK Art. 11 — a copy of the person's data (self-service, generated automatically).
+  EXPORT
+  /// Deletion; accounts with financial records are anonymized instead (tax retention).
+  ERASURE
+  /// Correction of inaccurate data (handled by staff).
+  CORRECTION
+  /// Anything else under Art. 11 (information, objection…).
+  OTHER
+}
+
+enum DataRequestStatus {
+  RECEIVED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+/// Data subject requests (KVKK Art. 11) with the 30-day answer deadline (Art. 13).
+model DataRequest {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  type            DataRequestType
+  status          DataRequestStatus @default(RECEIVED)
+  /// Requester. Kept after anonymization (the user row stays) so the request history remains.
+  userId          String?           @map("user_id") @db.Uuid
+  contactId       String?           @map("contact_id") @db.Uuid
+  /// Snapshot at request time; replaced on anonymization.
+  email           String            @db.VarChar(254)
+  details         String?           @db.VarChar(2000)
+  /// Answer shown to the requester (and the reason when rejected).
+  resolution      String?           @db.VarChar(2000)
+  dueAt           DateTime          @map("due_at") @db.Timestamptz(3)
+  completedAt     DateTime?         @map("completed_at") @db.Timestamptz(3)
+  handledById     String?           @map("handled_by_id") @db.Uuid
+  /// Private storage key of the generated export file.
+  exportKey       String?           @map("export_key") @db.VarChar(300)
+  exportExpiresAt DateTime?         @map("export_expires_at") @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User? @relation("DataRequestUser", fields: [userId], references: [id], onDelete: SetNull)
+  handledBy User? @relation("DataRequestHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("data_requests")
 }

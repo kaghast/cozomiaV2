@@ -1,14 +1,15 @@
 # Development Status
 
-Last updated: 2026-11-27
+Last updated: 2026-11-29
 
 ## Current stage
 
 **Phase 4 — LMS (4A delivery + 4B assessment): implemented and verified locally** (2026-11-26), on branch `phase-4-lms` (4A + 4B uncommitted). Branches are stacked: `phase-2-crm-analytics` → `phase-3-commerce` → `phase-1b-cms` → `phase-4-lms`; none is merged into `main` and the repository has no git remote.
 **Site design (ADR-033):** public site restyled from `_html/` — brand tokens, logo, sticky primary nav, CMS-managed header buttons and education (secondary) menu, section blocks (method, steps, bento cards, marquee, programme spotlight), programme landing pages with section subnav (uncommitted).
 **Phase 5A — live chat, unified inbox, notification center (ADR-034): implemented and verified locally** (2026-11-26) on branch `phase-5-communication` (uncommitted; stacked on `phase-4-lms`).
-**Phase 5B — WhatsApp Cloud API, proactive invitations, web push, İYS hook (ADR-035): implemented and verified locally** (2026-11-27) on branch `phase-5b-communication` (uncommitted; stacked on `phase-5-communication`). WhatsApp and İYS run against local adapters; live runs need Meta (D-07) and İYS (D-14) access — see DEPLOYMENT.md §7b–7c.
-Next: Phase 6 (optimization & hardening). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
+**Phase 5B — WhatsApp Cloud API, proactive invitations, web push, İYS hook (ADR-035): implemented and verified locally** (2026-11-27) on branch `phase-5b-communication` (committed; stacked on `phase-5-communication`). WhatsApp and İYS run against local adapters; live runs need Meta (D-07) and İYS (D-14) access — see DEPLOYMENT.md §7b–7c.
+**Phase 6A — staff 2FA, KVKK data requests, retention (ADR-036): implemented and verified locally** (2026-11-29) on branch `phase-6a-security-privacy` (stacked on `phase-5b-communication`).
+Next: Phase 6B (performance budget, WCAG audit, E2E/load tests, CSP nonces, backup drill, runbooks). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
 ## Verified
@@ -16,7 +17,8 @@ Still not done: first deploy to a real Coolify server.
 | Check | Result |
 |---|---|
 | `build`, `typecheck`, `lint` (all packages) | ✅ |
-| Tests | ✅ 138 passing — API 118 (incl. 15 Phase 5B tests: WhatsApp scenario 15, invitations, web push, İYS; 9 live chat / notification tests, incl. 6 assessment/assignment/certificate tests + 4 scoring unit tests, 6 LMS scenario tests, 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 17, shared 3 |
+| Tests | ✅ 151 passing — API 131 (incl. 13 Phase 6A tests: TOTP vectors, staff 2FA enrolment/login/replay/lockout/recovery/admin reset, KVKK export/erasure/on-behalf requests, retention sweep; 15 Phase 5B tests: WhatsApp scenario 15, invitations, web push, İYS; 9 live chat / notification tests, incl. 6 assessment/assignment/certificate tests + 4 scoring unit tests, 6 LMS scenario tests, 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 17, shared 3 |
+| Phase 6A in the browser | ✅ (with `STAFF_MFA_REQUIRED=true` locally) staff without 2FA opening `/yonetim` is sent to Hesabım → Güvenlik → QR + manual key shown → first code turns it on, recovery codes shown once → admin works in the same session; sign out → login asks for the code, a wrong code is refused, the right one opens the admin; user page shows “2FA açık”; KVKK screen: request logged for a test contact by e-mail → 30-day deadline → anonymized (contact, chat and messages replaced in the database); Gizlilik page prepares a copy and the JSON downloads with the expected sections. Found and fixed: summary labels in English, “continue to admin” button lost after the page refresh, portal header wrapping with the new links. Afterwards the test 2FA was removed and the flag turned off again |
 | Phase 5B in the browser | ✅ signed inbound WhatsApp webhook → thread appears live in the inbox with the WhatsApp label → agent reply delivered by the fake adapter with live status; templates synced and listed with approval state; İYS sweep reported 2 consents; invitation rule created → consented visitor on `/egitimler` gets the invitation after the delay; agent invites a visitor from the live list → shown instantly with the agent's name → accepting opens a new chat starting with the invitation, assigned to that agent; notifications page shows the push card (blocked in the embedded browser) and the “Anlık” column. Found and fixed: delivery status arriving before the message, invitations blocked for visitors with a closed chat, re-invite button hidden after an answered invitation |
 | Phase 4B in the browser | ✅ template created in the question builder → published as the program's pre-test → learner takes it (autosave, submit) → result 100 % with the correct answer revealed; certificate rule switched on → the qualifying learner gets a certificate automatically; PDF renders correctly (Turkish letters, serial, verification link); public `/sertifika/{serial}` shows it as valid |
 | Phase 4A in the browser | ✅ admin adds a module and lesson, writes content, publishes, uploads a PDF (stored privately); plans a live session 10 min ahead → learner dashboard shows it with "Derse katıl" (inside the 30-min window); program view with lock state and a staff-only draft label; lesson player with join button, content and material; PDF download 200 for the learner / 401 without a session; "Dersi tamamladım" → progress 100 %; no CSP violations. Found and fixed: download file names were hidden by CORS (`content-disposition` now exposed) |
@@ -62,10 +64,10 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D7 | Turborepo fails on this Windows machine (broken global `pnpm.cmd` shim); `pnpm -r run …` works | machine-local |
 | D8 | API image keeps workspace layout | Phase 6 |
 | D10 | Google OAuth flow not implemented | when credentials exist |
-| D11 | Staff 2FA | Phase 6 |
+| ~~D11~~ | ~~Staff 2FA~~ | **closed in 6A** (ADR-036) |
 | ~~D12~~ | ~~Form marketing consent not tied to a person~~ | **closed in Phase 2** (consent record per contact on form sync) |
 | ~~D13~~ | ~~Block reordering via buttons only~~ | **closed in 1B** (drag handle + buttons) |
-| D14 | `content_revisions` grows without pruning | retention rule (e.g. keep last 50 + all published) in Phase 6 |
+| ~~D14~~ | ~~`content_revisions` grows without pruning~~ | **closed in 6A** (restore points beyond 50 per translation are pruned; published kept) |
 | D15 | Media backup excludes `private/` and is not encrypted (public files only today) | encrypted target before Phase 4 stores private files |
 | D16 | Schedule promotion runs in every api/worker process (idempotent, but duplicated work) | move to a single BullMQ repeatable job when Redis is mandatory everywhere |
 | D17 | Media `alt`/`caption` are single-language columns (ADR-008 expects translations) | add `media_translations` with the English locale |
@@ -96,3 +98,6 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D42 | WhatsApp media is referenced (id + caption), not downloaded; agents can't send media | add with media scanning (D41) |
 | D43 | One WhatsApp number per installation, credentials in env (no `whatsapp_accounts` / `integration_secrets`) | add tables if several numbers are needed |
 | D44 | İYS source mappings (ADMIN, WHATSAPP) and WhatsApp-as-MESAJ need legal confirmation; consents changed directly in İYS are not pulled back | legal review (R-05); pull sync later |
+| D45 | KVKK export is a single JSON file (SECURITY §4.5 mentions JSON + CSV zip); uploaded submission files are listed by name, not included | add CSV/zip and files if counsel or users ask |
+| D46 | Erasure keeps order billing snapshots and append-only consent/audit rows; enrolments stay (anonymized user) | confirm scope with counsel (retention periods, tax-law basis) |
+| D47 | No KVKK request deadline reminder (overdue count is shown on the screen only) | daily reminder notification to privacy staff if needed |

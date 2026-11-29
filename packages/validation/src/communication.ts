@@ -98,6 +98,7 @@ export const NOTIFICATION_EVENTS = {
   CHAT_REPLY: { label: 'Canlı destek yanıtları', email: true, locked: [], staff: false },
   CHAT_NEW: { label: 'Yeni canlı destek görüşmesi', email: false, locked: [], staff: true },
   CHAT_ASSIGNED: { label: 'Bana atanan görüşmeler', email: true, locked: [], staff: true },
+  PRIVACY_REQUEST: { label: 'Yeni KVKK başvuruları', email: true, locked: [], staff: true },
 } as const satisfies Record<string, { label: string; email: boolean; locked: readonly NotificationChannel[]; staff: boolean }>;
 export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS;
 export const NOTIFICATION_EVENT_KEYS = Object.keys(NOTIFICATION_EVENTS) as NotificationEvent[];

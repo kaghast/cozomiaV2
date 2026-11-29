@@ -18,6 +18,10 @@ export interface MeDto {
   /** `['*']` for SUPER_ADMIN. */
   permissions: string[];
   isStaff: boolean;
+  /** Two-step verification (TOTP) is on for this account. */
+  mfaEnabled: boolean;
+  /** Staff account that must turn on two-step verification before using the admin. */
+  mfaSetupRequired: boolean;
   createdAt: string;
 }
 
@@ -40,6 +44,7 @@ export interface AdminUserDto {
   createdAt: string;
   profile: { firstName: string; lastName: string; phone: string | null } | null;
   roles: SystemRole[];
+  mfaEnabled: boolean;
 }
 
 export interface RoleDto {

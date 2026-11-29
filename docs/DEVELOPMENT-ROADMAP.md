@@ -100,12 +100,18 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [ ] WhatsApp as a notification channel; notification templates in the admin (D40 — needs approved Meta templates per event)
 
 ## Phase 6 — Optimization & hardening
+### Phase 6A ✅ implemented 2026-11-29 (ADR-036)
+- [x] Staff 2FA (TOTP + recovery codes, enforced for staff, admin reset)
+- [x] KVKK requests end-to-end: self-service export, erasure by anonymization, correction/other, staff queue with 30-day deadline, requests logged on behalf
+- [x] Retention sweep (chats, CRM activities, notifications, content restore points, exports, auth leftovers)
+- [ ] Legal review handoff: retention periods, erasure scope, export contents (with the privacy policy)
+
+### Phase 6B
 - [ ] Performance budget (Lighthouse CI), query review, caching
-- [ ] Security review (OWASP ASVS checklist), staff 2FA, dependency + image scanning
+- [ ] Security review (OWASP ASVS checklist), dependency + image scanning, CSP nonces (D5)
 - [ ] WCAG 2.2 AA audit (axe + manual keyboard/screen reader)
 - [ ] Full E2E suite in CI, load test on payments/collect/chat
 - [ ] Backup restore drill, production deployment verification, runbooks
-- [ ] KVKK workflows end-to-end (DSAR export/delete/anonymize, retention jobs) + legal review handoff
 
 ## Rough sizing
 

@@ -21,6 +21,7 @@ import { PrismaService, type Tx } from '../../common/prisma/prisma.service.js';
 import { randomToken, sha256 } from '../../common/security/crypto.js';
 import { AuditService, OutboxService } from '../system/index.js';
 import { AccessService } from './access.service.js';
+import { type MfaFactor, MfaService } from './mfa.service.js';
 import { PasswordService } from './password.service.js';
 import { type ClientInfo, SessionService } from './session.service.js';
 import { TokenService } from './token.service.js';
@@ -48,6 +49,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly tokens: TokenService,
     private readonly access: AccessService,
+    private readonly mfa: MfaService,
     private readonly mail: MailJobs,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
@@ -142,7 +144,14 @@ export class AuthService {
     await this.mail.queue(verifyEmailMail(user.email, user.profile?.firstName ?? '', this.link('/eposta-dogrula', token)));
   }
 
-  async login(input: LoginInput, info: ClientInfo): Promise<{ userId: string; tokens: IssuedTokens }> {
+  /**
+   * Password step. With two-step verification on, no session is created yet: a short-lived
+   * challenge is returned and `completeMfaLogin` finishes the login.
+   */
+  async login(
+    input: LoginInput,
+    info: ClientInfo,
+  ): Promise<{ userId: string; tokens: IssuedTokens } | { mfaRequired: true; challengeToken: string; expiresAt: Date }> {
     const user = await this.prisma.user.findFirst({ where: { email: input.email, deletedAt: null } });
     const valid = await this.passwords.verify(user?.passwordHash, input.password);
     if (!user || !valid) {
@@ -154,7 +163,22 @@ export class AuthService {
     if (!user.emailVerifiedAt) {
       throw new AppException(ERROR_CODES.EMAIL_NOT_VERIFIED, 'Giriş yapmadan önce e-posta adresinizi doğrulamanız gerekiyor.', HttpStatus.FORBIDDEN);
     }
+    if (await this.mfa.isEnabled(user.id)) {
+      const ch = await this.mfa.createChallenge(user.id, info.client);
+      return { mfaRequired: true, ...ch };
+    }
+    return this.startSession(user.id, info);
+  }
 
+  async completeMfaLogin(challengeToken: string, factor: MfaFactor, info: ClientInfo) {
+    const userId = await this.mfa.completeChallenge(challengeToken, factor);
+    const ctx = await this.access.forUser(userId);
+    if (!ctx || ctx.status === 'SUSPENDED') throw AppException.unauthenticated();
+    return this.startSession(userId, info);
+  }
+
+  private async startSession(userId: string, info: ClientInfo): Promise<{ userId: string; tokens: IssuedTokens }> {
+    const user = { id: userId };
     const refresh = await this.prisma.$transaction(async (tx) => {
       const issued = await this.sessions.create(user.id, info, tx);
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });

@@ -2,6 +2,7 @@ import { CLIENT_HEADER, COOKIES } from '@cozomia/shared';
 import {
   forgotPasswordSchema,
   loginSchema,
+  mfaLoginSchema,
   refreshSchema,
   registerSchema,
   resendVerificationSchema,
@@ -111,7 +112,25 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const info = clientInfo(req);
-    const { userId, tokens } = await this.auth.login(body, info);
+    const result = await this.auth.login(body, info);
+    if ('mfaRequired' in result) return { data: result };
+    return this.respondWithTokens(res, info, result.tokens, { userId: result.userId });
+  }
+
+  @Public()
+  @SkipCsrf()
+  @Throttle(AUTH_LIMIT)
+  @Post('login/mfa')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Second step of login: authenticator code or a recovery code for the challenge from /auth/login.' })
+  @ApiZodBody(mfaLoginSchema)
+  async loginMfa(
+    @Body(zodPipe(mfaLoginSchema)) body: z.output<typeof mfaLoginSchema>,
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const info = clientInfo(req);
+    const { userId, tokens } = await this.auth.completeMfaLogin(body.challengeToken, { code: body.code, recoveryCode: body.recoveryCode }, info);
     return this.respondWithTokens(res, info, tokens, { userId });
   }
 

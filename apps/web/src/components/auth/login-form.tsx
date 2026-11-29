@@ -7,25 +7,33 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/errors';
 import { useApiForm } from './use-api-form';
 
 export function LoginForm({ next }: { next: string | null }) {
   const t = useTranslations('auth');
   const { form, formError, handle } = useApiForm(loginSchema, { defaultValues: { email: '', password: '' } });
   const [unverified, setUnverified] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = handle(async (values) => {
     setUnverified(false);
+    let res: { data: { mfaRequired?: boolean; challengeToken?: string } };
     try {
-      await api('/auth/login', { method: 'POST', body: values, noRefresh: true });
+      res = await api('/auth/login', { method: 'POST', body: values, noRefresh: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') setUnverified(true);
       throw err;
     }
-    const me = await api<{ data: MeDto }>('/me');
-    window.location.assign(next ?? (me.data.isStaff ? '/yonetim' : '/hesabim'));
+    if (res.data.mfaRequired && res.data.challengeToken) {
+      setChallenge(res.data.challengeToken);
+      return;
+    }
+    await afterLogin(next);
   });
+
+  if (challenge) return <MfaStep challengeToken={challenge} next={next} onRestart={() => setChallenge(null)} />;
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
@@ -62,6 +70,87 @@ export function LoginForm({ next }: { next: string | null }) {
           {t('registerTitle')}
         </Link>
       </p>
+    </form>
+  );
+}
+
+async function afterLogin(next: string | null) {
+  const me = await api<{ data: MeDto }>('/me');
+  window.location.assign(next ?? (me.data.isStaff ? '/yonetim' : '/hesabim'));
+}
+
+/** Second step: 6-digit authenticator code, or a one-time recovery code. */
+function MfaStep({ challengeToken, next, onRestart }: { challengeToken: string; next: string | null; onRestart: () => void }) {
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await api('/auth/login/mfa', {
+        method: 'POST',
+        noRefresh: true,
+        body: useRecovery ? { challengeToken, recoveryCode: value } : { challengeToken, code: value },
+      });
+      await afterLogin(next);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setExpired(true);
+      setError(errorMessage(err));
+      setValue('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-5">
+      <div>
+        <h2 className="text-xl font-medium">İki adımlı doğrulama</h2>
+        <p className="mt-1 text-sm text-muted">
+          {useRecovery
+            ? 'Hesabınızı açarken kaydettiğiniz kurtarma kodlarından birini girin. Her kod yalnızca bir kez kullanılabilir.'
+            : 'Doğrulama uygulamanızda (Google Authenticator, Microsoft Authenticator vb.) görünen 6 haneli kodu girin.'}
+        </p>
+      </div>
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {expired ? (
+        <Button type="button" size="lg" onClick={onRestart}>
+          Yeniden giriş yap
+        </Button>
+      ) : (
+        <>
+          <Field id="mfa-code" label={useRecovery ? 'Kurtarma kodu' : 'Doğrulama kodu'}>
+            <Input
+              autoFocus
+              autoComplete="one-time-code"
+              inputMode={useRecovery ? 'text' : 'numeric'}
+              maxLength={useRecovery ? 11 : 7}
+              placeholder={useRecovery ? 'xxxxx-xxxxx' : '123456'}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" size="lg" loading={busy} disabled={!value.trim()}>
+            Doğrula ve giriş yap
+          </Button>
+          <button
+            type="button"
+            className="text-sm text-muted underline-offset-4 hover:underline"
+            onClick={() => {
+              setUseRecovery((v) => !v);
+              setValue('');
+              setError(null);
+            }}
+          >
+            {useRecovery ? 'Doğrulama uygulamasındaki kodu kullan' : 'Telefonuma erişemiyorum — kurtarma kodu kullan'}
+          </button>
+        </>
+      )}
     </form>
   );
 }

@@ -3,6 +3,7 @@ import { listUsersQuerySchema, setUserRolesSchema, setUserStatusSchema } from '@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -60,6 +61,12 @@ export class UsersController {
     @Req() req: AuthedRequest,
   ) {
     return { data: await this.users.setStatus(actor, id, body.status, req) };
+  }
+
+  @Delete('users/:id/mfa')
+  @RequirePermissions('users.manage')
+  async resetMfa(@CurrentUser() actor: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.users.resetMfa(actor, id) };
   }
 
   @Post('users/:id/sessions/revoke')

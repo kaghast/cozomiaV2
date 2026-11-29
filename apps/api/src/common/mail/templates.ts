@@ -62,6 +62,19 @@ export function accountExistsMail(to: string, loginLink: string, resetLink: stri
   };
 }
 
+export function mfaChangedMail(to: string, enabled: boolean): MailMessage {
+  const title = enabled ? 'İki adımlı doğrulama açıldı' : 'İki adımlı doğrulama kapatıldı';
+  const body = enabled
+    ? 'Hesabınızda iki adımlı doğrulama açıldı; girişlerde artık doğrulama uygulamanızdaki kod da istenecek. Diğer cihazlardaki oturumlar kapatıldı.'
+    : 'Hesabınızda iki adımlı doğrulama kapatıldı.';
+  return {
+    to,
+    subject: title,
+    html: layout(title, `<p>${body}</p><p>Bu işlemi siz yapmadıysanız hemen şifrenizi değiştirin ve bizimle iletişime geçin.</p>`),
+    text: `${body} Bu işlemi siz yapmadıysanız hemen şifrenizi değiştirin.`,
+  };
+}
+
 export function passwordChangedMail(to: string): MailMessage {
   const title = 'Şifreniz değiştirildi';
   return {
@@ -72,5 +85,15 @@ export function passwordChangedMail(to: string): MailMessage {
       `<p>Hesabınızın şifresi değiştirildi ve diğer cihazlardaki oturumlar kapatıldı.</p><p>Bu işlemi siz yapmadıysanız hemen şifre sıfırlama yapın ve bizimle iletişime geçin.</p>`,
     ),
     text: 'Hesabınızın şifresi değiştirildi. Bu işlemi siz yapmadıysanız hemen şifrenizi sıfırlayın.',
+  };
+}
+
+/** KVKK request answered / export ready (ADR-036). */
+export function dataRequestMail(to: string, title: string, body: string, link?: { href: string; label: string }): MailMessage {
+  return {
+    to,
+    subject: title,
+    html: layout(title, `<p>${escapeHtml(body).replace(/\n/g, '<br>')}</p>${link ? button(link.href, link.label) : ''}`),
+    text: `${body}${link ? `\n\n${link.label}: ${link.href}` : ''}`,
   };
 }

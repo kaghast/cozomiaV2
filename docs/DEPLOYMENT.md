@@ -139,6 +139,12 @@ Requires İYS brand registration and API credentials (D-14, legal R-05). Set `IY
 
 Generate keys once (`pnpm --filter @cozomia/api vapid`) and set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT`). Rotating the keys invalidates all browser subscriptions; users re-enable push on *Hesabım → Bildirimler*.
 
+## 7e. Staff 2FA and KVKK operations (Phase 6A)
+
+- **2FA:** `STAFF_MFA_REQUIRED` is on by default in production and staging. After the first deploy, every staff member is sent to *Hesabım → Güvenlik* on their first visit to the admin and enrols with an authenticator app; ask them to store the recovery codes. Make sure `DATA_ENCRYPTION_KEY` is set before anyone enrols — the TOTP secrets are encrypted with it, and losing or changing the key without re-encryption means everyone must enrol again (an administrator resets a user's 2FA on the user page). Keep at least two super admins with 2FA so one can reset the other.
+- **KVKK requests:** give the data-protection contact a role with `privacy.manage` (CRM Yöneticisi has it). Requests arrive in *Yönetim → KVKK başvuruları* with a 30-day deadline; requests received by e-mail, letter or KEP are logged there after checking the person's identity. Erasure runs the anonymization (irreversible); export files are kept for 7 days in private storage.
+- **Retention:** the worker sweeps every 6 hours with the `RETENTION_*` periods (defaults: chats and CRM activities 3 years, notifications 1 year, 50 restore points per page). Confirm the periods with counsel together with the privacy policy; analytics keeps its own `ANALYTICS_RETENTION_DAYS`.
+
 ## 8. Local development quickstart
 
 ```

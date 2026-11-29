@@ -10,6 +10,7 @@ export interface AuthUser {
   roles: SystemRole[];
   permissions: ReadonlySet<PermissionKey>;
   isSuperAdmin: boolean;
+  mfaEnabled: boolean;
   /** How the request authenticated (CSRF applies to cookies only). */
   via: 'cookie' | 'bearer';
 }

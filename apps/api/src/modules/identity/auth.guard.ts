@@ -1,5 +1,6 @@
-import { COOKIES, CSRF_HEADER, ERROR_CODES, type PermissionKey } from '@cozomia/shared';
-import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
+import { COOKIES, CSRF_HEADER, ERROR_CODES, type PermissionKey, STAFF_ROLES } from '@cozomia/shared';
+import { type CanActivate, type ExecutionContext, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { Reflector } from '@nestjs/core';
 import { AppException } from '../../common/http/app-exception.js';
 import { safeEqual } from '../../common/security/crypto.js';
@@ -23,6 +24,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * 2. Authentication: bearer token (mobile) or access cookie (web); session family must still be active.
  * 3. Authorization: every permission in @RequirePermissions must be held, and one of
  *    @RequireAnyPermission (SUPER_ADMIN passes both).
+ * 4. Staff two-step verification: with STAFF_MFA_REQUIRED, a staff account without TOTP gets
+ *    403 MFA_REQUIRED on every permission-protected route until it enrols (ADR-036).
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -31,6 +34,7 @@ export class AuthGuard implements CanActivate {
     private readonly tokens: TokenService,
     private readonly access: AccessService,
     private readonly sessions: SessionService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -60,6 +64,9 @@ export class AuthGuard implements CanActivate {
 
     if (isPublic) return true;
     if (!user) throw AppException.unauthenticated();
+    if ((required.length || anyOf.length) && this.config.staffMfaRequired && !user.mfaEnabled && user.roles.some((r) => STAFF_ROLES.includes(r))) {
+      throw new AppException(ERROR_CODES.MFA_REQUIRED, 'Yönetim paneli için iki adımlı doğrulamayı açmanız gerekiyor.', HttpStatus.FORBIDDEN);
+    }
     if (required.length && !this.access.can(user, required)) throw AppException.forbidden();
     if (anyOf.length && !anyOf.some((p) => this.access.can(user, [p]))) throw AppException.forbidden();
     return true;
@@ -79,6 +86,7 @@ export class AuthGuard implements CanActivate {
       roles: ctx.roles,
       permissions: ctx.permissions,
       isSuperAdmin: ctx.isSuperAdmin,
+      mfaEnabled: ctx.mfaEnabled,
       via,
     };
   }

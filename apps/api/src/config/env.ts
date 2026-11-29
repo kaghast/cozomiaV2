@@ -100,6 +100,20 @@ export const envSchema = z
     IYS_CODE: z.string().optional(),
     IYS_BRAND_CODE: z.string().optional(),
 
+    /** Staff accounts must use two-step verification (TOTP) to reach admin routes. Default: on in production/staging. */
+    STAFF_MFA_REQUIRED: bool.optional(),
+    /** Issuer shown in authenticator apps. */
+    MFA_ISSUER: z.string().default('Cozomia'),
+
+    /** KVKK retention (SECURITY.md §4.7 — to be confirmed by counsel). 0 = keep. */
+    RETENTION_CHAT_DAYS: z.coerce.number().int().min(0).default(3 * 365),
+    RETENTION_CRM_ACTIVITY_DAYS: z.coerce.number().int().min(0).default(3 * 365),
+    RETENTION_NOTIFICATION_DAYS: z.coerce.number().int().min(0).default(365),
+    /** Content revisions kept per page/post translation (published revisions are always kept). */
+    RETENTION_CONTENT_REVISIONS: z.coerce.number().int().min(5).default(50),
+    /** Generated KVKK export files can be downloaded for this many days. */
+    DATA_EXPORT_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+
     OPENAPI_ENABLED: bool.default(true),
     SEED_ADMIN_EMAIL: z.string().optional(),
   })
@@ -145,6 +159,8 @@ export interface AppConfig extends Env {
   isProduction: boolean;
   cookieSecure: boolean;
   corsOrigins: string[];
+  /** Resolved STAFF_MFA_REQUIRED. */
+  staffMfaRequired: boolean;
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -159,6 +175,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     ...env,
     isProduction,
     cookieSecure: env.COOKIE_SECURE ?? env.WEB_ORIGIN.startsWith('https://'),
+    staffMfaRequired: env.STAFF_MFA_REQUIRED ?? isProduction,
     corsOrigins: [
       env.WEB_ORIGIN,
       ...env.CORS_ORIGINS.split(',')

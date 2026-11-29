@@ -7,6 +7,7 @@ import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { AuditService, pageMeta } from '../system/index.js';
 import { AccessService } from './access.service.js';
 import { type AuthUser } from './auth.decorators.js';
+import { MfaService } from './mfa.service.js';
 import { SessionService } from './session.service.js';
 
 const userSelect = {
@@ -18,10 +19,14 @@ const userSelect = {
   createdAt: true,
   profile: { select: { firstName: true, lastName: true, phone: true } },
   roles: { select: { role: { select: { key: true, name: true } } } },
+  mfa: { select: { enabledAt: true } },
 } as const;
 
-type Row = { roles: { role: { key: string; name: string } }[] } & Record<string, unknown>;
-const present = <T extends Row>(u: T) => ({ ...u, roles: u.roles.map((r) => r.role.key as SystemRole) });
+type Row = { roles: { role: { key: string; name: string } }[]; mfa: { enabledAt: Date | null } | null } & Record<string, unknown>;
+const present = <T extends Row>(u: T) => {
+  const { mfa, ...rest } = u;
+  return { ...rest, roles: u.roles.map((r) => r.role.key as SystemRole), mfaEnabled: Boolean(mfa?.enabledAt) };
+};
 
 /** Admin user management. Every mutation is audited and enforces escalation rules server-side. */
 @Injectable()
@@ -31,6 +36,7 @@ export class UsersService {
     private readonly audit: AuditService,
     private readonly access: AccessService,
     private readonly sessions: SessionService,
+    private readonly mfa: MfaService,
   ) {}
 
   async list(q: ListUsersQuery) {
@@ -110,6 +116,17 @@ export class UsersService {
       );
     });
     this.access.invalidateUser(userId);
+    return this.get(userId);
+  }
+
+  /** Lost authenticator: removes the user's second factor (they enrol again at next login). */
+  async resetMfa(actor: AuthUser, userId: string) {
+    if (actor.id === userId) throw AppException.conflict('Kendi doğrulamanızı Hesabım → Güvenlik bölümünden yönetin.');
+    const target = await this.get(userId);
+    if (target.roles.includes('SUPER_ADMIN') && !actor.isSuperAdmin) {
+      throw AppException.forbidden('Süper Yönetici hesapları yalnızca bir Süper Yönetici tarafından değiştirilebilir.');
+    }
+    await this.mfa.resetByAdmin(actor.id, userId);
     return this.get(userId);
   }
 

@@ -29,13 +29,19 @@ export default async function PortalLayout({ children }: { children: React.React
             <Button asChild variant="ghost" size="sm">
               <Link href="/hesabim/siparisler">Siparişlerim</Link>
             </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/hesabim/guvenlik">Güvenlik</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/hesabim/gizlilik">Gizlilik</Link>
+            </Button>
             {me.isStaff ? (
               <Button asChild variant="ghost" size="sm">
                 <Link href="/yonetim">{t('admin')}</Link>
               </Button>
             ) : null}
             <NotificationBell />
-            <span className="hidden text-sm text-muted sm:inline">
+            <span className="hidden whitespace-nowrap text-sm text-muted xl:inline">
               {me.firstName} {me.lastName}
             </span>
             <LogoutButton />

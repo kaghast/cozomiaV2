@@ -1,7 +1,7 @@
 # Cozomia — Security & KVKK Design
 
-Status: **Approved 2026-11-25; Phase 0 controls implemented (see §7)**
-Last updated: 2026-11-25
+Status: **Approved 2026-11-25; Phase 0 + 6A controls implemented (see §7)**
+Last updated: 2026-11-29
 
 > This document describes technical and operational controls. It is **not legal advice**. KVKK compliance requires review by a qualified Turkish data-protection lawyer; the platform provides the configurable workflows that such a review will rely on.
 
@@ -93,5 +93,6 @@ KVKK "special categories" (health, religion, biometrics, etc.) are **not collect
 | Cookie consent before non-essential cookies; consent evidence stored | Done, tested | `consent-banner.tsx`, `consent_records` |
 | Third-party video loads only on click (youtube-nocookie / Vimeo dnt) | Done | `video-embed.tsx` |
 | Form submissions visible only with CRM permissions; IP stored only as peppered hash | Done, tested | `cms.controllers.ts` |
-| Staff 2FA | **Not yet** | Phase 6 |
-| Field-level encryption helper | **Not yet** | needed from Phase 3 (TCKN) |
+| Staff 2FA (TOTP + recovery codes, enforced for staff) | Done, tested (ADR-036) | `identity/mfa.service.ts`, `common/security/totp.ts`, `test/security-privacy.test.ts` |
+| KVKK requests: export, erasure (anonymization), correction; retention sweep | Done, tested (ADR-036) | `modules/privacy/*` |
+| Field-level encryption helper | Done (TCKN, TOTP secrets) | `common/security/crypto.ts` |

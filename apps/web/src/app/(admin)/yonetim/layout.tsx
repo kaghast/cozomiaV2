@@ -31,6 +31,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
 
+  // Staff without two-step verification set it up first (the API refuses admin routes too — ADR-036).
+  if (me.mfaSetupRequired) redirect('/hesabim/guvenlik?gerekli=1');
+
   const items: NavItem[] = [
     { href: '/yonetim', label: t('admin.nav.overview'), group: null, show: true },
     { href: '/yonetim/sayfalar', label: 'Sayfalar', group: 'İçerik', show: can(me, 'content.read') },
@@ -59,6 +62,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/yonetim/analitik', label: 'Web analitiği', group: 'Analitik', show: can(me, 'analytics.read') },
     { href: '/yonetim/kullanicilar', label: t('admin.nav.users'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/roller', label: t('admin.nav.roles'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
+    { href: '/yonetim/kvkk', label: 'KVKK başvuruları', group: t('admin.nav.groupSystem'), show: can(me, 'privacy.manage') },
     { href: '/yonetim/denetim-kayitlari', label: t('admin.nav.audit'), group: t('admin.nav.groupSystem'), show: can(me, 'audit.read') },
     { href: '/yonetim/arka-plan-isleri', label: t('admin.nav.jobs'), group: t('admin.nav.groupSystem'), show: can(me, 'jobs.manage') },
   ];
