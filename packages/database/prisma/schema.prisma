@@ -1174,6 +1174,8 @@ model Program {
 
   cover         Media?              @relation("ProgramCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
   landingPage   Page?               @relation("ProgramLanding", fields: [landingPageId], references: [id], onDelete: SetNull)
+  gifts         ProgramGift[]       @relation("ProgramGifts")
+  giftedBy      ProgramGift[]       @relation("ProgramGiftedBy")
   cohorts       ProgramCohort[]
   product       Product?
   enrollments   Enrollment[]
@@ -1599,6 +1601,8 @@ enum EnrollmentStatus {
 enum EnrollmentSource {
   PURCHASE
   MANUAL
+  /// Granted automatically with a purchase of another programme (ADR-041)
+  GIFT
 }
 
 model Enrollment {
@@ -1617,9 +1621,13 @@ model Enrollment {
   completedAt     DateTime?        @map("completed_at") @db.Timestamptz(3)
   /// Null = no time limit.
   accessExpiresAt DateTime?        @map("access_expires_at") @db.Timestamptz(3)
+  /// GIFT enrolments: the purchased enrolment that brought this gift (ends with it on refund).
+  giftOfId        String?          @map("gift_of_id") @db.Uuid
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user        User                @relation("UserEnrollments", fields: [userId], references: [id], onDelete: Restrict)
+  giftOf      Enrollment?         @relation("EnrollmentGift", fields: [giftOfId], references: [id], onDelete: SetNull)
+  gifts       Enrollment[]        @relation("EnrollmentGift")
   contact     Contact?            @relation(fields: [contactId], references: [id], onDelete: SetNull)
   program     Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
   cohort      ProgramCohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
@@ -1634,7 +1642,22 @@ model Enrollment {
   @@index([cohortId, status])
   @@index([programId, status])
   @@index([orderItemId])
+  @@index([giftOfId])
   @@map("enrollments")
+}
+
+/// Programmes given with a purchase of another programme, with lifetime access (ADR-041).
+model ProgramGift {
+  programId     String   @map("program_id") @db.Uuid
+  giftProgramId String   @map("gift_program_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  program     Program @relation("ProgramGifts", fields: [programId], references: [id], onDelete: Cascade)
+  giftProgram Program @relation("ProgramGiftedBy", fields: [giftProgramId], references: [id], onDelete: Cascade)
+
+  @@id([programId, giftProgramId])
+  @@index([giftProgramId])
+  @@map("program_gifts")
 }
 
 // ───────────────────────────── CMS collections (Phase 1B) ─────────────────────────────

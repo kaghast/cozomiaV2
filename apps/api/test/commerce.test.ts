@@ -335,3 +335,50 @@ describe('Refunds and revenue', () => {
     expect(rep.products.find((p: { productId: string }) => p.productId === item.productId)).toMatchObject({ grossMinor: 120_000, refundedMinor: 120_000 });
   });
 });
+
+describe('Gift programmes (ADR-041)', () => {
+  it('grants the gift with lifetime access on payment, skips owners, announces it and takes it back on a full refund', async () => {
+    const workshop = await createProgram('ux-atolye', { amount: 500 });
+    const figma = (await h.http().post('/api/v1/admin/programs').set(auth(admin)).send({ title: 'Figma', slug: 'figma-hediye', status: 'PUBLISHED', kind: 'LIFELONG', delivery: 'ASYNC', sku: 'FIGMA-H' }).expect(201)).body.data as { id: string };
+    const base = { title: 'Program ux-atolye', slug: 'ux-atolye', status: 'PUBLISHED', sku: 'UX-ATOLYE', summary: 'Özet' };
+    // A programme cannot gift itself; unknown programmes are refused.
+    await h.http().put(`/api/v1/admin/programs/${workshop.programId}`).set(auth(admin)).send({ ...base, giftProgramIds: [workshop.programId] }).expect(409);
+    await h.http().put(`/api/v1/admin/programs/${workshop.programId}`).set(auth(admin)).send({ ...base, giftProgramIds: [crypto.randomUUID()] }).expect(400);
+    const saved = await h.http().put(`/api/v1/admin/programs/${workshop.programId}`).set(auth(admin)).send({ ...base, giftProgramIds: [figma.id] }).expect(200);
+    expect(saved.body.data.giftProgramIds).toEqual([figma.id]);
+    const pub = await h.http().get('/api/v1/public/programs/ux-atolye').expect(200);
+    expect(pub.body.data.gifts).toEqual([{ title: 'Figma', slug: 'figma-hediye' }]);
+
+    await createUser(h, 'ux-hediye@example.com');
+    const t = (await mobileLogin(h, 'ux-hediye@example.com')).accessToken;
+    const order = (await buy(t, workshop)).body.data;
+    const a = await startPayment(t, order.id);
+    fake.setOutcome(a.token, 'success');
+    await callback(a.attemptId, a.token).expect(303);
+    await settle();
+
+    const user = await h.prisma.user.findFirstOrThrow({ where: { email: 'ux-hediye@example.com' } });
+    const gift = await h.prisma.enrollment.findFirstOrThrow({ where: { userId: user.id, programId: figma.id } });
+    expect(gift).toMatchObject({ source: 'GIFT', status: 'ACTIVE', accessExpiresAt: null, orderItemId: null });
+    const purchased = await h.prisma.enrollment.findFirstOrThrow({ where: { userId: user.id, programId: workshop.programId } });
+    expect(gift.giftOfId).toBe(purchased.id);
+    const mail = h.mail.outbox.find((m) => m.to === 'ux-hediye@example.com' && m.subject.includes(order.number));
+    expect(mail?.text).toContain('Hediye: Figma');
+
+    // Someone who already has the gift programme does not get a second enrolment.
+    await createUser(h, 'zatenvar@example.com');
+    const owner = await h.prisma.user.findFirstOrThrow({ where: { email: 'zatenvar@example.com' } });
+    await h.prisma.enrollment.create({ data: { userId: owner.id, programId: figma.id, source: 'MANUAL' } });
+    const t2 = (await mobileLogin(h, 'zatenvar@example.com')).accessToken;
+    const order2 = (await buy(t2, workshop)).body.data;
+    const a2 = await startPayment(t2, order2.id);
+    fake.setOutcome(a2.token, 'success');
+    await callback(a2.attemptId, a2.token).expect(303);
+    expect(await h.prisma.enrollment.count({ where: { userId: owner.id, programId: figma.id } })).toBe(1);
+
+    // A full refund of the workshop ends the gift as well.
+    const orderItem = await h.prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id } });
+    await h.http().post(`/api/v1/admin/orders/${order.id}/refunds`).set(auth(admin)).send({ reason: 'İade', items: [{ orderItemId: orderItem.id, amount: 500 }] }).expect(201);
+    expect((await h.prisma.enrollment.findUniqueOrThrow({ where: { id: gift.id } })).status).toBe('CANCELLED');
+  });
+});

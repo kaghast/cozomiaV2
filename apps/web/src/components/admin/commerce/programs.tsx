@@ -66,6 +66,7 @@ interface ProgramDto {
   seoTitle: string | null;
   seoDescription: string | null;
   landingPageId: string | null;
+  giftProgramIds: string[];
   updatedAt: string;
   product: { id: string; sku: string; isActive: boolean; taxRateBp: number; prices: Price[] } | null;
   cohorts: Cohort[];
@@ -201,6 +202,7 @@ function ProgramForm({ program, canManage }: { program?: ProgramDto; canManage: 
       seoTitle: program?.seoTitle ?? '',
       seoDescription: program?.seoDescription ?? '',
       landingPageId: program?.landingPageId ?? null,
+      giftProgramIds: program?.giftProgramIds ?? [],
       sku: program?.product?.sku ?? '',
       isPurchasable: program?.product?.isActive ?? true,
       taxRateBp: program?.product?.taxRateBp ?? 2000,
@@ -323,6 +325,7 @@ function ProgramForm({ program, canManage }: { program?: ProgramDto; canManage: 
               </Field>
             </div>
             <LandingPageField value={form.watch('landingPageId') ?? null} onChange={(v) => form.setValue('landingPageId', v, { shouldDirty: true })} />
+            <GiftProgramsField selfId={program?.id ?? null} value={form.watch('giftProgramIds') ?? []} onChange={(v) => form.setValue('giftProgramIds', v, { shouldDirty: true })} />
           </fieldset>
           {canManage ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -642,5 +645,32 @@ function LandingPageField({ value, onChange }: { value: string | null; onChange:
         Seçilen sayfanın bölümleri program sayfasında gösterilir (sayfa yayında olmalı). Metinlerde {'{{baslangic}}'}, {'{{kontenjan}}'}, {'{{fiyat}}'}, {'{{sure}}'} ve {'{{donem}}'} güncel bilgilerle değiştirilir; “Kayıt ve bilgi formu” bölümü fiyatı ve sepete ekle düğmesini programdan alır.
       </p>
     </div>
+  );
+}
+
+/** Gift programmes (ADR-041): every buyer also gets these, with lifetime access; a full refund takes them back. */
+function GiftProgramsField({ selfId, value, onChange }: { selfId: string | null; value: string[]; onChange: (v: string[]) => void }) {
+  const programs = useQuery({
+    queryKey: ['catalog', 'programs', 'all-for-gifts'],
+    queryFn: () => api<{ data: { id: string; title: string; status: string; kind: string }[] }>('/admin/programs?pageSize=100').then((r) => r.data),
+  });
+  const options = (programs.data ?? []).filter((p) => p.id !== selfId);
+  return (
+    <fieldset className="grid gap-2 rounded-md border border-line p-4">
+      <legend className="px-1 text-sm font-medium">Hediye programlar</legend>
+      <p className="text-xs text-muted">Bu programı satın alan herkes seçilen programlara da ömür boyu erişimle kaydedilir. Zaten kayıtlı olanlara ikinci kayıt açılmaz; satın alma tamamen iade edilirse hediye de kapanır.</p>
+      {programs.isPending ? <Spinner className="size-4" /> : null}
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {options.map((p) => (
+          <label key={p.id} className="flex items-center gap-2 text-sm">
+            <Checkbox checked={value.includes(p.id)} onChange={(e) => onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))} />
+            <span>
+              {p.title}
+              {p.status !== 'PUBLISHED' ? <span className="text-muted"> (taslak)</span> : null}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

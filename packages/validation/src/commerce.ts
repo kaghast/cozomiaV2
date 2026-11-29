@@ -60,6 +60,8 @@ export const programUpsertSchema = z.object({
   seoDescription: optText(300),
   /** CMS page used as the programme's landing page (ADR-040); null = built-in layout. */
   landingPageId: uuidSchema.optional().nullable(),
+  /** Programmes given automatically, with lifetime access, to every buyer (ADR-041). */
+  giftProgramIds: z.array(uuidSchema).max(5).default([]),
   /** Sellable product of the program. */
   sku: z
     .string()

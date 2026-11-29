@@ -29,6 +29,8 @@ export interface PublicProgram {
   price: { id: string; amountMinor: number; currency: string; label: string | null } | null;
   fromMinor: number | null;
   purchasable: boolean;
+  /** Programmes given with this one, lifetime access (ADR-041). */
+  gifts?: { title: string; slug: string }[];
   /** Detail endpoint only: the linked CMS landing page's published blocks (ADR-040). */
   landing?: { blocks: { type: string; data: unknown; isVisible?: boolean }[]; media: Record<string, MediaDto> } | null;
   /** Detail endpoint only: published lesson outline. */

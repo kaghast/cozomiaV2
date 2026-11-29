@@ -72,7 +72,13 @@ export class RefundsService {
         if (!res.ok) continue;
         refunded += item.amountMinor;
         const oi = await tx.orderItem.update({ where: { id: item.orderItemId }, data: { refundedMinor: { increment: item.amountMinor } } });
-        if (oi.refundedMinor >= oi.totalMinor) await tx.enrollment.updateMany({ where: { orderItemId: oi.id, status: 'ACTIVE' }, data: { status: 'REFUNDED', endedAt: new Date() } });
+        if (oi.refundedMinor >= oi.totalMinor) {
+          const ended = await tx.enrollment.findMany({ where: { orderItemId: oi.id, status: 'ACTIVE' }, select: { id: true } });
+          await tx.enrollment.updateMany({ where: { orderItemId: oi.id, status: 'ACTIVE' }, data: { status: 'REFUNDED', endedAt: new Date() } });
+          // Gifts that came with the refunded purchase end too (ADR-041).
+          if (ended.length)
+            await tx.enrollment.updateMany({ where: { giftOfId: { in: ended.map((e) => e.id) }, status: 'ACTIVE' }, data: { status: 'CANCELLED', endedAt: new Date() } });
+        }
       }
       const failed = results.filter((r) => !r.ok);
       await tx.refund.update({

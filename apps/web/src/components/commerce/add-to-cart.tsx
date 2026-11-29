@@ -1,6 +1,8 @@
 'use client';
 
 import { Alert } from '@cozomia/ui';
+import { Gift } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api/client';
@@ -62,6 +64,23 @@ export function AddToCart({ program }: { program: PublicProgram }) {
         <p className="text-muted">Fiyat bilgisi yakında.</p>
       )}
       <p className="-mt-3 text-xs text-muted">KDV dahil.</p>
+      {program.gifts?.length ? (
+        <p className="-mt-1 flex items-start gap-2 rounded-[12px] bg-accent-soft/60 px-3 py-2 text-sm">
+          <Gift className="mt-0.5 size-4 flex-none text-accent" aria-hidden />
+          <span>
+            Hediye:{' '}
+            {program.gifts.map((g, i) => (
+              <span key={g.slug}>
+                {i ? ', ' : ''}
+                <Link href={`/egitimler/${g.slug}`} className="font-semibold underline-offset-4 hover:underline">
+                  {g.title}
+                </Link>
+              </span>
+            ))}{' '}
+            — ömür boyu erişim, kayıtla birlikte hesabınıza tanımlanır.
+          </span>
+        </p>
+      ) : null}
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <button type="button" className="cz-btn cz-btn--red cz-btn--block disabled:cursor-not-allowed disabled:opacity-50" onClick={add} disabled={!canBuy || busy} aria-busy={busy} data-track="cta" data-track-label="Sepete ekle">

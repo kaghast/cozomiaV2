@@ -61,7 +61,22 @@ export class CommerceSyncService implements OnModuleInit {
         await tx.contact.updateMany({ where: { id: order.contactId!, lifecycle: { in: ['LEAD', 'PROSPECT'] } }, data: { lifecycle: 'CUSTOMER' } });
       });
     }
-    await this.notifications.notify({ userId: order.userId, event: 'ORDER_PAID', title: `Ödemeniz alındı: ${order.number}`, body: 'Siparişiniz onaylandı. Eğitimlerinize Eğitimlerim sayfasından ulaşabilirsiniz.', link: '/hesabim/siparisler', mail: orderPaidMail(order.user.email, order.user.profile?.firstName ?? '', order, `${this.config.WEB_ORIGIN}/hesabim/siparisler`) });
+    // Gift programmes granted with this order (ADR-041).
+    const gifts = await this.prisma.enrollment.findMany({
+      where: { source: 'GIFT', giftOf: { orderItem: { orderId: order.id } } },
+      select: { program: { select: { title: true } } },
+    });
+    const giftNames = gifts.map((g) => g.program.title);
+    await this.notifications.notify({
+      userId: order.userId,
+      event: 'ORDER_PAID',
+      title: `Ödemeniz alındı: ${order.number}`,
+      body: giftNames.length
+        ? `Siparişiniz onaylandı. Hediye: ${giftNames.join(', ')} (ömür boyu erişim). Eğitimlerinize Eğitimlerim sayfasından ulaşabilirsiniz.`
+        : 'Siparişiniz onaylandı. Eğitimlerinize Eğitimlerim sayfasından ulaşabilirsiniz.',
+      link: '/hesabim/siparisler',
+      mail: orderPaidMail(order.user.email, order.user.profile?.firstName ?? '', order, `${this.config.WEB_ORIGIN}/hesabim/siparisler`, giftNames),
+    });
     if (order.totalMinor > 0) {
       const res = await this.invoices.issue(order).catch((err: Error) => ({ status: 'FAILED' as const, message: err.message }));
       await this.prisma.order.update({ where: { id: order.id }, data: { invoiceStatus: res.status, ...('number' in res && res.number ? { invoiceNumber: res.number } : {}) } });

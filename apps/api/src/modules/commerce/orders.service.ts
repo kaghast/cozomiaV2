@@ -197,7 +197,14 @@ export class OrdersService {
         attention.push(`${item.nameSnapshot}: kullanıcı zaten kayıtlı (mükerrer satın alma).`);
         continue;
       }
-      await tx.enrollment.create({ data: { userId: order.userId, contactId: order.contactId, programId, cohortId: item.cohortId, orderItemId: item.id, source: 'PURCHASE' } });
+      const enrollment = await tx.enrollment.create({ data: { userId: order.userId, contactId: order.contactId, programId, cohortId: item.cohortId, orderItemId: item.id, source: 'PURCHASE' } });
+      // Gift programmes (ADR-041): lifetime access, unless the buyer already has the programme.
+      const gifts = await tx.programGift.findMany({ where: { programId, giftProgram: { deletedAt: null } }, select: { giftProgramId: true } });
+      for (const g of gifts) {
+        const has = await tx.enrollment.findFirst({ where: { userId: order.userId, programId: g.giftProgramId, status: { in: ['ACTIVE', 'COMPLETED'] } }, select: { id: true } });
+        if (has) continue;
+        await tx.enrollment.create({ data: { userId: order.userId, contactId: order.contactId, programId: g.giftProgramId, source: 'GIFT', giftOfId: enrollment.id, accessExpiresAt: null } });
+      }
     }
     await tx.order.update({
       where: { id: orderId },

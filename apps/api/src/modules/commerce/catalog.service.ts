@@ -39,6 +39,7 @@ export function currentPrice<P extends { cohortId: string | null; amountMinor: n
 
 const programInclude = {
   product: { include: { prices: { orderBy: { createdAt: 'asc' } } } },
+  gifts: { orderBy: { createdAt: 'asc' }, include: { giftProgram: { select: { id: true, title: true, slug: true, status: true, deletedAt: true } } } },
   cohorts: { orderBy: [{ startsAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }] },
 } satisfies Prisma.ProgramInclude;
 
@@ -85,6 +86,7 @@ export class CatalogService {
       await this.assertUnique(tx, input);
       const p = await tx.program.create({ data: { ...this.programData(input), publishedAt: input.status === 'PUBLISHED' ? new Date() : null } });
       await tx.product.create({ data: { type: 'PROGRAM_SEAT', sku: input.sku, name: input.title, programId: p.id, isActive: input.isPurchasable, taxRateBp: input.taxRateBp } });
+      await this.setGifts(tx, p.id, input.giftProgramIds);
       await this.audit.record({ actorUserId: actorId, action: 'catalog.program.create', entityType: 'program', entityId: p.id, after: input }, tx);
       return p;
     });
@@ -105,6 +107,7 @@ export class CatalogService {
         create: { type: 'PROGRAM_SEAT', sku: input.sku, name: input.title, programId: id, isActive: input.isPurchasable, taxRateBp: input.taxRateBp },
         update: { sku: input.sku, name: input.title, isActive: input.isPurchasable, taxRateBp: input.taxRateBp },
       });
+      await this.setGifts(tx, id, input.giftProgramIds);
       await this.audit.record({ actorUserId: actorId, action: 'catalog.program.update', entityType: 'program', entityId: id, before, after: input }, tx);
     });
     await this.revalidate.trigger('catalog');
@@ -221,8 +224,18 @@ export class CatalogService {
   /* ───────────── helpers ───────────── */
 
   private programData(input: ProgramUpsertInput) {
-    const { sku: _s, isPurchasable: _i, taxRateBp: _t, ...data } = input;
+    const { sku: _s, isPurchasable: _i, taxRateBp: _t, giftProgramIds: _g, ...data } = input;
     return data;
+  }
+
+  /** Replaces the gift programmes of a programme (ADR-041). A programme cannot gift itself. */
+  private async setGifts(tx: Prisma.TransactionClient, programId: string, giftIds: string[]) {
+    const ids = [...new Set(giftIds)];
+    if (ids.includes(programId)) throw AppException.conflict('Bir program kendisini hediye edemez.');
+    if (ids.length && (await tx.program.count({ where: { id: { in: ids }, deletedAt: null } })) !== ids.length)
+      throw AppException.badRequest('VALIDATION_FAILED', 'Hediye programlarından biri bulunamadı.');
+    await tx.programGift.deleteMany({ where: { programId } });
+    if (ids.length) await tx.programGift.createMany({ data: ids.map((giftProgramId) => ({ programId, giftProgramId })) });
   }
 
   private async assertUnique(tx: Prisma.TransactionClient, input: ProgramUpsertInput, id?: string) {
@@ -237,7 +250,13 @@ export class CatalogService {
   }
 
   private adminView(p: Prisma.ProgramGetPayload<{ include: typeof programInclude }>, taken: Map<string, number>, covers: Record<string, MediaDto>) {
-    return { ...p, cover: p.coverMediaId ? (covers[p.coverMediaId] ?? null) : null, cohorts: p.cohorts.map((c) => ({ ...c, seatsTaken: taken.get(c.id) ?? 0 })) };
+    const { gifts, ...rest } = p;
+    return {
+      ...rest,
+      giftProgramIds: gifts.map((g) => g.giftProgramId),
+      cover: p.coverMediaId ? (covers[p.coverMediaId] ?? null) : null,
+      cohorts: p.cohorts.map((c) => ({ ...c, seatsTaken: taken.get(c.id) ?? 0 })),
+    };
   }
 
   private publicView(p: Prisma.ProgramGetPayload<{ include: typeof programInclude }>, taken: Map<string, number>, covers: Record<string, MediaDto>) {
@@ -280,6 +299,8 @@ export class CatalogService {
       price: noCohortPrice ? { id: noCohortPrice.id, amountMinor: noCohortPrice.amountMinor, currency: noCohortPrice.currency, label: noCohortPrice.label } : null,
       fromMinor: Number.isFinite(fromMinor) ? fromMinor : null,
       purchasable: p.cohorts.length ? cohorts.some((c) => c.purchasable) : Boolean(noCohortPrice && p.product?.isActive),
+      /** Published programmes given with this one (lifetime access). */
+      gifts: p.gifts.filter((g) => g.giftProgram.status === 'PUBLISHED' && !g.giftProgram.deletedAt).map((g) => ({ title: g.giftProgram.title, slug: g.giftProgram.slug })),
     };
   }
 }
