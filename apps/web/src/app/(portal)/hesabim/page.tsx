@@ -17,7 +17,7 @@ export default async function AccountPage() {
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="font-display text-4xl font-medium">{t('title')}</h1>
+        <h1 className="font-display text-2xl sm:text-3xl">{t('title')}</h1>
         <p className="mt-2 text-muted">{t('lead')}</p>
       </div>
       {!me.emailVerified ? <Alert tone="warning">{t('emailUnverified')}</Alert> : null}

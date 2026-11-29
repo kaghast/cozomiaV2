@@ -14,7 +14,8 @@ export function useApiForm<S extends z.ZodType<FieldValues, FieldValues>>(
   schema: S,
   options: Omit<UseFormProps<z.input<S>, unknown, z.output<S>>, 'resolver'> = {},
 ) {
-  const form = useForm<z.input<S>, unknown, z.output<S>>({ ...options, resolver: zodResolver(schema as never) as never });
+  // Errors appear when a field is left (then update while typing), not only on submit.
+  const form = useForm<z.input<S>, unknown, z.output<S>>({ mode: 'onTouched', ...options, resolver: zodResolver(schema as never) as never });
   const [formError, setFormError] = useState<string | null>(null);
 
   const handle = (fn: (values: z.output<S>) => Promise<void>) =>

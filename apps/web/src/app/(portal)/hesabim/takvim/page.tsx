@@ -33,7 +33,7 @@ export default async function CalendarPage() {
   return (
     <div className="grid gap-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-4xl font-medium">Takvim</h1>
+        <h1 className="font-display text-2xl sm:text-3xl">Takvim</h1>
         {sessions.length ? <IcsButton path="/learn/calendar.ics" label="Tümünü takvimime aktar (.ics)" /> : null}
       </div>
       <section aria-labelledby="cal-up" className="grid gap-2">

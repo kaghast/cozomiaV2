@@ -49,7 +49,7 @@ export default async function AdminOverviewPage() {
               <CardTitle>{t('usersTotal')}</CardTitle>
             </CardHeader>
             <CardBody>
-              <p className="font-display text-5xl font-medium tabular-nums">{users.meta.total}</p>
+              <p className="font-display text-3xl sm:text-4xl font-medium tabular-nums">{users.meta.total}</p>
             </CardBody>
           </Card>
         ) : null}

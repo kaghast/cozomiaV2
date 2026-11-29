@@ -233,7 +233,7 @@ describe('Navigation, forms and consent', () => {
       .send({ title: 'Genel iletişim', successMessage: 'Teşekkürler!', notifyEmail: 'ekip@example.com', isActive: true })
       .expect(200);
     h.mail.outbox.length = 0;
-    const body = { name: 'Ayşe Y', email: 'ayse@example.com', message: 'Kurumsal eğitim hakkında bilgi almak istiyorum.', privacyAck: true };
+    const body = { name: 'Ayşe Y', email: 'ayse@example.com', message: 'Kurumsal eğitim hakkında bilgi almak istiyorum.', privacyAck: true, phone: '0532 682 07 17' };
 
     const ok = await h.http().post('/api/v1/public/forms/contact/submissions').send(body).expect(201);
     expect(ok.body.data.message).toBe('Teşekkürler!');

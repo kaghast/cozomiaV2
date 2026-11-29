@@ -6,6 +6,7 @@ import { checkoutSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useApiForm } from '@/components/auth/use-api-form';
+import { DigitsInput, formatPhone, PhoneInput } from '@/components/forms/masked-inputs';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { type CartDto } from '@/lib/commerce-types';
@@ -67,7 +68,7 @@ function Form({ cart, me }: { cart: CartDto; me: { email: string; firstName?: st
         type: 'INDIVIDUAL',
         fullName: [me.firstName, me.lastName].filter(Boolean).join(' '),
         email: me.email,
-        phone: me.phone ?? '',
+        phone: formatPhone(me.phone),
         identityNumber: '',
         companyName: '',
         taxOffice: '',
@@ -116,7 +117,7 @@ function Form({ cart, me }: { cart: CartDto; me: { email: string; firstName?: st
             </Field>
             {type === 'INDIVIDUAL' ? (
               <Field id="billing-tckn" label="T.C. kimlik numarası" error={b?.identityNumber?.message} hint="Fatura için gereklidir; şifreli saklanır.">
-                <Input inputMode="numeric" autoComplete="off" maxLength={11} {...form.register('billing.identityNumber')} />
+                <DigitsInput maxLength={11} placeholder="11 haneli" {...form.register('billing.identityNumber')} />
               </Field>
             ) : (
               <Field id="billing-company" label="Şirket unvanı" error={b?.companyName?.message}>
@@ -129,8 +130,8 @@ function Form({ cart, me }: { cart: CartDto; me: { email: string; firstName?: st
               <Field id="billing-taxoffice" label="Vergi dairesi" error={b?.taxOffice?.message}>
                 <Input {...form.register('billing.taxOffice')} />
               </Field>
-              <Field id="billing-taxno" label="Vergi numarası" error={b?.taxNumber?.message}>
-                <Input inputMode="numeric" maxLength={10} {...form.register('billing.taxNumber')} />
+              <Field id="billing-taxno" label="Vergi numarası" hint="10 haneli VKN (şahıs şirketinde T.C. kimlik no)" error={b?.taxNumber?.message}>
+                <DigitsInput maxLength={11} {...form.register('billing.taxNumber')} />
               </Field>
             </div>
           ) : null}
@@ -139,7 +140,7 @@ function Form({ cart, me }: { cart: CartDto; me: { email: string; firstName?: st
               <Input type="email" autoComplete="email" {...form.register('billing.email')} />
             </Field>
             <Field id="billing-phone" label="Telefon" error={b?.phone?.message}>
-              <Input type="tel" autoComplete="tel" placeholder="+90 5xx xxx xx xx" {...form.register('billing.phone')} />
+              <PhoneInput {...form.register('billing.phone')} />
             </Field>
           </div>
           <Field id="billing-address" label="Adres" error={b?.address?.message}>
@@ -153,7 +154,7 @@ function Form({ cart, me }: { cart: CartDto; me: { email: string; firstName?: st
               <Input autoComplete="address-level2" {...form.register('billing.district')} />
             </Field>
             <Field id="billing-zip" label="Posta kodu" error={b?.zipCode?.message}>
-              <Input inputMode="numeric" autoComplete="postal-code" {...form.register('billing.zipCode')} />
+              <DigitsInput maxLength={5} autoComplete="postal-code" placeholder="34000" {...form.register('billing.zipCode')} />
             </Field>
           </div>
         </fieldset>

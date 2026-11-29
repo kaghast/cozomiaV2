@@ -15,11 +15,13 @@
   --cz-radius-field: 14px;
   --cz-header-h: 80px;
   --cz-subnav-h: 52px;
+  --cz-topbar-h: 38px;
 
-  --cz-fs-hero: clamp(3rem, 1.6rem + 6.4vw, 8.25rem);
-  --cz-fs-h1: clamp(2.75rem, 1.8rem + 4.2vw, 6rem);
-  --cz-fs-h2: clamp(2.25rem, 1.6rem + 2.8vw, 4.25rem);
-  --cz-fs-h3: clamp(1.5rem, 1.25rem + 0.9vw, 2.125rem);
+  /* Headings: modern sans-serif, semibold, moderate sizes (2026-11 revision). */
+  --cz-fs-hero: clamp(2.25rem, 1.55rem + 3vw, 4.25rem);
+  --cz-fs-h1: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
+  --cz-fs-h2: clamp(1.75rem, 1.4rem + 1.5vw, 2.625rem);
+  --cz-fs-h3: clamp(1.25rem, 1.12rem + 0.55vw, 1.625rem);
   --cz-fs-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
   --cz-fs-label: 0.75rem;
 }
@@ -77,27 +79,28 @@ html:has(.cz-subnav) {
   .cz-h2,
   .cz-h3 {
     font-family: var(--cz-font-display);
-    font-weight: 300;
-    letter-spacing: -0.035em;
-    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.12;
     text-wrap: balance;
   }
   .cz-display {
     font-size: var(--cz-fs-hero);
-    line-height: 0.94;
-    letter-spacing: -0.045em;
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -0.01em;
   }
   .cz-h1 {
     font-size: var(--cz-fs-h1);
   }
   .cz-h2 {
     font-size: var(--cz-fs-h2);
-    line-height: 1.02;
+    line-height: 1.15;
   }
   .cz-h3 {
     font-size: var(--cz-fs-h3);
-    font-weight: 400;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.008em;
     line-height: 1.15;
   }
   .cz-h4 {
@@ -143,8 +146,8 @@ html:has(.cz-subnav) {
   }
   .cz-num {
     font-family: var(--cz-font-display);
-    font-weight: 200;
-    letter-spacing: -0.05em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 0.9;
     font-variant-numeric: tabular-nums;
   }
@@ -246,6 +249,76 @@ html:has(.cz-subnav) {
   }
 
   /* ---------- header (primary navigation: always visible) ---------- */
+  /* Plus Jakarta Sans has a narrow word space at display sizes. */
+  .cz-site :is(h1, h2, h3, .cz-display, .cz-h1, .cz-h2, .cz-h3, .cz-method__word, .cz-division__name, .cz-module__title, .cz-marquee__track) {
+    word-spacing: 0.1em;
+  }
+
+  /* ---------- top bar (slogan + contact, above the sticky header) ---------- */
+  .cz-topbar {
+    height: var(--cz-topbar-h);
+    background: var(--cz-ink);
+    color: rgb(249 249 249 / 0.86);
+    font-size: 0.8125rem;
+    position: relative;
+    z-index: 61;
+  }
+  .cz-topbar > .cz-container {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .cz-topbar-slogan {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    letter-spacing: 0.01em;
+    min-width: 0;
+  }
+  .cz-topbar-slogan svg {
+    color: #e0675f;
+    flex: none;
+  }
+  .cz-topbar-slogan span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cz-topbar-contact {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    flex: none;
+  }
+  .cz-topbar-contact a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .cz-topbar-contact a:hover,
+  .cz-topbar-contact a:focus-visible {
+    color: #fff;
+  }
+  .cz-topbar-contact svg {
+    opacity: 0.75;
+  }
+  @media (max-width: 639px) {
+    .cz-topbar-slogan {
+      display: none;
+    }
+    .cz-topbar > .cz-container {
+      justify-content: center;
+    }
+    .cz-topbar-contact {
+      gap: 1rem;
+    }
+  }
+
   .cz-header {
     position: sticky;
     top: 0;
@@ -389,9 +462,9 @@ html:has(.cz-subnav) {
   }
   .cz-mobile-menu a:not(.cz-btn) {
     font-family: var(--cz-font-display);
-    font-size: 2rem;
-    font-weight: 300;
-    letter-spacing: -0.03em;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--cz-ink);
     text-decoration: none;
     padding: 0.75rem 0;
@@ -803,9 +876,9 @@ html:has(.cz-subnav) {
     padding-left: 3.5rem;
     animation: cz-marquee 50s linear infinite;
     font-family: var(--cz-font-display);
-    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-    font-weight: 300;
-    letter-spacing: -0.02em;
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
   .cz-marquee__track .cz-sep {
     color: var(--cz-accent);
@@ -852,9 +925,9 @@ html:has(.cz-subnav) {
   }
   .cz-module__title {
     font-family: var(--cz-font-display);
-    font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem);
-    font-weight: 400;
-    letter-spacing: -0.025em;
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.2;
     transition: color 0.4s;
   }
@@ -1106,9 +1179,9 @@ html:has(.cz-subnav) {
   }
   .cz-method__word {
     font-family: var(--cz-font-display);
-    font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem);
-    font-weight: 300;
-    letter-spacing: -0.035em;
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.05;
     transition: color 0.4s;
   }
@@ -1131,9 +1204,9 @@ html:has(.cz-subnav) {
   }
   .cz-division__name {
     font-family: var(--cz-font-display);
-    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
-    font-weight: 300;
-    letter-spacing: -0.035em;
+    font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.05;
   }
   .cz-division ul {

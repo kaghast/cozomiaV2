@@ -136,7 +136,7 @@ export async function seedContent(db: DbClient): Promise<void> {
   });
   await db.setting.upsert({
     where: { key: 'site' },
-    create: { key: 'site', value: { siteName: 'Cozomia', tagline: 'Veri, tasarım ve görselleştirme üzerine eğitim ve danışmanlık', defaultSeoDescription: 'Veri analizi, görselleştirme, tasarım eğitimi ve kurumsal danışmanlık.' } },
+    create: { key: 'site', value: { siteName: 'Cozomia', tagline: 'Veri, tasarım ve görselleştirme üzerine eğitim ve danışmanlık', topBarText: 'Anlamak. Tasarlamak. Üretmek.', contactEmail: 'bilgi@cozomia.com', contactPhone: '0532 682 07 17', defaultSeoDescription: 'Veri analizi, görselleştirme, tasarım eğitimi ve kurumsal danışmanlık.' } },
     update: {},
   });
 

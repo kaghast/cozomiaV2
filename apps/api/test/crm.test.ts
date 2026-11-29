@@ -92,7 +92,9 @@ describe('Contacts, companies, notes, tasks', () => {
   });
 
   it('exports contacts as CSV and XLSX with audit, neutralizing formula injection', async () => {
-    await h.http().post('/api/v1/crm/contacts').set(auth(crm)).send({ firstName: '=HYPERLINK("http://evil")', email: 'formula@example.com' }).expect(201);
+    // Names are letters only now; free-text fields can still carry a formula, so the export must neutralize it.
+    await h.http().post('/api/v1/crm/contacts').set(auth(crm)).send({ firstName: '=HYPERLINK("http://evil")', email: 'formula@example.com' }).expect(422);
+    await h.http().post('/api/v1/crm/contacts').set(auth(crm)).send({ firstName: 'Formül', jobTitle: '=HYPERLINK("http://evil")', email: 'formula@example.com' }).expect(201);
     const csv = await h.http().get('/api/v1/crm/contacts/export?format=csv').set(auth(crm)).expect(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.text.charCodeAt(0)).toBe(0xfeff);
@@ -148,7 +150,7 @@ describe('Pipelines and leads', () => {
 
 describe('Scenario 16 — CRM activity timeline from platform events', () => {
   it('registration, verification, login and logout land on the contact timeline', async () => {
-    await h.http().post('/api/v1/auth/register').send({ firstName: 'Zeynep', lastName: 'Ak', email: 'zeynep@example.com', password: PASSWORD, acceptPrivacyNotice: true, marketingEmailConsent: true }).expect(202);
+    await h.http().post('/api/v1/auth/register').send({ firstName: 'Zeynep', lastName: 'Ak', email: 'zeynep@example.com', password: PASSWORD, acceptPrivacyNotice: true, marketingEmailConsent: true , phone: '0532 682 07 17' }).expect(202);
     await settle();
     await h.http().post('/api/v1/auth/verify-email').send({ token: tokenFromMail(h, 'zeynep@example.com') }).expect(200);
     const { cookie, csrf } = await webLogin(h, 'zeynep@example.com');
@@ -174,7 +176,7 @@ describe('Scenario 16 — CRM activity timeline from platform events', () => {
     await h
       .http()
       .post('/api/v1/public/forms/corporate-training/submissions')
-      .send({ name: 'Mert Demir', email: 'mert@kurum.com', company: 'Kurum Holding', message: 'Ekibimiz için veri görselleştirme eğitimi istiyoruz.', privacyAck: true, marketingConsent: false })
+      .send({ name: 'Mert Demir', email: 'mert@kurum.com', company: 'Kurum Holding', message: 'Ekibimiz için veri görselleştirme eğitimi istiyoruz.', privacyAck: true, marketingConsent: false, phone: '0533 111 22 33' })
       .expect(201);
     await settle();
     const contact = await h.prisma.contact.findFirstOrThrow({ where: { email: 'mert@kurum.com' }, include: { company: true, leads: { include: { pipeline: true } } } });
@@ -207,7 +209,7 @@ describe('Scenario 17 — anonymous to authenticated identity linking', () => {
     expect(session).toMatchObject({ pageViews: 2, device: 'DESKTOP', browser: 'Chrome', referrerHost: 'google.com', utmSource: 'google', exitPath: '/hakkimizda' });
 
     // The visitor registers and logs in; the next tracked page view carries the session cookie.
-    await h.http().post('/api/v1/auth/register').send({ firstName: 'Ece', lastName: 'Yıldız', email: 'ece@example.com', password: PASSWORD, acceptPrivacyNotice: true }).expect(202);
+    await h.http().post('/api/v1/auth/register').send({ firstName: 'Ece', lastName: 'Yıldız', email: 'ece@example.com', password: PASSWORD, acceptPrivacyNotice: true , phone: '0532 682 07 17' }).expect(202);
     await settle();
     await h.http().post('/api/v1/auth/verify-email').send({ token: tokenFromMail(h, 'ece@example.com') }).expect(200);
     const { cookie } = await webLogin(h, 'ece@example.com');

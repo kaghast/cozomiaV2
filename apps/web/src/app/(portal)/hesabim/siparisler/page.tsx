@@ -14,7 +14,7 @@ export default async function OrdersPage() {
   const orders = (await serverApi<{ data: BuyerOrder[] }>('/me/orders'))?.data ?? [];
   return (
     <div className="grid gap-8">
-      <h1 className="font-display text-4xl font-medium">Siparişlerim</h1>
+      <h1 className="font-display text-2xl sm:text-3xl">Siparişlerim</h1>
       {orders.length ? (
         <ul className="grid gap-4">
           {orders.map((o) => (

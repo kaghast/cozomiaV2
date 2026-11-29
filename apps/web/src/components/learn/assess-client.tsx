@@ -119,7 +119,7 @@ export function AttemptRunner({ assessmentId, programId }: { assessmentId: strin
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.14em] text-muted">{PURPOSE_LABELS[attempt.assessment.purpose]}</p>
-          <h1 className="font-display text-4xl font-medium">{attempt.assessment.title}</h1>
+          <h1 className="font-display text-2xl sm:text-3xl">{attempt.assessment.title}</h1>
           {attempt.assessment.maxAttempts > 1 ? <p className="mt-1 text-sm text-muted">{attempt.attemptNo}. deneme / {attempt.assessment.maxAttempts}</p> : null}
         </div>
         {!locked && left !== null ? (

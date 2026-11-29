@@ -34,6 +34,7 @@ import { api } from '@/lib/api/client';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import { type MediaDto } from '@/lib/cms-types';
 import { MediaPicker } from './media-picker';
+import { PhoneInput } from '@/components/forms/masked-inputs';
 
 type Notice = { tone: 'success' | 'danger'; text: string } | null;
 
@@ -311,9 +312,12 @@ export function SiteSettingsForm({ canEdit }: { canEdit: boolean }) {
               <Input type="email" value={s.contactEmail} onChange={(e) => setS({ ...s, contactEmail: e.target.value })} />
             </Field>
             <Field id="contactPhone" label="Telefon" error={errors.contactPhone}>
-              <Input value={s.contactPhone} onChange={(e) => setS({ ...s, contactPhone: e.target.value })} />
+              <PhoneInput value={s.contactPhone} onChange={(e) => setS({ ...s, contactPhone: e.target.value })} />
             </Field>
           </div>
+          <Field id="topBarText" label="Üst bar sloganı" hint="Sitenin en üstündeki ince şeridin solunda görünür; sağında e-posta ve telefon yer alır." error={errors.topBarText}>
+            <Input maxLength={120} value={s.topBarText} onChange={(e) => setS({ ...s, topBarText: e.target.value })} />
+          </Field>
           <Field id="address" label="Adres" error={errors.address}>
             <Textarea rows={2} value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
           </Field>

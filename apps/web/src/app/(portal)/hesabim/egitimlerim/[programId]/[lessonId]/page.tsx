@@ -44,7 +44,7 @@ export default async function LessonPage({ params }: { params: Promise<{ program
         {l.moduleTitle ? ` / ${l.moduleTitle}` : ''}
       </nav>
       <header>
-        <h1 className="font-display text-4xl font-medium">{l.title}</h1>
+        <h1 className="font-display text-2xl sm:text-3xl">{l.title}</h1>
         {l.durationMinutes ? <p className="mt-2 text-sm text-muted">{l.durationMinutes} dakika</p> : null}
       </header>
       {l.locked ? (

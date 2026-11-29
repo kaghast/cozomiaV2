@@ -6,7 +6,7 @@ import { MessageCircle, X } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
-import { errorMessage } from '@/lib/api/errors';
+import { ApiError, errorMessage } from '@/lib/api/errors';
 import { useRealtime } from '@/lib/realtime';
 import { hasAnalyticsConsent } from './consent-banner';
 import { CONSENT_CHANGED_EVENT, VISITOR_COOKIE } from './consent-events';
@@ -242,7 +242,8 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
       setAnswered(null);
       setForm((f) => ({ ...f, message: '' }));
     } catch (err) {
-      setError(errorMessage(err));
+      // Show the field's own message (e.g. "Adınız yalnızca harf içermeli.") instead of the generic title.
+      setError(err instanceof ApiError ? (Object.values(err.fieldErrors)[0] ?? err.message) : errorMessage(err));
     } finally {
       setBusy(false);
     }

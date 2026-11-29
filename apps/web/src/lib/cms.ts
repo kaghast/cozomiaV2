@@ -28,10 +28,11 @@ const FALLBACK_SITE: SiteData = {
   settings: {
     siteName: 'Cozomia',
     tagline: '',
+    topBarText: 'Anlamak. Tasarlamak. Üretmek.',
     defaultSeoDescription: '',
     defaultOgImageId: null,
-    contactEmail: '',
-    contactPhone: '',
+    contactEmail: 'bilgi@cozomia.com',
+    contactPhone: '0532 682 07 17',
     address: '',
     social: { instagram: '', linkedin: '', youtube: '', x: '' },
     defaultOgImage: null,

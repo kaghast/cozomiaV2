@@ -50,7 +50,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ progra
         <Link href="/hesabim/egitimlerim">Eğitimlerim</Link>
       </nav>
       <div className="grid gap-3">
-        <h1 className="font-display text-4xl font-medium">{p.program.title}</h1>
+        <h1 className="font-display text-2xl sm:text-3xl">{p.program.title}</h1>
         {p.enrollment ? (
           <div className="grid max-w-md gap-1">
             <div className="flex justify-between text-sm text-muted">

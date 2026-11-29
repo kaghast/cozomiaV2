@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useApiForm } from '@/components/auth/use-api-form';
+import { PhoneInput } from '@/components/forms/masked-inputs';
 import { trackConversion } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 
@@ -40,8 +41,8 @@ export function ContactForm({ formKey, showCompany }: { formKey: string; showCom
         <Field id={`${formKey}-email`} label="E-posta" error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...form.register('email')} />
         </Field>
-        <Field id={`${formKey}-phone`} label="Telefon (isteğe bağlı)" error={errors.phone?.message}>
-          <Input type="tel" autoComplete="tel" {...form.register('phone')} />
+        <Field id={`${formKey}-phone`} label="Cep telefonu" error={errors.phone?.message}>
+          <PhoneInput {...form.register('phone')} />
         </Field>
         {showCompany ? (
           <Field id={`${formKey}-company`} label="Kurum" error={errors.company?.message}>

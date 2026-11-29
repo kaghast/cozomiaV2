@@ -39,7 +39,7 @@ export class CrmSyncService implements OnModuleInit {
     if (!user) return;
     await this.prisma.$transaction(async (tx) => {
       const { id } = await this.contacts.findOrCreateByEmail(
-        { email: user.email, firstName: user.profile?.firstName ?? user.email, lastName: user.profile?.lastName ?? '', userId: user.id, leadSource: 'registration' },
+        { email: user.email, firstName: user.profile?.firstName ?? user.email, lastName: user.profile?.lastName ?? '', phone: user.profile?.phone ?? null, userId: user.id, leadSource: 'registration' },
         tx,
       );
       await this.activity.record({ contactId: id, type: 'ACCOUNT_REGISTERED', channel: 'PORTAL', subjectType: 'user', subjectId: user.id, sourceEventId: eventId, occurredAt: user.createdAt }, tx);

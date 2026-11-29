@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { blockInputSchema } from './blocks.js';
 import { emailSchema } from './auth.js';
+import { mobilePhoneSchema, normalizePhone, personNameSchema } from './fields.js';
 import { pageQuerySchema } from './common.js';
 import { richTextSchema, safeHrefSchema } from './rich-text.js';
 
@@ -132,10 +133,18 @@ export type RedirectUpsertInput = z.input<typeof redirectUpsertSchema>;
 export const siteSettingsSchema = z.object({
   siteName: z.string().trim().min(1).max(80),
   tagline: z.string().trim().max(200).default(''),
+  /** Short slogan on the left of the top bar (above the header). */
+  topBarText: z.string().trim().max(120).default('Anlamak. Tasarlamak. Üretmek.'),
   defaultSeoDescription: z.string().trim().max(320).default(''),
   defaultOgImageId: z.uuid().optional().nullable(),
   contactEmail: z.union([emailSchema, z.literal('')]).default(''),
-  contactPhone: z.string().trim().max(30).default(''),
+  /** Kept as typed for display (e.g. "0532 682 07 17"), but must be a real number. */
+  contactPhone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((v) => v === '' || normalizePhone(v) !== null, 'Geçerli bir telefon numarası girin (ör. 0532 682 07 17).')
+    .default(''),
   address: z.string().trim().max(300).default(''),
   social: z
     .object({
@@ -152,15 +161,10 @@ export type SiteSettingsInput = z.input<typeof siteSettingsSchema>;
 /* ───────────── Forms & consent (public) ───────────── */
 
 export const formSubmissionSchema = z.object({
-  name: z.string().trim().min(2, 'Adınızı girin.').max(160),
+  name: personNameSchema('Ad soyad', 160).refine((v) => v.length >= 2, 'Adınızı girin.'),
   email: emailSchema,
-  phone: z
-    .string()
-    .trim()
-    .max(20)
-    .regex(/^\+?[0-9 ()-]{7,20}$/, 'Geçerli bir telefon numarası girin.')
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
+  /** Mobile phone (required), normalized to +90… */
+  phone: mobilePhoneSchema,
   company: z.string().trim().max(160).optional(),
   subject: z.string().trim().max(200).optional(),
   message: z.string().trim().min(10, 'Mesajınız en az 10 karakter olmalı.').max(5000),

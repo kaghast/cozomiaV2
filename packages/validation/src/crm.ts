@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
 import { pageQuerySchema } from './common.js';
+import { optional, optionalPhoneSchema, personNameSchema, taxNumberSchema } from './fields.js';
 
 const optText = (max: number) =>
   z
@@ -10,12 +11,6 @@ const optText = (max: number) =>
     .optional()
     .nullable()
     .transform((v) => (v ? v : null));
-
-const phoneSchema = z
-  .string()
-  .trim()
-  .regex(/^\+?[0-9 ()-]{7,20}$/, 'Geçerli bir telefon numarası girin.')
-  .transform((v) => v.replace(/[\s()-]/g, ''));
 
 export const CONTACT_LIFECYCLES = ['LEAD', 'PROSPECT', 'CUSTOMER', 'ALUMNI'] as const;
 export const LIFECYCLE_LABELS: Record<(typeof CONTACT_LIFECYCLES)[number], string> = {
@@ -29,10 +24,10 @@ export const LIFECYCLE_LABELS: Record<(typeof CONTACT_LIFECYCLES)[number], strin
 
 export const contactUpsertSchema = z.object({
   type: z.enum(['INDIVIDUAL', 'CORPORATE']).default('INDIVIDUAL'),
-  firstName: z.string().trim().min(1, 'Ad gerekli.').max(80),
-  lastName: z.string().trim().max(80).default(''),
+  firstName: personNameSchema('Ad'),
+  lastName: z.union([z.literal(''), personNameSchema('Soyad')]).default(''),
   email: z.union([emailSchema, z.literal('').transform(() => null), z.null()]).optional(),
-  phone: z.union([phoneSchema, z.literal('').transform(() => null), z.null()]).optional(),
+  phone: optionalPhoneSchema,
   companyId: z.uuid().optional().nullable(),
   jobTitle: optText(120),
   leadSource: optText(60),
@@ -53,19 +48,13 @@ export type ContactListQuery = z.output<typeof contactListQuerySchema>;
 
 export const companyUpsertSchema = z.object({
   name: z.string().trim().min(1, 'Kurum adı gerekli.').max(200),
-  taxNumber: z
-    .string()
-    .trim()
-    .regex(/^\d{10,11}$/, 'Vergi/TC kimlik numarası 10 veya 11 haneli olmalı.')
-    .optional()
-    .nullable()
-    .or(z.literal('').transform(() => null)),
+  taxNumber: optional(taxNumberSchema),
   taxOffice: optText(120),
   sector: optText(120),
   size: optText(40),
   website: z.union([z.url(), z.literal('').transform(() => null), z.null()]).optional(),
   email: z.union([emailSchema, z.literal('').transform(() => null), z.null()]).optional(),
-  phone: z.union([phoneSchema, z.literal('').transform(() => null), z.null()]).optional(),
+  phone: optionalPhoneSchema,
   address: optText(500),
   ownerId: z.uuid().optional().nullable(),
 });

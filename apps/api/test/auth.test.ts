@@ -28,6 +28,7 @@ const registration = (email: string) => ({
   lastName: 'Yılmaz',
   email,
   password: PASSWORD,
+  phone: '0532 682 07 17',
   acceptPrivacyNotice: true,
 });
 

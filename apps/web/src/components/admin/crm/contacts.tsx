@@ -31,6 +31,7 @@ import { api } from '@/lib/api/client';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import { DownloadButton, formatMoney, fullName, LifecycleBadge, StaffSelect, Timeline } from './shared';
 import { DeleteButton, NotesPanel, type NoteDto, TasksPanel } from './work-panels';
+import { formatPhone, PhoneInput } from '@/components/forms/masked-inputs';
 
 interface TagDto {
   id: string;
@@ -207,7 +208,7 @@ export function ContactForm({ contact, onSaved }: { contact?: ContactDetail; onS
     firstName: contact?.firstName ?? '',
     lastName: contact?.lastName ?? '',
     email: contact?.email ?? '',
-    phone: contact?.phone ?? '',
+    phone: formatPhone(contact?.phone),
     companyId: contact?.companyId ?? '',
     jobTitle: contact?.jobTitle ?? '',
     leadSource: contact?.leadSource ?? '',
@@ -252,7 +253,7 @@ export function ContactForm({ contact, onSaved }: { contact?: ContactDetail; onS
           <Input type="email" value={s.email} disabled={Boolean(contact?.userId)} onChange={(e) => set({ email: e.target.value })} />
         </Field>
         <Field id="c-phone" label="Telefon" error={errors.phone}>
-          <Input type="tel" value={s.phone} onChange={(e) => set({ phone: e.target.value })} />
+          <PhoneInput value={s.phone} onChange={(e) => set({ phone: e.target.value })} />
         </Field>
         <Field id="c-type" label="Tür">
           <Select value={s.type} onChange={(e) => set({ type: e.target.value as FormState['type'] })}>

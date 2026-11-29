@@ -628,7 +628,7 @@ export function Quotes({ items }: { items: { quote: string; name: string; role?:
     <ul className="cz-grid" role="list">
       {items.map((t, i) => (
         <li key={i} className="cz-card cz-card--split md:col-span-6 lg:col-span-4" data-reveal style={delay(i % 3)}>
-          <blockquote className="cz-h3" style={{ fontWeight: 300 }}>
+          <blockquote className="cz-h3" style={{ fontWeight: 500 }}>
             “{t.quote}”
           </blockquote>
           <p className="flex items-center gap-3 text-sm">

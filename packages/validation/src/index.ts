@@ -11,3 +11,4 @@ export * from './lms.js';
 export * from './assessment.js';
 export * from './communication.js';
 export * from './privacy.js';
+export * from './fields.js';

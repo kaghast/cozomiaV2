@@ -38,7 +38,7 @@ export default async function LearnDashboard() {
   const certs = (await serverApi<{ data: { id: string; serial: string; programTitle: string; issuedAt: string }[] }>('/learn/certificates').catch(() => null))?.data ?? [];
   return (
     <div className="grid gap-10">
-      <h1 className="font-display text-4xl font-medium">Eğitimlerim</h1>
+      <h1 className="font-display text-2xl sm:text-3xl">Eğitimlerim</h1>
       {d.programs.length ? (
         <ul className="grid gap-4 md:grid-cols-2">
           {d.programs.map((p) => (

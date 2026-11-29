@@ -129,7 +129,7 @@ export function LiveVisitors({ canInvite = false }: { canInvite?: boolean }) {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-baseline gap-3">
-          <span className="font-display text-5xl tabular-nums" aria-live="polite" aria-atomic="true">
+          <span className="font-display text-3xl sm:text-4xl tabular-nums" aria-live="polite" aria-atomic="true">
             {snap ? snap.count : '—'}
           </span>
           <span className="text-muted">şu anda sitede</span>

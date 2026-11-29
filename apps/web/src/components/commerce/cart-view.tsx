@@ -2,18 +2,19 @@
 
 import { Alert, Button, Field, Input, Spinner } from '@cozomia/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
+import { ArrowRight, CalendarDays, GraduationCap, Lock, ShoppingBag, Ticket, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { CART_CHANGED_EVENT, type CartDto, formatDate, formatTl } from '@/lib/commerce-types';
+import { type CartSuggestion, EmptyCart } from './empty-cart';
 
 export function useCart() {
   return useQuery({ queryKey: ['cart'], queryFn: () => api<{ data: CartDto }>('/cart').then((r) => r.data) });
 }
 
-export function CartView() {
+export function CartView({ suggestions = [] }: { suggestions?: CartSuggestion[] }) {
   const qc = useQueryClient();
   const cart = useCart();
   const [code, setCode] = useState('');
@@ -30,15 +31,7 @@ export function CartView() {
   if (cart.isPending) return <Spinner className="size-6" />;
   if (cart.error) return <Alert tone="danger">{errorMessage(cart.error)}</Alert>;
   const c = cart.data;
-  if (!c.items.length)
-    return (
-      <div className="grid justify-items-start gap-4">
-        <p className="text-lg text-muted">Sepetiniz boş.</p>
-        <Button asChild>
-          <Link href="/egitimler">Eğitimlere göz atın</Link>
-        </Button>
-      </div>
-    );
+  if (!c.items.length) return <EmptyCart suggestions={suggestions} />;
   const blocked = c.items.some((i) => i.issue);
 
   return (
@@ -50,10 +43,14 @@ export function CartView() {
         <ul className="divide-y divide-line border-y border-line">
           {c.items.map((i) => (
             <li key={i.itemId} className="flex gap-4 py-5">
+              <span className="grid size-12 flex-none place-items-center rounded-lg bg-sunken text-accent" aria-hidden>
+                <GraduationCap className="size-6" strokeWidth={1.6} />
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{i.programSlug ? <Link href={`/egitimler/${i.programSlug}`}>{i.name}</Link> : i.name}</p>
                 {i.cohortName ? (
-                  <p className="text-sm text-muted">
+                  <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm text-muted">
+                    <CalendarDays className="size-3.5" aria-hidden />
                     {i.cohortName}
                     {i.startsAt ? ` · ${formatDate(i.startsAt)}` : ''}
                   </p>
@@ -96,7 +93,7 @@ export function CartView() {
               if (code.trim()) coupon.mutate(code.trim());
             }}
           >
-            <Field id="kupon" label="Kupon kodu" className="flex-1">
+            <Field id="kupon" label={<span className="inline-flex items-center gap-1.5"><Ticket className="size-4 text-accent" aria-hidden />Kupon kodu</span>} className="flex-1">
               <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
             </Field>
             <Button type="submit" variant="outline" loading={coupon.isPending}>
@@ -109,9 +106,12 @@ export function CartView() {
         {blocked ? <Alert tone="warning">Devam etmek için uygun olmayan kalemleri sepetten çıkarın.</Alert> : null}
         <Button asChild size="lg" className={blocked ? 'pointer-events-none opacity-50' : undefined} aria-disabled={blocked}>
           <Link href="/odeme" data-track="cta" data-track-label="Ödemeye geç">
-            Ödemeye geç
+            Ödemeye geç <ArrowRight className="size-4" aria-hidden />
           </Link>
         </Button>
+        <p className="inline-flex items-center gap-2 text-xs text-muted">
+          <Lock className="size-3.5" aria-hidden /> Ödeme iyzico güvencesinde, 3D Secure ile alınır.
+        </p>
       </aside>
     </div>
   );
@@ -164,9 +164,10 @@ export function CartLink() {
     return () => window.removeEventListener(CART_CHANGED_EVENT, onChange);
   }, []);
   return (
-    <Link href="/sepet" className="inline-flex items-center whitespace-nowrap px-1 py-1.5 text-sm font-medium text-ink hover:text-accent" aria-label={count ? `Sepet, ${count} eğitim` : 'Sepet'}>
-      Sepet
-      {count ? <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs leading-5 text-accent-contrast tabular-nums">{count}</span> : null}
+    <Link href="/sepet" className="relative inline-flex items-center gap-1.5 whitespace-nowrap px-1 py-1.5 text-sm font-medium text-ink hover:text-accent" aria-label={count ? `Sepet, ${count} eğitim` : 'Sepet'}>
+      <ShoppingBag className="size-[18px]" strokeWidth={1.8} aria-hidden />
+      <span className="hidden xl:inline">Sepet</span>
+      {count ? <span className="rounded-full bg-accent px-1.5 text-xs leading-5 text-accent-contrast tabular-nums">{count}</span> : null}
     </Link>
   );
 }

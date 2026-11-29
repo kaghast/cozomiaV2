@@ -5,6 +5,7 @@ import { registerSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { PhoneInput } from '@/components/forms/masked-inputs';
 import { trackConversion } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 import { ResendVerification } from './resend-verification';
@@ -14,7 +15,7 @@ export function RegisterForm() {
   const t = useTranslations('auth');
   const [doneFor, setDoneFor] = useState<string | null>(null);
   const { form, formError, handle } = useApiForm(registerSchema, {
-    defaultValues: { firstName: '', lastName: '', email: '', password: '', marketingEmailConsent: false },
+    defaultValues: { firstName: '', lastName: '', email: '', phone: '', password: '', marketingEmailConsent: false },
   });
   const { errors, isSubmitting } = form.formState;
 
@@ -46,9 +47,14 @@ export function RegisterForm() {
           <Input autoComplete="family-name" {...form.register('lastName')} />
         </Field>
       </div>
-      <Field id="email" label={t('email')} error={errors.email?.message}>
-        <Input type="email" autoComplete="email" {...form.register('email')} />
-      </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field id="email" label={t('email')} error={errors.email?.message}>
+          <Input type="email" autoComplete="email" {...form.register('email')} />
+        </Field>
+        <Field id="phone" label="Cep telefonu" error={errors.phone?.message}>
+          <PhoneInput {...form.register('phone')} />
+        </Field>
+      </div>
       <Field id="password" label={t('password')} hint={t('passwordHint')} error={errors.password?.message}>
         <Input type="password" autoComplete="new-password" {...form.register('password')} />
       </Field>

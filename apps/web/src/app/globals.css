@@ -3,8 +3,9 @@
 /* App-specific additions only; tokens and base styles come from @cozomia/ui. */
 .font-display {
   font-family: var(--cz-font-display);
-  font-optical-sizing: auto;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  word-spacing: 0.1em;
 }
 
 /* Long-form content rendered from the CMS rich-text allow-list. */
@@ -18,9 +19,9 @@
 }
 .cz-prose h2 {
   font-family: var(--cz-font-display);
-  font-size: clamp(1.625rem, 1.3rem + 1vw, 2.125rem);
-  line-height: 1.15;
-  font-weight: 400;
+  font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
+  line-height: 1.2;
+  font-weight: 600;
   letter-spacing: -0.02em;
   margin-top: 2em;
 }

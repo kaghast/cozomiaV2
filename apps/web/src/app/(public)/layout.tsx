@@ -1,9 +1,11 @@
 import '@/styles/site.css';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ChatWidget } from '@/components/site/chat-widget';
 import { ConsentBanner, ConsentSettingsLink } from '@/components/site/consent-banner';
 import { EducationSubNav, SiteEffects, SiteHeader } from '@/components/site/site-header';
+import { TopBar } from '@/components/site/top-bar';
 import { Wordmark } from '@/components/wordmark';
 import { getPage, getSite, type NavLink } from '@/lib/cms';
 import { getPrograms } from '@/lib/commerce';
@@ -29,6 +31,7 @@ export default async function PublicLayout({ children }: { children: React.React
 
   return (
     <div className="cz-site flex min-h-dvh flex-col">
+      <TopBar text={settings.topBarText} email={settings.contactEmail} phone={settings.contactPhone} />
       <SiteHeader links={navigation.HEADER} ctas={navigation.HEADER_CTA ?? []} education={education} />
       <EducationSubNav links={education} />
       <main id="main" className="flex-1">
@@ -39,7 +42,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="grid grid-cols-12 gap-[var(--cz-gap)] gap-y-10">
             <div className="col-span-12 flex flex-col gap-5 lg:col-span-5">
               <Wordmark className="h-[30px] w-auto" />
-              {settings.tagline ? <p className="cz-h3 cz-muted max-w-[18em]" style={{ fontWeight: 300 }}>{settings.tagline}</p> : null}
+              {settings.tagline ? <p className="cz-h3 cz-muted max-w-[18em]" style={{ fontWeight: 500 }}>{settings.tagline}</p> : null}
             </div>
             {navigation.FOOTER.length ? (
               <nav aria-label="Alt menü" className="col-span-6 md:col-span-4 lg:col-span-2 lg:col-start-7">
@@ -76,15 +79,26 @@ export default async function PublicLayout({ children }: { children: React.React
               <ul className="cz-footer-links">
                 {settings.contactEmail ? (
                   <li>
-                    <a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>
+                    <a href={`mailto:${settings.contactEmail}`} className="inline-flex items-center gap-2">
+                      <Mail className="size-4 flex-none opacity-70" aria-hidden />
+                      {settings.contactEmail}
+                    </a>
                   </li>
                 ) : null}
                 {settings.contactPhone ? (
                   <li>
-                    <a href={`tel:${settings.contactPhone.replace(/\s/g, '')}`}>{settings.contactPhone}</a>
+                    <a href={`tel:${settings.contactPhone.replace(/\s/g, '')}`} className="inline-flex items-center gap-2">
+                      <Phone className="size-4 flex-none opacity-70" aria-hidden />
+                      {settings.contactPhone}
+                    </a>
                   </li>
                 ) : null}
-                {settings.address ? <li className="whitespace-pre-line text-[0.9375rem]">{settings.address}</li> : null}
+                {settings.address ? (
+                  <li className="flex gap-2 whitespace-pre-line text-[0.9375rem]">
+                    <MapPin className="mt-1 size-4 flex-none opacity-70" aria-hidden />
+                    <span>{settings.address}</span>
+                  </li>
+                ) : null}
                 {social.map(([k, url]) => (
                   <li key={k}>
                     <a href={url} rel="noopener noreferrer" target="_blank">

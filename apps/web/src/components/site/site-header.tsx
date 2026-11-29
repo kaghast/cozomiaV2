@@ -46,6 +46,8 @@ export function SiteHeader({ links, ctas, education }: { links: NavLink[]; ctas:
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLElement>(null);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -56,6 +58,8 @@ export function SiteHeader({ links, ctas, education }: { links: NavLink[]; ctas:
   }, []);
   useEffect(() => {
     if (!open) return;
+    // The top bar scrolls away; start the menu right under the header wherever it is now.
+    if (header.current && menu.current) menu.current.style.top = `${Math.round(header.current.getBoundingClientRect().bottom)}px`;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
@@ -74,7 +78,7 @@ export function SiteHeader({ links, ctas, education }: { links: NavLink[]; ctas:
 
   return (
     <>
-      <header className={`cz-header${scrolled ? ' is-scrolled' : ''}`}>
+      <header ref={header} className={`cz-header${scrolled ? ' is-scrolled' : ''}`}>
         <div className="cz-container">
           <Link href="/" className="cz-logo" aria-label="Cozomia ana sayfa">
             <Logo />
@@ -108,7 +112,7 @@ export function SiteHeader({ links, ctas, education }: { links: NavLink[]; ctas:
           </div>
         </div>
       </header>
-      <nav id="cz-mobile-menu" className={`cz-mobile-menu${open ? ' is-open' : ''}`} aria-label="Mobil menü" aria-hidden={!open} inert={!open}>
+      <nav ref={menu} id="cz-mobile-menu" className={`cz-mobile-menu${open ? ' is-open' : ''}`} aria-label="Mobil menü" aria-hidden={!open} inert={!open}>
         {links.map((l) => (
           <NavA key={l.href + l.label} link={l} onClick={() => setOpen(false)} />
         ))}

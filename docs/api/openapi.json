@@ -213,16 +213,22 @@
                   "firstName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "lastName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "email": {
                     "type": "string",
                     "maxLength": 254
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1
                   },
                   "password": {
                     "type": "string",
@@ -242,6 +248,7 @@
                   "firstName",
                   "lastName",
                   "email",
+                  "phone",
                   "password",
                   "acceptPrivacyNotice"
                 ]
@@ -609,21 +616,27 @@
                   "firstName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "lastName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "phone": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\+[1-9]\\d{7,14}$"
+                        "const": ""
                       },
                       {
                         "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
                       }
                     ]
                   }
@@ -2535,6 +2548,11 @@
                     "type": "string",
                     "maxLength": 200
                   },
+                  "topBarText": {
+                    "default": "Anlamak. Tasarlamak. Üretmek.",
+                    "type": "string",
+                    "maxLength": 120
+                  },
                   "defaultSeoDescription": {
                     "default": "",
                     "type": "string",
@@ -3716,25 +3734,17 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "minLength": 2,
-                    "maxLength": 160
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "email": {
                     "type": "string",
                     "maxLength": 254
                   },
                   "phone": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 20,
-                        "pattern": "^\\+?[0-9 ()-]{7,20}$"
-                      },
-                      {
-                        "type": "string",
-                        "const": ""
-                      }
-                    ]
+                    "type": "string",
+                    "minLength": 1
                   },
                   "company": {
                     "type": "string",
@@ -3769,6 +3779,7 @@
                 "required": [
                   "name",
                   "email",
+                  "phone",
                   "message",
                   "privacyAck"
                 ]
@@ -4461,12 +4472,23 @@
                   "firstName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "lastName": {
                     "default": "",
-                    "type": "string",
-                    "maxLength": 80
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
+                      }
+                    ]
                   },
                   "email": {
                     "anyOf": [
@@ -4487,14 +4509,14 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\+?[0-9 ()-]{7,20}$"
-                      },
-                      {
-                        "type": "string",
                         "const": ""
                       },
                       {
                         "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
                       }
                     ]
                   },
@@ -4648,12 +4670,23 @@
                   "firstName": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "lastName": {
                     "default": "",
-                    "type": "string",
-                    "maxLength": 80
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
+                      }
+                    ]
                   },
                   "email": {
                     "anyOf": [
@@ -4674,14 +4707,14 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\+?[0-9 ()-]{7,20}$"
-                      },
-                      {
-                        "type": "string",
                         "const": ""
                       },
                       {
                         "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
                       }
                     ]
                   },
@@ -4954,19 +4987,14 @@
                   "taxNumber": {
                     "anyOf": [
                       {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^\\d{10,11}$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
                         "type": "string",
                         "const": ""
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
                       }
                     ]
                   },
@@ -5037,14 +5065,14 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\+?[0-9 ()-]{7,20}$"
-                      },
-                      {
-                        "type": "string",
                         "const": ""
                       },
                       {
                         "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
                       }
                     ]
                   },
@@ -5138,19 +5166,14 @@
                   "taxNumber": {
                     "anyOf": [
                       {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^\\d{10,11}$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
                         "type": "string",
                         "const": ""
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
                       }
                     ]
                   },
@@ -5221,14 +5244,14 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\+?[0-9 ()-]{7,20}$"
-                      },
-                      {
-                        "type": "string",
                         "const": ""
                       },
                       {
                         "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
                       }
                     ]
                   },
@@ -7041,7 +7064,8 @@
                       "fullName": {
                         "type": "string",
                         "minLength": 3,
-                        "maxLength": 120
+                        "maxLength": 120,
+                        "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                       },
                       "email": {
                         "type": "string",
@@ -7051,7 +7075,7 @@
                       },
                       "phone": {
                         "type": "string",
-                        "pattern": "^\\+?[0-9 ()-]{10,20}$"
+                        "minLength": 1
                       },
                       "identityNumber": {
                         "type": "string"
@@ -7089,16 +7113,23 @@
                       "city": {
                         "type": "string",
                         "minLength": 2,
-                        "maxLength": 60
+                        "maxLength": 60,
+                        "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.()-]*$"
                       },
                       "district": {
                         "anyOf": [
                           {
                             "type": "string",
-                            "maxLength": 60
+                            "const": ""
                           },
                           {
                             "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 60,
+                            "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.()-]*$"
                           }
                         ]
                       },
@@ -7106,10 +7137,13 @@
                         "anyOf": [
                           {
                             "type": "string",
-                            "maxLength": 10
+                            "const": ""
                           },
                           {
                             "type": "null"
+                          },
+                          {
+                            "type": "string"
                           }
                         ]
                       },
@@ -13011,7 +13045,8 @@
                   "name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 120
+                    "maxLength": 120,
+                    "pattern": "^[\\p{L}][\\p{L}\\p{M}\\s'’.-]*$"
                   },
                   "email": {
                     "anyOf": [

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personNameSchema } from './fields.js';
 import { emailSchema } from './auth.js';
 import { pageQuerySchema, uuidSchema } from './common.js';
 
@@ -9,7 +10,7 @@ const messageBody = z.string().trim().min(1, 'Mesaj boş olamaz.').max(CHAT_MESS
 
 /** Visitor starts a chat from the widget (pre-chat form). */
 export const chatStartSchema = z.object({
-  name: z.string().trim().min(1, 'Adınızı yazın.').max(120),
+  name: personNameSchema('Adınız', 120),
   email: emailSchema.optional().or(z.literal('').transform(() => undefined)),
   message: messageBody,
   /** Page the widget was opened on. */

@@ -60,7 +60,7 @@ describe('blocks', () => {
 describe('forms and redirects', () => {
   it('requires privacy acknowledgement and a real message', () => {
     expect(formSubmissionSchema.safeParse({ name: 'Ali', email: 'a@b.co', message: 'kısa', privacyAck: true }).success).toBe(false);
-    expect(formSubmissionSchema.safeParse({ name: 'Ali', email: 'a@b.co', message: 'yeterince uzun mesaj', privacyAck: true }).success).toBe(true);
+    expect(formSubmissionSchema.safeParse({ name: 'Ali', email: 'a@b.co', message: 'yeterince uzun mesaj', privacyAck: true, phone: '0532 682 07 17' }).success).toBe(true);
   });
   it('rejects open redirects to other protocols and self-loops', () => {
     expect(redirectUpsertSchema.safeParse({ fromPath: '/a', toPath: '//evil.com' }).success).toBe(false);

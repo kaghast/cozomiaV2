@@ -13,7 +13,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="font-display text-4xl font-medium">Güvenlik</h1>
+        <h1 className="font-display text-2xl sm:text-3xl">Güvenlik</h1>
         <p className="mt-2 text-muted">Şifreniz, iki adımlı doğrulama ve açık oturumlarınız.</p>
       </div>
       {me.mfaSetupRequired ? (

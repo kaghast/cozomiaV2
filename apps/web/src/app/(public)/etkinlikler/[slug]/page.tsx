@@ -45,7 +45,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               Etkinlikler
             </Link>
           </nav>
-          <h1 className="mt-4 font-display text-4xl font-medium leading-tight md:text-5xl">{e.title}</h1>
+          <h1 className="mt-4 font-display text-2xl sm:text-3xl leading-tight md:text-5xl">{e.title}</h1>
           <p className="mt-5 text-lg text-muted">
             {starts ? <time dateTime={starts.toISOString()}>{fmt.format(starts)}</time> : null}
             {online ? ' · Çevrim içi' : e.data.location ? ` · ${String(e.data.location)}` : ''}

@@ -77,7 +77,7 @@ export function PaymentResult() {
           <XCircle className="size-10 shrink-0 text-danger" aria-hidden />
         )}
         <div>
-          <h1 className="font-display text-4xl font-medium">{paid ? 'Ödemeniz alındı' : verifying ? 'Ödemeniz doğrulanıyor' : o.status === 'EXPIRED' ? 'Sipariş süresi doldu' : 'Ödeme tamamlanmadı'}</h1>
+          <h1 className="font-display text-2xl sm:text-3xl">{paid ? 'Ödemeniz alındı' : verifying ? 'Ödemeniz doğrulanıyor' : o.status === 'EXPIRED' ? 'Sipariş süresi doldu' : 'Ödeme tamamlanmadı'}</h1>
           <p className="mt-3 text-lg text-muted">
             {paid
               ? `Sipariş ${o.number} onaylandı. Kaydınız oluşturuldu; onay e-postası gönderildi.`

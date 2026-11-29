@@ -38,7 +38,7 @@
 
   /* Typography (loaded by the web app with next/font, self-hosted). */
   --cz-font-sans: var(--font-sans, 'Inter', ui-sans-serif, system-ui, sans-serif);
-  --cz-font-display: var(--font-display, 'Inter Tight', var(--font-sans), ui-sans-serif, system-ui, sans-serif);
+  --cz-font-display: var(--font-display, 'Plus Jakarta Sans', var(--font-sans), ui-sans-serif, system-ui, sans-serif);
   --cz-font-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace);
 
   /* Radius, shadow, motion. */

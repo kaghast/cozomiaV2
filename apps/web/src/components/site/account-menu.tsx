@@ -2,6 +2,7 @@
 
 import { COOKIES, type MeDto } from '@cozomia/shared';
 import { Button } from '@cozomia/ui';
+import { CircleUserRound, LayoutDashboard, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { NotificationBell } from '@/components/notifications/notification-bell';
@@ -28,13 +29,29 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
   if (compact) {
     // Public site header: a single quiet text link next to the CMS-managed buttons.
     if (me === undefined) return <span className="inline-block w-14" aria-hidden="true" />;
-    const cls = 'whitespace-nowrap px-1 text-sm font-medium text-ink hover:text-accent';
-    if (!me) return <Link href="/giris" className={cls}>Giriş yap</Link>;
+    // Icon + label; the label hides on narrower desktops so the CMS buttons always fit.
+    const cls = 'inline-flex items-center gap-1.5 whitespace-nowrap px-1 py-1.5 text-sm font-medium text-ink hover:text-accent';
+    const label = 'hidden xl:inline';
+    if (!me)
+      return (
+        <Link href="/giris" className={cls} title="Giriş yap">
+          <LogIn className="size-[18px]" strokeWidth={1.8} aria-hidden />
+          <span className={label}>Giriş yap</span>
+        </Link>
+      );
     return (
       <>
         <NotificationBell tone="site" />
-        {me.isStaff ? <Link href="/yonetim" className={cls}>Yönetim</Link> : null}
-        <Link href="/hesabim" className={cls}>Hesabım</Link>
+        {me.isStaff ? (
+          <Link href="/yonetim" className={cls} title="Yönetim" aria-label="Yönetim">
+            <LayoutDashboard className="size-[18px]" strokeWidth={1.8} aria-hidden />
+            <span className={label}>Yönetim</span>
+          </Link>
+        ) : null}
+        <Link href="/hesabim" className={cls} title="Hesabım" aria-label="Hesabım">
+          <CircleUserRound className="size-[18px]" strokeWidth={1.8} aria-hidden />
+          <span className={label}>Hesabım</span>
+        </Link>
       </>
     );
   }

@@ -1,5 +1,6 @@
 import { PASSWORD_MIN_LENGTH } from '@cozomia/shared';
 import { z } from 'zod';
+import { mobilePhoneSchema, optionalMobileSchema, personNameSchema } from './fields.js';
 
 /**
  * Auth schemas — shared by web forms (React Hook Form resolver) and API request validation.
@@ -21,17 +22,14 @@ export const passwordSchema = z
     message: 'Şifre en az bir harf ve bir rakam içermeli.',
   });
 
-const nameSchema = (label: string) =>
-  z
-    .string({ error: `${label} gerekli.` })
-    .trim()
-    .min(1, `${label} gerekli.`)
-    .max(80, `${label} en fazla 80 karakter olabilir.`);
+const nameSchema = (label: string) => personNameSchema(label, 80);
 
 export const registerSchema = z.object({
   firstName: nameSchema('Ad'),
   lastName: nameSchema('Soyad'),
   email: emailSchema,
+  /** Mobile phone, stored normalized (+905xxxxxxxxx) on the profile. */
+  phone: mobilePhoneSchema,
   password: passwordSchema,
   /** KVKK: the user confirms reading the privacy notice (aydınlatma metni). Not marketing consent. */
   acceptPrivacyNotice: z.literal(true, { error: 'Aydınlatma metnini onaylamanız gerekiyor.' }),
@@ -75,11 +73,6 @@ export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 export const updateProfileSchema = z.object({
   firstName: nameSchema('Ad').optional(),
   lastName: nameSchema('Soyad').optional(),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, 'Telefon numarasını uluslararası biçimde girin (ör. +905551112233).')
-    .nullable()
-    .optional(),
+  phone: optionalMobileSchema,
 });
 export type UpdateProfileInput = z.input<typeof updateProfileSchema>;

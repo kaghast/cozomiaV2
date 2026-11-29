@@ -57,6 +57,7 @@ export class AuthService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
+  /** `input` is the parsed schema output (phone normalized to +90…). */
   async register(input: RegisterInput & { marketingEmailConsent: boolean }): Promise<void> {
     const existing = await this.prisma.user.findFirst({ where: { email: input.email, deletedAt: null } });
     if (existing) {
@@ -77,7 +78,7 @@ export class AuthService {
             email: input.email,
             passwordHash,
             status: 'PENDING',
-            profile: { create: { firstName: input.firstName, lastName: input.lastName } },
+            profile: { create: { firstName: input.firstName, lastName: input.lastName, phone: input.phone } },
             roles: { create: { role: { connect: { key: 'STUDENT' } } } },
           },
         });

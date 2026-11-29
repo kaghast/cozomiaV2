@@ -29,7 +29,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
               Projeler
             </Link>
           </nav>
-          <h1 className="mt-4 max-w-4xl font-display text-4xl font-medium leading-tight md:text-6xl">{p.title}</h1>
+          <h1 className="mt-4 max-w-4xl font-display text-2xl sm:text-3xl leading-tight md:text-6xl">{p.title}</h1>
           {p.summary ? <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">{p.summary}</p> : null}
           {p.data.client || p.data.year ? (
             <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 text-sm">

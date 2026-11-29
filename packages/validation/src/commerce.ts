@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageQuerySchema, uuidSchema } from './common.js';
+import { fullNameSchema, optional, phoneSchema, placeNameSchema, postalCodeSchema, taxNumberSchema, tcknSchema } from './fields.js';
 
 /* ───────────── shared helpers ───────────── */
 
@@ -143,42 +144,41 @@ export const cartAddSchema = z.object({
 export const cartUpdateSchema = z.object({ quantity: z.coerce.number().int().min(1).max(50) });
 export const cartCouponSchema = z.object({ code: couponCodeSchema });
 
-/** Turkish national id (TCKN) checksum. */
-export function isValidTckn(v: string): boolean {
-  if (!/^[1-9]\d{10}$/.test(v)) return false;
-  const d = [...v].map(Number);
-  const odd = d[0]! + d[2]! + d[4]! + d[6]! + d[8]!;
-  const even = d[1]! + d[3]! + d[5]! + d[7]!;
-  if ((((odd * 7 - even) % 10) + 10) % 10 !== d[9]) return false;
-  return d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10];
-}
+export { isValidTckn } from './fields.js';
 
 export const billingSchema = z
   .object({
     type: z.enum(['INDIVIDUAL', 'CORPORATE']),
-    fullName: z.string().trim().min(3, 'Ad soyad gerekli.').max(120),
+    fullName: fullNameSchema(),
     email: z.email('Geçerli bir e-posta girin.').max(254).transform((v) => v.toLowerCase()),
-    phone: z
-      .string()
-      .trim()
-      .regex(/^\+?[0-9 ()-]{10,20}$/, 'Geçerli bir telefon numarası girin.'),
+    phone: phoneSchema,
     identityNumber: z.string().trim().optional(),
     companyName: optText(200),
     taxOffice: optText(120),
     taxNumber: z.string().trim().optional(),
-    address: z.string().trim().min(10, 'Açık adres gerekli.').max(500),
-    city: z.string().trim().min(2, 'İl gerekli.').max(60),
-    district: optText(60),
-    zipCode: optText(10),
+    address: z
+      .string()
+      .trim()
+      .min(10, 'Açık adresinizi yazın (mahalle, cadde/sokak, numara).')
+      .max(500)
+      .refine((v) => /\p{L}/u.test(v), 'Açık adresinizi yazın.'),
+    city: placeNameSchema('İl'),
+    district: optional(placeNameSchema('İlçe')).transform((v) => v ?? null),
+    zipCode: optional(postalCodeSchema).transform((v) => v ?? null),
     country: z.string().trim().min(2).max(60).default('Türkiye'),
   })
   .superRefine((b, ctx) => {
-    if (b.type === 'INDIVIDUAL' && !isValidTckn(b.identityNumber ?? ''))
-      ctx.addIssue({ code: 'custom', path: ['identityNumber'], message: 'Geçerli bir T.C. kimlik numarası girin.' });
+    const first = (r: { success: boolean; error?: { issues: { message: string }[] } }) => (r.success ? null : r.error!.issues[0]!.message);
+    if (b.type === 'INDIVIDUAL') {
+      const msg = first(tcknSchema.safeParse(b.identityNumber ?? ''));
+      if (msg) ctx.addIssue({ code: 'custom', path: ['identityNumber'], message: msg });
+    }
     if (b.type === 'CORPORATE') {
-      if (!b.companyName) ctx.addIssue({ code: 'custom', path: ['companyName'], message: 'Şirket unvanı gerekli.' });
-      if (!b.taxOffice) ctx.addIssue({ code: 'custom', path: ['taxOffice'], message: 'Vergi dairesi gerekli.' });
-      if (!/^\d{10}$/.test(b.taxNumber ?? '')) ctx.addIssue({ code: 'custom', path: ['taxNumber'], message: 'Vergi numarası 10 haneli olmalı.' });
+      if (!b.companyName || b.companyName.length < 2) ctx.addIssue({ code: 'custom', path: ['companyName'], message: 'Şirket unvanı gerekli.' });
+      const office = first(placeNameSchema('Vergi dairesi', 120).safeParse(b.taxOffice ?? ''));
+      if (office) ctx.addIssue({ code: 'custom', path: ['taxOffice'], message: office });
+      const tax = first(taxNumberSchema.safeParse(b.taxNumber ?? ''));
+      if (tax) ctx.addIssue({ code: 'custom', path: ['taxNumber'], message: tax });
     }
   });
 export type BillingInput = z.output<typeof billingSchema>;

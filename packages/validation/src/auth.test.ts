@@ -15,7 +15,7 @@ describe('auth schemas', () => {
   });
 
   it('requires privacy notice acceptance and defaults marketing consent to false', () => {
-    const base = { firstName: 'Ayşe', lastName: 'Yılmaz', email: 'a@b.co', password: 'parola12345' };
+    const base = { firstName: 'Ayşe', lastName: 'Yılmaz', email: 'a@b.co', password: 'parola12345', phone: '0532 682 07 17' };
     expect(registerSchema.safeParse({ ...base, acceptPrivacyNotice: false }).success).toBe(false);
     const ok = registerSchema.parse({ ...base, acceptPrivacyNotice: true });
     expect(ok.marketingEmailConsent).toBe(false);

@@ -21,6 +21,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useApiForm } from '@/components/auth/use-api-form';
+import { formatPhone, PhoneInput } from '@/components/forms/masked-inputs';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 
@@ -29,12 +30,12 @@ export function ProfileCard({ me }: { me: MeDto }) {
   const router = useRouter();
   const [saved, setSaved] = useState(false);
   const { form, formError, handle } = useApiForm(updateProfileSchema, {
-    defaultValues: { firstName: me.firstName, lastName: me.lastName, phone: me.phone ?? '' },
+    defaultValues: { firstName: me.firstName, lastName: me.lastName, phone: formatPhone(me.phone) },
   });
   const { errors, isSubmitting } = form.formState;
   const onSubmit = handle(async (values) => {
     setSaved(false);
-    await api('/me', { method: 'PATCH', body: { ...values, phone: values.phone || null } });
+    await api('/me', { method: 'PATCH', body: values });
     setSaved(true);
     router.refresh();
   });
@@ -57,7 +58,7 @@ export function ProfileCard({ me }: { me: MeDto }) {
             </Field>
           </div>
           <Field id="phone" label={t('account.phone')} hint={t('account.phoneHint')} error={errors.phone?.message}>
-            <Input type="tel" autoComplete="tel" {...form.register('phone', { setValueAs: (v: string) => v || null })} />
+            <PhoneInput {...form.register('phone')} />
           </Field>
           <div>
             <Button type="submit" loading={isSubmitting}>

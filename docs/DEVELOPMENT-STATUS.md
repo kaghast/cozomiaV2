@@ -9,6 +9,7 @@ Last updated: 2026-11-29
 **Phase 5A — live chat, unified inbox, notification center (ADR-034): implemented and verified locally** (2026-11-26) on branch `phase-5-communication` (uncommitted; stacked on `phase-4-lms`).
 **Phase 5B — WhatsApp Cloud API, proactive invitations, web push, İYS hook (ADR-035): implemented and verified locally** (2026-11-27) on branch `phase-5b-communication` (committed; stacked on `phase-5-communication`). WhatsApp and İYS run against local adapters; live runs need Meta (D-07) and İYS (D-14) access — see DEPLOYMENT.md §7b–7c.
 **Phase 6A — staff 2FA, KVKK data requests, retention (ADR-036): implemented and verified locally** (2026-11-29) on branch `phase-6a-security-privacy` (stacked on `phase-5b-communication`).
+**Owner revisions (ADR-037, 2026-11-29):** strict shared form validation (mobile phone required on registration and information forms, TCKN/VKN checksums, digits-only inputs, live phone formatting), top bar with slogan + corporate e-mail/phone, icons across site and admin, a full empty-cart page, Plus Jakarta Sans headings at moderate sizes.
 Next: Phase 6B (performance budget, WCAG audit, E2E/load tests, CSP nonces, backup drill, runbooks). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 

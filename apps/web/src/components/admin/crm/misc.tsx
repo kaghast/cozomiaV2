@@ -12,6 +12,7 @@ import { api } from '@/lib/api/client';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import { formatMoney, fullName, LifecycleBadge, StaffSelect } from './shared';
 import { DeleteButton, NotesPanel, type NoteDto, TaskRow } from './work-panels';
+import { DigitsInput, formatPhone, PhoneInput } from '@/components/forms/masked-inputs';
 
 /* ───────────── Companies ───────────── */
 
@@ -165,11 +166,15 @@ export function CompanyDetail({ id, perms }: { id: string; perms: { update: bool
               <div className="grid gap-4 sm:grid-cols-2">
                 {text('name', 'Kurum adı')}
                 {text('sector', 'Sektör')}
-                {text('taxNumber', 'Vergi numarası')}
+                <Field id="co-taxNumber" label="Vergi numarası" error={errors.taxNumber}>
+                  <DigitsInput maxLength={11} value={v.taxNumber ?? ''} onChange={(e) => set('taxNumber', e.target.value)} />
+                </Field>
                 {text('taxOffice', 'Vergi dairesi')}
                 {text('website', 'Web sitesi', 'url')}
                 {text('email', 'E-posta', 'email')}
-                {text('phone', 'Telefon', 'tel')}
+                <Field id="co-phone" label="Telefon" error={errors.phone}>
+                  <PhoneInput placeholder="0212 123 45 67" value={formatPhone(v.phone)} onChange={(e) => set('phone', e.target.value)} />
+                </Field>
                 {text('size', 'Çalışan sayısı')}
               </div>
               <Field id="co-address" label="Adres">
