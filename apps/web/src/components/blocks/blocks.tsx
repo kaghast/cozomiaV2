@@ -11,7 +11,8 @@ import { Accent } from '@/components/site/accent';
 import { Icon } from '@/components/site/icon';
 import { type BlockDto, type CollectionEntry, getCollection, getForm, getPosts, type MediaDto } from '@/lib/cms';
 import { getProgram } from '@/lib/commerce';
-import { DELIVERY_LABEL, formatTl, KIND_LABEL } from '@/lib/commerce-types';
+import { DELIVERY_LABEL, formatTl, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
+import { AgendaBody, EnrollBody, ModulesBody } from './program-blocks';
 
 /*
  * CMS page blocks rendered in the site design (`_html/`): numbered section heads, wash/dark
@@ -40,7 +41,8 @@ function backgroundOf(type: BlockType, data: Record<string, unknown>): Bg | null
 }
 
 /** Renders a page's blocks. Invalid blocks are skipped publicly and flagged in preview. */
-export function Blocks({ blocks, media, preview = false }: { blocks: BlockDto[]; media: Media; preview?: boolean }) {
+/** `program`: set on a programme landing page — ENROLL uses it for the live price, dates and cart (ADR-040). */
+export function Blocks({ blocks, media, preview = false, program = null }: { blocks: BlockDto[]; media: Media; preview?: boolean; program?: PublicProgram | null }) {
   let counter = 0;
   let prevBg: Bg | null = null;
   return (
@@ -64,13 +66,13 @@ export function Blocks({ blocks, media, preview = false }: { blocks: BlockDto[];
         const tight = bg !== null && bg === prevBg && bg !== 'dark' && bg !== 'red';
         prevBg = bg;
         const num = data.eyebrow && !NO_CHROME.has(type) ? String(++counter).padStart(2, '0') : null;
-        return <BlockSwitch key={i} type={type} data={data} media={media} first={i === 0} chrome={{ num, tight }} />;
+        return <BlockSwitch key={i} type={type} data={data} media={media} first={i === 0} chrome={{ num, tight }} program={program} />;
       })}
     </>
   );
 }
 
-function BlockSwitch({ type, data, media, first, chrome }: { type: BlockType; data: unknown; media: Media; first: boolean; chrome: Chrome }) {
+function BlockSwitch({ type, data, media, first, chrome, program }: { type: BlockType; data: unknown; media: Media; first: boolean; chrome: Chrome; program: PublicProgram | null }) {
   switch (type) {
     case 'HERO':
       return <Hero data={data as BlockData<'HERO'>} media={media} first={first} />;
@@ -108,6 +110,24 @@ function BlockSwitch({ type, data, media, first, chrome }: { type: BlockType; da
       return <PostList data={data as BlockData<'POST_LIST'>} chrome={chrome} />;
     case 'COLLECTION_LIST':
       return <CollectionList data={data as BlockData<'COLLECTION_LIST'>} chrome={chrome} />;
+    case 'AGENDA':
+      return (
+        <Section data={data as BlockData<'AGENDA'>} chrome={chrome}>
+          <AgendaBody data={data as BlockData<'AGENDA'>} />
+        </Section>
+      );
+    case 'MODULES':
+      return (
+        <Section data={data as BlockData<'MODULES'>} chrome={chrome}>
+          <ModulesBody data={data as BlockData<'MODULES'>} />
+        </Section>
+      );
+    case 'ENROLL':
+      return (
+        <Section data={data as BlockData<'ENROLL'>} chrome={chrome}>
+          <EnrollBody data={data as BlockData<'ENROLL'>} program={program} />
+        </Section>
+      );
   }
 }
 
@@ -247,7 +267,8 @@ function Hero({ data, media, first }: { data: BlockData<'HERO'>; media: Media; f
             {data.stats.map((s, i) => (
               <div key={i} data-reveal style={delay(i)}>
                 <dt className="cz-label order-2">{s.label}</dt>
-                <dd className="cz-num order-1">{s.value}</dd>
+                {/* Numbers big (30, +12); words such as “Çevrimiçi canlı” or a date at heading size. */}
+                <dd className={/^[+-]?\d[\d.,]*$/.test(s.value.trim()) ? 'cz-num order-1' : 'cz-h3 order-1 mb-2'}>{s.value}</dd>
               </div>
             ))}
           </dl>
@@ -322,10 +343,10 @@ function TextImage({ data, media, chrome }: { data: BlockData<'TEXT_IMAGE'>; med
 
 /* ───────────── cards ───────────── */
 
-const SPAN: Record<'2' | '3' | '4', Record<'auto' | 'wide' | 'full', string>> = {
-  '2': { auto: 'md:col-span-6', wide: 'md:col-span-12', full: 'md:col-span-12' },
-  '3': { auto: 'md:col-span-6 lg:col-span-4', wide: 'md:col-span-12 lg:col-span-8', full: 'md:col-span-12' },
-  '4': { auto: 'md:col-span-6 lg:col-span-3', wide: 'md:col-span-12 lg:col-span-6', full: 'md:col-span-12' },
+const SPAN: Record<'2' | '3' | '4', Record<'auto' | 'half' | 'wide' | 'full', string>> = {
+  '2': { auto: 'md:col-span-6', half: 'md:col-span-6', wide: 'md:col-span-12', full: 'md:col-span-12' },
+  '3': { auto: 'md:col-span-6 lg:col-span-4', half: 'md:col-span-6', wide: 'md:col-span-12 lg:col-span-8', full: 'md:col-span-12' },
+  '4': { auto: 'md:col-span-6 lg:col-span-3', half: 'md:col-span-6', wide: 'md:col-span-12 lg:col-span-6', full: 'md:col-span-12' },
 };
 const TONE = { light: '', dark: 'cz-card--dark', red: 'cz-card--red' } as const;
 
@@ -576,6 +597,11 @@ function Cta({ data, chrome }: { data: BlockData<'CTA'>; chrome: Chrome }) {
     >
       <div className="cz-grid cz-grid--loose items-end">
         <div className="lg:col-span-7">
+          {data.tag ? (
+            <span className="cz-tag cz-tag--dark mb-6 inline-flex" data-reveal>
+              {data.tag}
+            </span>
+          ) : null}
           <Heading text={data.heading} />
           {data.text ? (
             <p className="cz-lead mt-8" data-reveal style={delay(1, 0.1)}>

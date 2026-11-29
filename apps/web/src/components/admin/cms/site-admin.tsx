@@ -25,7 +25,6 @@ import {
   Th,
 } from '@cozomia/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter } from 'next-intl';
 import { useEffect, useState } from 'react';
@@ -38,95 +37,7 @@ import { PhoneInput } from '@/components/forms/masked-inputs';
 
 type Notice = { tone: 'success' | 'danger'; text: string } | null;
 
-/* ───────────── Navigation menus ───────────── */
-
-interface MenuItem {
-  label: string;
-  pageId: string | null;
-  url: string | null;
-  openInNewTab: boolean;
-}
-
-export function MenuEditor({ menuKey, title, canEdit }: { menuKey: 'header' | 'header_cta' | 'education' | 'footer'; title: string; canEdit: boolean }) {
-  const qc = useQueryClient();
-  const menu = useQuery({ queryKey: ['admin', 'menu', menuKey], queryFn: () => api<{ data: MenuItem[] }>(`/cms/navigation/${menuKey}`).then((r) => r.data) });
-  const pages = useQuery({
-    queryKey: ['admin', 'pages', 'all-for-menu'],
-    queryFn: () => api<{ data: { id: string; title: string; path: string; status: string }[] }>('/cms/pages?pageSize=100').then((r) => r.data),
-  });
-  const [items, setItems] = useState<MenuItem[] | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
-  useEffect(() => {
-    if (menu.data) setItems(menu.data);
-  }, [menu.data]);
-  const save = useMutation({
-    mutationFn: () => api<{ data: MenuItem[] }>(`/cms/navigation/${menuKey}`, { method: 'PUT', body: { items } }),
-    onSuccess: (r) => {
-      qc.setQueryData(['admin', 'menu', menuKey], r.data);
-      setNotice({ tone: 'success', text: 'Menü kaydedildi.' });
-    },
-    onError: (e) => setNotice({ tone: 'danger', text: errorMessage(e) }),
-  });
-
-  if (!items) return <Spinner className="size-6" />;
-  const set = (i: number, patch: Partial<MenuItem>) => setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...items];
-    [next[i], next[i + d]] = [next[i + d]!, next[i]!];
-    setItems(next);
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>Yayında olmayan sayfalara giden bağlantılar sitede gösterilmez; sayfa yayınlandığında otomatik görünür.</CardDescription>
-      </CardHeader>
-      <CardBody className="grid gap-3">
-        {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
-        <fieldset disabled={!canEdit} className="grid gap-3">
-          {items.map((it, i) => (
-            <div key={i} className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-[1fr_1.4fr_auto]">
-              <Input aria-label="Etiket" placeholder="Etiket" value={it.label} onChange={(e) => set(i, { label: e.target.value })} />
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Select aria-label="Hedef sayfa" value={it.pageId ?? ''} onChange={(e) => set(i, { pageId: e.target.value || null, url: e.target.value ? null : it.url ?? '' })}>
-                  <option value="">Özel bağlantı…</option>
-                  {pages.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title} {p.status !== 'PUBLISHED' ? '(taslak)' : ''}
-                    </option>
-                  ))}
-                </Select>
-                {!it.pageId ? <Input aria-label="Bağlantı" placeholder="/blog veya https://…" value={it.url ?? ''} onChange={(e) => set(i, { url: e.target.value })} /> : null}
-              </div>
-              <div className="flex items-center gap-0.5">
-                <button type="button" aria-label="Yukarı" disabled={i === 0} onClick={() => move(i, -1)} className="grid size-8 place-items-center rounded-sm hover:bg-sunken disabled:opacity-30">
-                  <ArrowUp className="size-4" />
-                </button>
-                <button type="button" aria-label="Aşağı" disabled={i === items.length - 1} onClick={() => move(i, 1)} className="grid size-8 place-items-center rounded-sm hover:bg-sunken disabled:opacity-30">
-                  <ArrowDown className="size-4" />
-                </button>
-                <button type="button" aria-label="Sil" onClick={() => setItems(items.filter((_, j) => j !== i))} className="grid size-8 place-items-center rounded-sm hover:bg-sunken">
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setItems([...items, { label: '', pageId: null, url: '', openInNewTab: false }])}>
-              <Plus /> Bağlantı ekle
-            </Button>
-            {canEdit ? (
-              <Button type="button" size="sm" loading={save.isPending} onClick={() => save.mutate()}>
-                Menüyü kaydet
-              </Button>
-            ) : null}
-          </div>
-        </fieldset>
-      </CardBody>
-    </Card>
-  );
-}
+/* Navigation menus moved to ./menu-editor.tsx (mega menus, ADR-038). */
 
 /* ───────────── Redirects ───────────── */
 

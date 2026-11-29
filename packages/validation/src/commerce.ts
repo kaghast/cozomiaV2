@@ -30,10 +30,11 @@ export const liraToMinor = z.coerce
   .max(10_000_000)
   .transform((v) => Math.round(v * 100));
 
-export const PROGRAM_KINDS = ['PROGRAM', 'WORKSHOP', 'SHORT_COURSE', 'CORPORATE', 'INDIVIDUAL'] as const;
+export const PROGRAM_KINDS = ['PROGRAM', 'WORKSHOP', 'SHORT_COURSE', 'LIFELONG', 'CORPORATE', 'INDIVIDUAL'] as const;
 export const PROGRAM_KIND_LABELS: Record<(typeof PROGRAM_KINDS)[number], string> = {
-  PROGRAM: 'Program',
+  PROGRAM: 'Sertifikalı program',
   WORKSHOP: 'Atölye',
+  LIFELONG: 'Ömür boyu eğitim',
   SHORT_COURSE: 'Kısa eğitim',
   CORPORATE: 'Kurumsal',
   INDIVIDUAL: 'Bireysel',
@@ -57,6 +58,8 @@ export const programUpsertSchema = z.object({
   level: optText(40),
   seoTitle: optText(200),
   seoDescription: optText(300),
+  /** CMS page used as the programme's landing page (ADR-040); null = built-in layout. */
+  landingPageId: uuidSchema.optional().nullable(),
   /** Sellable product of the program. */
   sku: z
     .string()

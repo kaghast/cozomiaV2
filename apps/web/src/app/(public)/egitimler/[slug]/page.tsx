@@ -1,7 +1,7 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Faq, Heading, Quotes, SecHead } from '@/components/blocks/blocks';
+import { Blocks, Faq, Heading, Quotes, SecHead } from '@/components/blocks/blocks';
 import { AddToCart } from '@/components/commerce/add-to-cart';
 import { CmsImage } from '@/components/content/cms-image';
 import { ContactForm } from '@/components/content/contact-form';
@@ -9,7 +9,7 @@ import { Icon } from '@/components/site/icon';
 import { SubNav } from '@/components/site/site-header';
 import { getCollection, getForm, getSite } from '@/lib/cms';
 import { getProgram, getPrograms } from '@/lib/commerce';
-import { DELIVERY_LABEL, formatDate, formatTl, KIND_LABEL } from '@/lib/commerce-types';
+import { DELIVERY_LABEL, formatDate, formatTl, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
 import { buildMetadata } from '@/lib/seo';
 
 export const revalidate = 60;
@@ -34,10 +34,47 @@ const hours = (min: number) => (min >= 60 ? `${Math.round((min / 60) * 10) / 10}
  * short name (FAQ / testimonials with group = slug). The secondary navigation lists exactly the
  * sections present, under the always-visible primary navigation.
  */
+/**
+ * Live values for landing-page text (ADR-040): editors write {{baslangic}}, {{kontenjan}},
+ * {{fiyat}}, {{sure}} or {{donem}} and the page shows the current catalogue data.
+ */
+function liveTokens(p: PublicProgram) {
+  const next = p.cohorts.find((c) => c.purchasable) ?? p.cohorts[0];
+  const price = next?.price?.amountMinor ?? p.fromMinor;
+  const values: Record<string, string> = {
+    baslangic: next?.startsAt ? formatDate(next.startsAt)! : 'Yakında',
+    kontenjan: next ? (next.seatsLeft === null ? 'Sınırlı' : next.seatsLeft ? `${next.seatsLeft} kişi` : 'Doldu') : 'Sınırlı',
+    fiyat: price !== null && price !== undefined ? formatTl(price) : 'Yakında',
+    sure: p.durationMinutes ? (p.durationMinutes >= 60 ? `${Math.round(p.durationMinutes / 60)} saat` : `${p.durationMinutes} dk`) : 'Belirlenecek',
+    donem: next?.name ?? 'Yeni dönem',
+  };
+  const fill = (v: unknown): unknown =>
+    typeof v === 'string' ? v.replace(/\{\{(\w+)\}\}/g, (m, k: string) => values[k] ?? m) : Array.isArray(v) ? v.map(fill) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v;
+  return fill;
+}
+
+/** Programme with a CMS landing page: its sections, live values filled in, under the education subnav. */
+function LandingPage({ p }: { p: PublicProgram }) {
+  const fill = liveTokens(p);
+  const blocks = p.landing!.blocks.filter((b) => b.isVisible !== false).map((b) => ({ ...b, data: fill(b.data) }));
+  const links = blocks
+    .map((b) => b.data as { anchor?: string; eyebrow?: string })
+    .filter((d) => d.anchor && d.eyebrow)
+    .map((d) => ({ label: d.eyebrow!, href: `#${d.anchor}` }));
+  const enroll = blocks.find((b) => b.type === 'ENROLL')?.data as { anchor?: string } | undefined;
+  return (
+    <article>
+      <SubNav title="Eğitimler" titleHref="/egitimler" label="Eğitim menüsü" links={links} cta={{ label: p.purchasable ? 'Kayıt ol' : 'Bilgi al', href: `#${enroll?.anchor ?? 'kayit'}` }} />
+      <Blocks blocks={blocks as never} media={p.landing!.media} program={p} />
+    </article>
+  );
+}
+
 export default async function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const p = await getProgram(slug);
   if (!p) notFound();
+  if (p.landing?.blocks.length) return <LandingPage p={p} />;
   const [faq, quotes, infoForm] = await Promise.all([
     getCollection('FAQ', p.slug).catch(() => []),
     getCollection('TESTIMONIAL', p.slug).catch(() => []),

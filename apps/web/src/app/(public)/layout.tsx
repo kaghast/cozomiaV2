@@ -7,8 +7,9 @@ import { ConsentBanner, ConsentSettingsLink } from '@/components/site/consent-ba
 import { EducationSubNav, SiteEffects, SiteHeader } from '@/components/site/site-header';
 import { TopBar } from '@/components/site/top-bar';
 import { Wordmark } from '@/components/wordmark';
-import { getPage, getSite, type NavLink } from '@/lib/cms';
+import { getPage, getSite, type NavLink, type NextProgram } from '@/lib/cms';
 import { getPrograms } from '@/lib/commerce';
+import { DELIVERY_LABEL, KIND_LABEL } from '@/lib/commerce-types';
 
 /**
  * Public site shell (design: `_html/`). Every menu comes from the CMS (Yönetim → Menüler):
@@ -26,13 +27,31 @@ export default async function PublicLayout({ children }: { children: React.React
   const education: NavLink[] = navigation.EDUCATION?.length
     ? navigation.EDUCATION
     : programs.map((p) => ({ label: p.title, href: `/egitimler/${p.slug}`, external: false, openInNewTab: false }));
+  // Soonest upcoming cohort of a published programme (open for enrolment first) — Eğitimler mega menu.
+  const now = Date.now();
+  const upcoming = programs
+    .flatMap((p) => p.cohorts.filter((c) => c.startsAt && new Date(c.startsAt).getTime() > now).map((c) => ({ p, c })))
+    .sort((a, b) => Number(b.c.purchasable) - Number(a.c.purchasable) || new Date(a.c.startsAt!).getTime() - new Date(b.c.startsAt!).getTime())[0];
+  const nextProgram: NextProgram | null = upcoming
+    ? {
+        title: upcoming.p.title,
+        slug: upcoming.p.slug,
+        summary: upcoming.p.summary,
+        kindLabel: KIND_LABEL[upcoming.p.kind],
+        deliveryLabel: DELIVERY_LABEL[upcoming.p.delivery],
+        startsAt: upcoming.c.startsAt!,
+        cohortName: upcoming.c.name,
+        seatsLeft: upcoming.c.seatsLeft,
+        priceMinor: upcoming.c.price?.amountMinor ?? upcoming.p.fromMinor,
+      }
+    : null;
   const social = Object.entries(settings.social).filter(([, url]) => url);
   const socialLabels: Record<string, string> = { instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', x: 'X' };
 
   return (
     <div className="cz-site flex min-h-dvh flex-col">
       <TopBar text={settings.topBarText} email={settings.contactEmail} phone={settings.contactPhone} />
-      <SiteHeader links={navigation.HEADER} ctas={navigation.HEADER_CTA ?? []} education={education} />
+      <SiteHeader links={navigation.HEADER} ctas={navigation.HEADER_CTA ?? []} education={education} nextProgram={nextProgram} />
       <EducationSubNav links={education} />
       <main id="main" className="flex-1">
         {children}

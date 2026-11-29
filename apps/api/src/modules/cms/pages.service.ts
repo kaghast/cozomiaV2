@@ -309,6 +309,21 @@ export class PagesService {
     const t = slug
       ? await this.prisma.pageTranslation.findFirst({ where: { locale: LOCALE, publishedSlug: slug, page: { deletedAt: null } }, include: { page: true } })
       : await this.prisma.pageTranslation.findFirst({ where: { locale: LOCALE, page: { isHome: true, deletedAt: null } }, include: { page: true } });
+    const rendered = await this.renderPublished(t);
+    if (!rendered || !t) return null;
+    // A programme landing page lives at /egitimler/{slug}; its own path redirects there (ADR-040).
+    const program = await this.prisma.program.findFirst({ where: { landingPageId: t.pageId, status: 'PUBLISHED', deletedAt: null }, select: { slug: true } });
+    return { ...rendered, programSlug: program?.slug ?? null };
+  }
+
+  /** Published blocks of a page by id (programme landing pages). */
+  async publicByPageId(pageId: string) {
+    await this.promoteDue();
+    const t = await this.prisma.pageTranslation.findFirst({ where: { locale: LOCALE, pageId, page: { deletedAt: null } }, include: { page: true } });
+    return this.renderPublished(t);
+  }
+
+  private async renderPublished(t: (Awaited<ReturnType<typeof this.prisma.pageTranslation.findFirst>> & { page: { isHome: boolean } }) | null) {
     if (!t?.publishedRevisionId) return null;
     const rev = await this.prisma.contentRevision.findUnique({ where: { id: t.publishedRevisionId } });
     if (!rev) return null;

@@ -4,8 +4,7 @@
 .font-display {
   font-family: var(--cz-font-display);
   font-weight: 600;
-  letter-spacing: -0.01em;
-  word-spacing: 0.1em;
+  letter-spacing: -0.005em;
 }
 
 /* Long-form content rendered from the CMS rich-text allow-list. */

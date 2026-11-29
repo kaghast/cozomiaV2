@@ -11,7 +11,7 @@ import {
   priceUpsertSchema,
   programUpsertSchema,
 } from '@cozomia/validation';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, CardTitle, Checkbox, EmptyState, Field, Input, Select, Spinner, Table, Td, Textarea, Th, type Tone } from '@cozomia/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, CardTitle, Checkbox, EmptyState, Field, Input, Label, Select, Spinner, Table, Td, Textarea, Th, type Tone } from '@cozomia/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -65,6 +65,7 @@ interface ProgramDto {
   level: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  landingPageId: string | null;
   updatedAt: string;
   product: { id: string; sku: string; isActive: boolean; taxRateBp: number; prices: Price[] } | null;
   cohorts: Cohort[];
@@ -199,6 +200,7 @@ function ProgramForm({ program, canManage }: { program?: ProgramDto; canManage: 
       level: program?.level ?? '',
       seoTitle: program?.seoTitle ?? '',
       seoDescription: program?.seoDescription ?? '',
+      landingPageId: program?.landingPageId ?? null,
       sku: program?.product?.sku ?? '',
       isPurchasable: program?.product?.isActive ?? true,
       taxRateBp: program?.product?.taxRateBp ?? 2000,
@@ -320,6 +322,7 @@ function ProgramForm({ program, canManage }: { program?: ProgramDto; canManage: 
                 <Input {...form.register('seoDescription')} />
               </Field>
             </div>
+            <LandingPageField value={form.watch('landingPageId') ?? null} onChange={(v) => form.setValue('landingPageId', v, { shouldDirty: true })} />
           </fieldset>
           {canManage ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -603,5 +606,41 @@ function PriceForm({ program, onDone }: { program: ProgramDto; onDone: () => voi
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Landing page (ADR-040): a CMS page whose sections (hero, cards, agenda, modules, enrolment, FAQ…)
+ * replace the built-in programme layout at /egitimler/{slug}. Edited in Yönetim → Sayfalar.
+ */
+function LandingPageField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const pages = useQuery({
+    queryKey: ['admin', 'pages', 'all-for-landing'],
+    queryFn: () => api<{ data: { id: string; title: string; status: string; isHome?: boolean }[] }>('/cms/pages?pageSize=100').then((r) => r.data),
+  });
+  return (
+    <div className="grid gap-1.5 rounded-md border border-line p-4">
+      <Label htmlFor="p-landing">Landing sayfası</Label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Select id="p-landing" className="max-w-md" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+          <option value="">Yok — standart program sayfası</option>
+          {pages.data
+            ?.filter((p) => !p.isHome)
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} {p.status !== 'PUBLISHED' ? '(taslak)' : ''}
+              </option>
+            ))}
+        </Select>
+        {value ? (
+          <Link href={`/yonetim/sayfalar/${value}`} className="text-sm">
+            Bölümleri düzenle
+          </Link>
+        ) : null}
+      </div>
+      <p className="text-xs text-muted">
+        Seçilen sayfanın bölümleri program sayfasında gösterilir (sayfa yayında olmalı). Metinlerde {'{{baslangic}}'}, {'{{kontenjan}}'}, {'{{fiyat}}'}, {'{{sure}}'} ve {'{{donem}}'} güncel bilgilerle değiştirilir; “Kayıt ve bilgi formu” bölümü fiyatı ve sepete ekle düğmesini programdan alır.
+      </p>
+    </div>
   );
 }

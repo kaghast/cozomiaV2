@@ -1,5 +1,5 @@
 import { type Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { CmsPage } from '@/components/content/cms-page';
 import { getPage, getSite } from '@/lib/cms';
 import { buildMetadata } from '@/lib/seo';
@@ -27,5 +27,7 @@ export default async function CmsSlugPage({ params }: Props) {
   const [page, site] = await Promise.all([getPage(slug), getSite()]);
   // The home page is only served at "/".
   if (!page || page.isHome) notFound();
+  // Programme landing pages live under /egitimler (ADR-040).
+  if (page.programSlug) permanentRedirect(`/egitimler/${page.programSlug}`);
   return <CmsPage page={page} site={site} />;
 }

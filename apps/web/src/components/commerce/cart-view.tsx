@@ -147,7 +147,7 @@ export function Totals({ totals }: { totals: CartDto['totals'] }) {
  * never had a cart or session cause no API call (the cart cookie is HttpOnly, so we ask once
  * per page load only when the visitor is signed in or has touched the cart in this tab).
  */
-export function CartLink() {
+export function CartLink({ iconOnly = false }: { iconOnly?: boolean }) {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
     const load = () =>
@@ -164,10 +164,19 @@ export function CartLink() {
     return () => window.removeEventListener(CART_CHANGED_EVENT, onChange);
   }, []);
   return (
-    <Link href="/sepet" className="relative inline-flex items-center gap-1.5 whitespace-nowrap px-1 py-1.5 text-sm font-medium text-ink hover:text-accent" aria-label={count ? `Sepet, ${count} eğitim` : 'Sepet'}>
+    <Link
+      href="/sepet"
+      className={iconOnly ? 'cz-icon-btn relative' : 'relative inline-flex items-center gap-1.5 whitespace-nowrap px-1 py-1.5 text-sm font-medium text-ink hover:text-accent'}
+      aria-label={count ? `Sepet, ${count} eğitim` : 'Sepet'}
+      title="Sepet"
+    >
       <ShoppingBag className="size-[18px]" strokeWidth={1.8} aria-hidden />
-      <span className="hidden xl:inline">Sepet</span>
-      {count ? <span className="rounded-full bg-accent px-1.5 text-xs leading-5 text-accent-contrast tabular-nums">{count}</span> : null}
+      {iconOnly ? null : <span className="hidden xl:inline">Sepet</span>}
+      {count ? (
+        <span className={iconOnly ? 'absolute -right-1 -top-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-[11px] leading-[18px] text-accent-contrast tabular-nums' : 'rounded-full bg-accent px-1.5 text-xs leading-5 text-accent-contrast tabular-nums'}>
+          {count}
+        </span>
+      ) : null}
     </Link>
   );
 }

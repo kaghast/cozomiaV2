@@ -13,7 +13,7 @@ export interface PublicCohort {
 
 export interface PublicProgram {
   id: string;
-  kind: 'PROGRAM' | 'WORKSHOP' | 'SHORT_COURSE' | 'CORPORATE' | 'INDIVIDUAL';
+  kind: 'PROGRAM' | 'WORKSHOP' | 'SHORT_COURSE' | 'LIFELONG' | 'CORPORATE' | 'INDIVIDUAL';
   delivery: 'SYNC' | 'ASYNC' | 'HYBRID';
   title: string;
   slug: string;
@@ -29,6 +29,8 @@ export interface PublicProgram {
   price: { id: string; amountMinor: number; currency: string; label: string | null } | null;
   fromMinor: number | null;
   purchasable: boolean;
+  /** Detail endpoint only: the linked CMS landing page's published blocks (ADR-040). */
+  landing?: { blocks: { type: string; data: unknown; isVisible?: boolean }[]; media: Record<string, MediaDto> } | null;
   /** Detail endpoint only: published lesson outline. */
   curriculum?: { title: string; summary: string | null; lessons: { title: string; type: string; durationMinutes: number | null; isPreview: boolean }[] }[];
 }
@@ -77,7 +79,14 @@ export interface BuyerOrder {
 const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 export const formatTl = (minor: number) => tl.format(minor / 100);
 
-export const KIND_LABEL: Record<PublicProgram['kind'], string> = { PROGRAM: 'Program', WORKSHOP: 'Atölye', SHORT_COURSE: 'Kısa eğitim', CORPORATE: 'Kurumsal', INDIVIDUAL: 'Bireysel' };
+export const KIND_LABEL: Record<PublicProgram['kind'], string> = { PROGRAM: 'Sertifikalı program', WORKSHOP: 'Atölye', SHORT_COURSE: 'Kısa eğitim', LIFELONG: 'Ömür boyu eğitim', CORPORATE: 'Kurumsal', INDIVIDUAL: 'Bireysel' };
+
+/** Catalogue categories used by the Eğitimler menu and the /egitimler?tur= filter (ADR-039). */
+export const PROGRAM_CATEGORIES = [
+  { key: 'atolye', label: 'Kısa süreli uygulamalı atölyeler', kinds: ['WORKSHOP', 'SHORT_COURSE'] },
+  { key: 'sertifikali', label: 'Sertifikalı uygulamalı eğitim programları', kinds: ['PROGRAM'] },
+  { key: 'omur-boyu', label: 'Ömür boyu eğitim programları', kinds: ['LIFELONG'] },
+] as const satisfies readonly { key: string; label: string; kinds: readonly PublicProgram['kind'][] }[];
 export const DELIVERY_LABEL: Record<PublicProgram['delivery'], string> = { SYNC: 'Canlı', ASYNC: 'Kendi hızında', HYBRID: 'Karma' };
 
 export const formatDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' }).format(new Date(iso)) : null);

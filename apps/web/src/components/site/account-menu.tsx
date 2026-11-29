@@ -2,7 +2,7 @@
 
 import { COOKIES, type MeDto } from '@cozomia/shared';
 import { Button } from '@cozomia/ui';
-import { CircleUserRound, LayoutDashboard, LogIn } from 'lucide-react';
+import { CircleUserRound, GraduationCap, LayoutDashboard, LogIn, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { NotificationBell } from '@/components/notifications/notification-bell';
@@ -78,6 +78,66 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
       <Button asChild variant="outline" size="sm">
         <Link href="/hesabim">Hesabım</Link>
       </Button>
+    </>
+  );
+}
+
+function useMe() {
+  const [me, setMe] = useState<MeDto | null | undefined>(undefined);
+  useEffect(() => {
+    const hasSession = document.cookie.split('; ').some((c) => c.startsWith(`${COOKIES.csrf}=`));
+    if (!hasSession) {
+      setMe(null);
+      return;
+    }
+    api<{ data: MeDto }>('/me')
+      .then((r) => setMe(r.data))
+      .catch(() => setMe(null));
+  }, []);
+  return me;
+}
+
+/**
+ * Header button group (ADR-038): "Giriş yap | Kayıt ol" for visitors; for signed-in users the
+ * bell plus "Hesabım | Yönetim" (staff) or "Hesabım | Eğitimlerim" (learners).
+ */
+export function HeaderAccount({ block = false }: { block?: boolean }) {
+  const me = useMe();
+  if (me === undefined) return <span className="cz-btn-group is-loading" aria-hidden="true" />;
+  const group = `cz-btn-group${block ? ' is-block' : ''}`;
+  if (!me)
+    return (
+      <div className={group} role="group" aria-label="Hesap">
+        <Link href="/giris" className="cz-btn-group__item">
+          <LogIn className="size-4" aria-hidden />
+          Giriş yap
+        </Link>
+        <Link href="/kayit" className="cz-btn-group__item is-primary">
+          <UserPlus className="size-4" aria-hidden />
+          Kayıt ol
+        </Link>
+      </div>
+    );
+  return (
+    <>
+      {block ? null : <NotificationBell tone="site" />}
+      <div className={group} role="group" aria-label="Hesap">
+        <Link href="/hesabim" className="cz-btn-group__item">
+          <CircleUserRound className="size-4" aria-hidden />
+          Hesabım
+        </Link>
+        {me.isStaff ? (
+          <Link href="/yonetim" className="cz-btn-group__item is-primary">
+            <LayoutDashboard className="size-4" aria-hidden />
+            Yönetim
+          </Link>
+        ) : (
+          <Link href="/hesabim/egitimlerim" className="cz-btn-group__item is-primary">
+            <GraduationCap className="size-4" aria-hidden />
+            Eğitimlerim
+          </Link>
+        )}
+      </div>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import '@/app/globals.css';
 import { type Metadata, type Viewport } from 'next';
-import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Catamaran, Inter, JetBrains_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
@@ -10,8 +10,8 @@ import { SITE_URL } from '@/lib/env';
 
 // Brand typefaces from the design files (self-hosted by next/font at build time — CSP font-src 'self').
 const sans = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap', weight: ['400', '500', '600'] });
-// Headings: Plus Jakarta Sans — geometric sans-serif with full Turkish (latin-ext) coverage.
-const display = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap', weight: ['400', '500', '600', '700'] });
+// Headings: Catamaran — sans-serif with full Turkish (latin-ext) coverage (ADR-039).
+const display = Catamaran({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap', weight: ['400', '500', '600', '700'] });
 const mono = JetBrains_Mono({ subsets: ['latin', 'latin-ext'], variable: '--font-mono', display: 'swap', weight: ['400', '500'] });
 
 export async function generateMetadata(): Promise<Metadata> {

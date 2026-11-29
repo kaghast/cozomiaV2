@@ -9,7 +9,7 @@ import { API_INTERNAL_URL } from './env';
  */
 export const REVALIDATE_SECONDS = 300;
 
-export type { BlockDto, MediaDto, NavLink, PostSummary, PublicPage, PublicPost, SiteData } from './cms-types';
+export type { BlockDto, MediaDto, NavColumn, NavLink, NextProgram, PostSummary, PublicPage, PublicPost, SiteData } from './cms-types';
 import { type MediaDto, type SiteData } from './cms-types';
 import type { PostSummary, PublicPage, PublicPost } from './cms-types';
 

@@ -2,6 +2,8 @@ import {
   type ConsentSubmitInput,
   type FormSubmissionInput,
   type NavigationUpdateInput,
+  type NavColumnStyle,
+  type NavItemStyle,
   siteSettingsSchema,
   type SiteSettings,
   type SiteSettingsInput,
@@ -24,6 +26,23 @@ export const MENU_KEYS = ['HEADER', 'HEADER_CTA', 'EDUCATION', 'FOOTER'] as cons
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export interface PublicNavLink {
+  label: string;
+  href: string;
+  external: boolean;
+  openInNewTab: boolean;
+  description?: string | null;
+  style?: NavItemStyle;
+}
+export interface PublicNavColumn {
+  label: string;
+  href: string | null;
+  style: NavColumnStyle;
+  items: PublicNavLink[];
+}
+/** `href` is '' for a mega-menu item without its own overview page. */
+export type PublicNavItem = PublicNavLink & { columns?: PublicNavColumn[] };
 
 @Injectable()
 export class SiteService {
@@ -62,30 +81,53 @@ export class SiteService {
 
   /* ───────────── navigation ───────────── */
 
+  /** Admin view: the menu as a tree (top items → mega-menu columns → links). */
   async menu(key: string) {
     const menu = await this.prisma.navigationMenu.upsert({ where: { key }, create: { key }, update: {}, include: { items: { where: { locale: LOCALE }, orderBy: { position: 'asc' } } } });
-    return menu.items.map((i) => ({ id: i.id, label: i.label, pageId: i.pageId, url: i.url, openInNewTab: i.openInNewTab }));
+    const kids = (parentId: string | null) => menu.items.filter((i) => i.parentId === parentId);
+    const base = (i: (typeof menu.items)[number]) => ({ id: i.id, label: i.label, pageId: i.pageId, url: i.url, openInNewTab: i.openInNewTab });
+    return kids(null).map((top) => ({
+      ...base(top),
+      columns: kids(top.id).map((col) => ({
+        ...base(col),
+        style: (col.style === 'DEFAULT' ? 'LINKS' : col.style) as NavColumnStyle,
+        items: kids(col.id).map((l) => ({ ...base(l), description: l.description, style: l.style as NavItemStyle })),
+      })),
+    }));
   }
 
   async updateMenu(key: string, input: NavigationUpdateInput, actorId: string) {
-    const pageIds = input.items.map((i) => i.pageId).filter(Boolean) as string[];
+    const all = input.items.flatMap((t) => [t, ...t.columns.flatMap((c) => [c, ...c.items])]);
+    const pageIds = all.map((i) => i.pageId).filter(Boolean) as string[];
     if (pageIds.length) {
-      const found = await this.prisma.page.count({ where: { id: { in: pageIds }, deletedAt: null } });
+      const found = await this.prisma.page.count({ where: { id: { in: [...new Set(pageIds)] }, deletedAt: null } });
       if (found !== new Set(pageIds).size) throw AppException.badRequest('VALIDATION_FAILED', 'Menüde silinmiş veya bilinmeyen bir sayfa var.');
     }
     await this.prisma.$transaction(async (tx) => {
       const menu = await tx.navigationMenu.upsert({ where: { key }, create: { key }, update: {} });
       await tx.navigationItem.deleteMany({ where: { menuId: menu.id, locale: LOCALE } });
-      await tx.navigationItem.createMany({
-        data: input.items.map((i, position) => ({ menuId: menu.id, locale: LOCALE, position, label: i.label, pageId: i.pageId || null, url: i.url || null, openInNewTab: i.openInNewTab ?? false })),
-      });
+      const row = (i: { label: string; pageId?: string | null; url?: string | null; openInNewTab?: boolean }, position: number, parentId: string | null, extra: { description?: string | null; style?: string } = {}) =>
+        tx.navigationItem.create({
+          data: { menuId: menu.id, locale: LOCALE, position, parentId, label: i.label, pageId: i.pageId || null, url: i.url || null, openInNewTab: i.openInNewTab ?? false, description: extra.description || null, style: extra.style ?? 'DEFAULT' },
+          select: { id: true },
+        });
+      for (const [ti, top] of input.items.entries()) {
+        const t = await row(top, ti, null);
+        for (const [ci, col] of top.columns.entries()) {
+          const c = await row(col, ci, t.id, { style: col.style });
+          for (const [li, link] of col.items.entries()) await row(link, li, c.id, { description: link.description, style: link.style });
+        }
+      }
       await this.audit.record({ actorUserId: actorId, action: 'content.navigation.update', entityType: 'navigation', entityId: key, after: input }, tx);
     });
     await this.revalidate.trigger('navigation changed');
     return this.menu(key);
   }
 
-  /** Menus with page links resolved to live paths; links to unpublished pages are omitted. */
+  /**
+   * Menus with page links resolved to live paths. Links to unpublished pages are omitted; empty
+   * columns disappear, and a mega-menu item with neither a link nor columns left is dropped.
+   */
   async publicNavigation() {
     const menus = await this.prisma.navigationMenu.findMany({ include: { items: { where: { locale: LOCALE }, orderBy: { position: 'asc' } } } });
     const pageIds = menus.flatMap((m) => m.items.map((i) => i.pageId)).filter(Boolean) as string[];
@@ -94,12 +136,24 @@ export class SiteService {
       include: { page: true },
     });
     const paths = new Map(live.map((t) => [t.pageId, pagePath(t.publishedSlug!, t.page.isHome)]));
-    const out: Record<string, { label: string; href: string; external: boolean; openInNewTab: boolean }[]> = { HEADER: [], HEADER_CTA: [], EDUCATION: [], FOOTER: [] };
+    const out: Record<string, PublicNavItem[]> = { HEADER: [], HEADER_CTA: [], EDUCATION: [], FOOTER: [] };
     for (const m of menus) {
-      out[m.key] = m.items.flatMap((i) => {
-        const href = i.pageId ? paths.get(i.pageId) : i.url;
-        if (!href) return [];
-        return [{ label: i.label, href, external: /^https?:/.test(href), openInNewTab: i.openInNewTab }];
+      const hrefOf = (i: { pageId: string | null; url: string | null }) => (i.pageId ? (paths.get(i.pageId) ?? null) : i.url);
+      const kids = (parentId: string | null) => m.items.filter((i) => i.parentId === parentId);
+      out[m.key] = kids(null).flatMap((top): PublicNavItem[] => {
+        const href = hrefOf(top);
+        const columns = kids(top.id).flatMap((col) => {
+          const links = kids(col.id).flatMap((l) => {
+            const h = hrefOf(l);
+            return h ? [{ label: l.label, href: h, external: /^https?:/.test(h), openInNewTab: l.openInNewTab, description: l.description, style: l.style as NavItemStyle }] : [];
+          });
+          const ch = hrefOf(col);
+          const style = (col.style === 'DEFAULT' ? 'LINKS' : col.style) as NavColumnStyle;
+          // NEXT_PROGRAM is filled by the site from the catalogue, so it stays even without links.
+          return links.length || ch || style === 'NEXT_PROGRAM' ? [{ label: col.label, href: ch, style, items: links }] : [];
+        });
+        if (!href && !columns.length) return [];
+        return [{ label: top.label, href: href ?? '', external: Boolean(href && /^https?:/.test(href)), openInNewTab: top.openInNewTab, ...(columns.length ? { columns } : {}) }];
       });
     }
     return out;

@@ -5,7 +5,7 @@ import { Icon } from '@/components/site/icon';
 import { PageIntro } from '@/components/site/page-intro';
 import { getSite } from '@/lib/cms';
 import { getPrograms } from '@/lib/commerce';
-import { DELIVERY_LABEL, formatDate, formatTl, KIND_LABEL } from '@/lib/commerce-types';
+import { DELIVERY_LABEL, formatDate, formatTl, KIND_LABEL, PROGRAM_CATEGORIES } from '@/lib/commerce-types';
 import { buildMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,13 +13,30 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({ site, title: 'Eğitimler', seoDescription: `${site.settings.siteName} eğitim programları ve atölyeleri.`, path: '/egitimler' });
 }
 
-export default async function ProgramsPage() {
-  const programs = await getPrograms().catch(() => []);
+export default async function ProgramsPage({ searchParams }: { searchParams: Promise<{ tur?: string }> }) {
+  const [all, { tur }] = await Promise.all([getPrograms().catch(() => []), searchParams]);
+  const category = PROGRAM_CATEGORIES.find((c) => c.key === tur) ?? null;
+  const programs = category ? all.filter((p) => (category.kinds as readonly string[]).includes(p.kind)) : all;
   return (
     <>
-      <PageIntro eyebrow="Academy · Açık eğitimler" title="Eğitimler" lead="Dönemsel, uygulamalı ve hibrit formatta programlar ve atölyeler." />
+      <PageIntro eyebrow="Academy · Açık eğitimler" title={category ? category.label : 'Eğitimler'} lead="Dönemsel, uygulamalı ve hibrit formatta programlar ve atölyeler." />
       <section className="cz-section cz-section--tight-top">
         <div className="cz-container">
+          <nav aria-label="Eğitim türleri" className="mb-10 flex flex-wrap gap-2">
+            {[{ key: null, label: 'Tümü' }, ...PROGRAM_CATEGORIES].map((c) => {
+              const active = (category?.key ?? null) === c.key;
+              return (
+                <Link
+                  key={c.key ?? 'all'}
+                  href={c.key ? `/egitimler?tur=${c.key}` : '/egitimler'}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${active ? 'border-ink bg-ink text-paper' : 'border-line text-ink hover:border-ink'}`}
+                >
+                  {c.label}
+                </Link>
+              );
+            })}
+          </nav>
           {programs.length ? (
             <ul className="cz-grid" role="list">
               {programs.map((p, i) => {
@@ -62,7 +79,9 @@ export default async function ProgramsPage() {
               })}
             </ul>
           ) : (
-            <p className="cz-muted">Yayında eğitim yok. Yeni dönemler için bizi takip edin.</p>
+            <p className="cz-muted">
+              {category ? 'Bu türde yayında eğitim yok. ' : 'Yayında eğitim yok. '}Yeni dönemler için bizi takip edin.
+            </p>
           )}
         </div>
       </section>

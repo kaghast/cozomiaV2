@@ -4,6 +4,7 @@ import { Prisma } from '@cozomia/database';
 import { AppException } from '../../common/http/app-exception.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { type MediaDto, MediaService } from '../cms/media.service.js';
+import { PagesService } from '../cms/pages.service.js';
 import { RevalidateService } from '../cms/revalidate.service.js';
 import { AuditService, pageMeta } from '../system/index.js';
 
@@ -48,6 +49,7 @@ export class CatalogService {
     private readonly audit: AuditService,
     private readonly media: MediaService,
     private readonly revalidate: RevalidateService,
+    private readonly pages: PagesService,
   ) {}
 
   private covers(rows: { coverMediaId: string | null }[]) {
@@ -207,7 +209,13 @@ export class CatalogService {
         summary: m.summary,
         lessons: m.lessons.map((l) => ({ title: l.title, type: l.type, durationMinutes: l.durationMinutes, isPreview: l.access === 'PREVIEW' })),
       }));
-    return { ...this.publicView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p])), curriculum };
+    // Landing page (ADR-040): the linked CMS page's published blocks replace the built-in layout.
+    const landing = p.landingPageId ? await this.pages.publicByPageId(p.landingPageId) : null;
+    return {
+      ...this.publicView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p])),
+      curriculum,
+      landing: landing ? { blocks: landing.blocks, media: landing.media, updatedAt: landing.updatedAt } : null,
+    };
   }
 
   /* ───────────── helpers ───────────── */
@@ -218,6 +226,12 @@ export class CatalogService {
   }
 
   private async assertUnique(tx: Prisma.TransactionClient, input: ProgramUpsertInput, id?: string) {
+    if (input.landingPageId) {
+      const page = await tx.page.findFirst({ where: { id: input.landingPageId, deletedAt: null }, select: { isHome: true, landingOf: { select: { id: true } } } });
+      if (!page) throw AppException.badRequest('VALIDATION_FAILED', 'Landing sayfası bulunamadı.');
+      if (page.isHome) throw AppException.conflict('Ana sayfa bir programın landing sayfası olamaz.');
+      if (page.landingOf && page.landingOf.id !== id) throw AppException.conflict('Bu sayfa başka bir programın landing sayfası.');
+    }
     if (await tx.program.count({ where: { slug: input.slug, ...(id ? { id: { not: id } } : {}) } })) throw AppException.conflict('Bu kısa ad başka bir programda kullanılıyor.');
     if (await tx.product.count({ where: { sku: input.sku, ...(id ? { NOT: { programId: id } } : {}) } })) throw AppException.conflict('Bu SKU başka bir üründe kullanılıyor.');
   }

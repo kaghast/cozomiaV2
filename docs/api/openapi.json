@@ -1276,6 +1276,9 @@
                             "TESTIMONIALS",
                             "GALLERY",
                             "VIDEO",
+                            "AGENDA",
+                            "MODULES",
+                            "ENROLL",
                             "CONTACT_FORM",
                             "POST_LIST",
                             "COLLECTION_LIST"
@@ -1440,6 +1443,9 @@
                             "TESTIMONIALS",
                             "GALLERY",
                             "VIDEO",
+                            "AGENDA",
+                            "MODULES",
+                            "ENROLL",
                             "CONTACT_FORM",
                             "POST_LIST",
                             "COLLECTION_LIST"
@@ -2741,8 +2747,16 @@
                         "url": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "maxLength": 500
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": ""
+                                },
+                                {
+                                  "type": "string",
+                                  "maxLength": 500
+                                }
+                              ]
                             },
                             {
                               "type": "null"
@@ -2752,6 +2766,138 @@
                         "openInNewTab": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "columns": {
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "pageId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "anyOf": [
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "const": ""
+                                      },
+                                      {
+                                        "type": "string",
+                                        "maxLength": 500
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "openInNewTab": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "style": {
+                                "default": "LINKS",
+                                "type": "string",
+                                "enum": [
+                                  "LINKS",
+                                  "NEXT_PROGRAM",
+                                  "CTA"
+                                ]
+                              },
+                              "items": {
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 80
+                                    },
+                                    "pageId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "url": {
+                                      "anyOf": [
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "const": ""
+                                            },
+                                            {
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "openInNewTab": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "description": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "maxLength": 160
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "style": {
+                                      "default": "DEFAULT",
+                                      "type": "string",
+                                      "enum": [
+                                        "DEFAULT",
+                                        "MUTED"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "label"
+                            ]
+                          }
                         }
                       },
                       "required": [
@@ -7397,6 +7543,7 @@
                 "PROGRAM",
                 "WORKSHOP",
                 "SHORT_COURSE",
+                "LIFELONG",
                 "CORPORATE",
                 "INDIVIDUAL"
               ]
@@ -7429,6 +7576,7 @@
                       "PROGRAM",
                       "WORKSHOP",
                       "SHORT_COURSE",
+                      "LIFELONG",
                       "CORPORATE",
                       "INDIVIDUAL"
                     ]
@@ -7535,6 +7683,18 @@
                       {
                         "type": "string",
                         "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "landingPageId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       },
                       {
                         "type": "null"
@@ -7625,6 +7785,7 @@
                       "PROGRAM",
                       "WORKSHOP",
                       "SHORT_COURSE",
+                      "LIFELONG",
                       "CORPORATE",
                       "INDIVIDUAL"
                     ]
@@ -7731,6 +7892,18 @@
                       {
                         "type": "string",
                         "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "landingPageId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       },
                       {
                         "type": "null"

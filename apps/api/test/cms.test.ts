@@ -52,6 +52,35 @@ describe('CMS permissions', () => {
   });
 });
 
+describe('Programme landing pages (ADR-040)', () => {
+  it('renders a published page as the programme landing, validates the new sections and redirects the page path', async () => {
+    const blocks = [
+      { type: 'HERO', data: { title: 'Yazılımcı gibi *düşünmek.*', stats: [{ value: '{{baslangic}}', label: 'Tarih' }] } },
+      { type: 'AGENDA', data: { eyebrow: 'Atölye akışı', anchor: 'akis', heading: 'Dört bölüm', items: [{ title: 'Isınma' }, { title: 'Parçala', text: 'Görevlere bölme' }] } },
+      { type: 'MODULES', data: { items: [{ title: 'HTML ve CSS', meta: '4 sa · 1 canlı', tag: 'Yeni', text: 'Yerleşim' }] } },
+      { type: 'ENROLL', data: { eyebrow: 'Kayıt', anchor: 'kayit', label: 'Atölye', items: [{ text: 'Canlı atölye' }, { text: 'Hediye şablon', gift: true }], relatedTitle: 'Tam program', relatedHref: '/egitimler/x' } },
+    ];
+    // Invalid section data is refused (agenda needs at least one item).
+    await h.http().post('/api/v1/cms/pages').set(auth(editor)).send({ title: 'Bozuk', slug: 'bozuk-landing', blocks: [{ type: 'AGENDA', data: { items: [] } }] }).expect(422);
+    const page = (await h.http().post('/api/v1/cms/pages').set(auth(editor)).send({ title: 'Landing', slug: 'atolye-landing', blocks }).expect(201)).body.data as { id: string };
+    await h.http().post(`/api/v1/cms/pages/${page.id}/publish`).set(auth(editor)).send({}).expect(200);
+
+    const program = (await h.http().post('/api/v1/admin/programs').set(auth(admin)).send({ title: 'Atölye', slug: 'atolye-x', status: 'PUBLISHED', kind: 'WORKSHOP', sku: 'ATL-X', landingPageId: page.id }).expect(201)).body.data as { id: string };
+    const pub = await h.http().get('/api/v1/public/programs/atolye-x').expect(200);
+    expect(pub.body.data.landing.blocks.map((b: { type: string }) => b.type)).toEqual(['HERO', 'AGENDA', 'MODULES', 'ENROLL']);
+    expect(pub.body.data.landing.blocks[3].data).toMatchObject({ formKey: 'contact', showMeta: true, items: [{ text: 'Canlı atölye', gift: false }, { text: 'Hediye şablon', gift: true }] });
+
+    // The page's own path now points to the programme.
+    const asPage = await h.http().get('/api/v1/public/pages?slug=atolye-landing').expect(200);
+    expect(asPage.body.data.programSlug).toBe('atolye-x');
+
+    // One landing page per programme, never the home page.
+    await h.http().post('/api/v1/admin/programs').set(auth(admin)).send({ title: 'Başka', slug: 'baska-x', sku: 'BSK-X', landingPageId: page.id }).expect(409);
+    const home = await h.prisma.page.findFirstOrThrow({ where: { isHome: true } });
+    await h.http().put(`/api/v1/admin/programs/${program.id}`).set(auth(admin)).send({ title: 'Atölye', slug: 'atolye-x', status: 'PUBLISHED', kind: 'WORKSHOP', sku: 'ATL-X', landingPageId: home.id }).expect(409);
+  });
+});
+
 describe('Pages: draft → publish → edit → republish', () => {
   it('serves only published revisions', async () => {
     const page = await createPage('hakkinda-test');
@@ -220,9 +249,49 @@ describe('Blog', () => {
 describe('Navigation, forms and consent', () => {
   it('omits links to unpublished pages from public navigation', async () => {
     const site = await h.http().get('/api/v1/public/site').expect(200);
-    const header = site.body.data.navigation.HEADER.map((i: { href: string }) => i.href);
-    expect(header).toEqual(['/blog', '/iletisim']);
+    type Item = { label: string; href: string; columns?: { label: string; style?: string; items: { label: string; href: string; style: string }[] }[] };
+    const header: Item[] = site.body.data.navigation.HEADER;
+    // Hakkımızda is a draft → hidden; LABS and Eğitimler are mega menus (ADR-038).
+    expect(header.map((i) => i.label)).toEqual(['Anasayfa', 'LABS', 'Eğitimler', 'İletişim']);
+    expect(header.map((i) => i.href)).toEqual(['/', '/labs', '/egitimler', '/iletisim']);
+    const labs = header.find((i) => i.label === 'LABS')!;
+    expect(labs.columns!.map((c) => c.label)).toEqual(['Dijital ürünlerimiz', 'Eğitim teknolojilerimiz']);
+    expect(labs.columns![0]!.items.map((x) => [x.label, x.href, x.style])).toEqual([
+      ['inkwell', '/inkwell', 'DEFAULT'],
+      ['PERDOS', '/perdos', 'DEFAULT'],
+      ['Uygulama Vitrini', '/labs', 'MUTED'],
+    ]);
+    // Eğitimler (ADR-039): soonest programme (automatic, kept without links), categories, corporate catalogue button.
+    const edu = header.find((i) => i.label === 'Eğitimler')! as Item & { columns: { label: string; style: string; items: { label: string; href: string }[] }[] };
+    expect(edu.columns.map((c) => [c.label, c.style])).toEqual([
+      ['Yaklaşan eğitim', 'NEXT_PROGRAM'],
+      ['Eğitim programları', 'LINKS'],
+      ['Kurumsal', 'CTA'],
+    ]);
+    expect(edu.columns[1]!.items.map((x) => x.href)).toEqual(['/egitimler?tur=atolye', '/egitimler?tur=sertifikali', '/egitimler?tur=omur-boyu']);
+    expect(edu.columns[2]!.items).toMatchObject([{ label: 'Kurumsal katalog', href: '/kurumsal-katalog' }]);
+    expect(site.body.data.navigation.HEADER_CTA).toEqual([]);
     expect(site.body.data.settings.siteName).toBe('Cozomia');
+  });
+
+  it('saves a mega menu from the admin and validates its links', async () => {
+    const labs = (await h.prisma.pageTranslation.findFirstOrThrow({ where: { slug: 'labs' } })).pageId;
+    const mega = {
+      items: [
+        { label: 'LABS', pageId: labs, columns: [{ label: 'Yaklaşan', style: 'NEXT_PROGRAM', items: [] }, { label: 'Uygulamalar', items: [{ label: 'inkwell', url: '/inkwell', description: 'Yazı aracı' }, { label: 'Tümü', url: '/labs', style: 'MUTED' }] }] },
+        { label: 'Blog', url: '/blog' },
+      ],
+    };
+    // A column link without a target and a plain item without a target are refused.
+    await h.http().put('/api/v1/cms/navigation/header').set(auth(admin)).send({ items: [{ label: 'X', columns: [{ label: 'C', items: [{ label: 'boş' }] }] }] }).expect(422);
+    await h.http().put('/api/v1/cms/navigation/header').set(auth(admin)).send({ items: [{ label: 'Hedefsiz' }] }).expect(422);
+    const saved = await h.http().put('/api/v1/cms/navigation/header').set(auth(admin)).send(mega).expect(200);
+    expect(saved.body.data[0].columns[0]).toMatchObject({ label: 'Yaklaşan', style: 'NEXT_PROGRAM', items: [] });
+    expect(saved.body.data[0].columns[1].items[0]).toMatchObject({ label: 'inkwell', url: '/inkwell', description: 'Yazı aracı', style: 'DEFAULT' });
+    expect(saved.body.data[1].columns).toEqual([]);
+    const site = await h.http().get('/api/v1/public/site').expect(200);
+    expect(site.body.data.navigation.HEADER[0]).toMatchObject({ label: 'LABS', href: '/labs', columns: [{ label: 'Yaklaşan', style: 'NEXT_PROGRAM', items: [] }, { label: 'Uygulamalar', href: null, style: 'LINKS' }] });
+    expect(site.body.data.navigation.HEADER[1]).toEqual({ label: 'Blog', href: '/blog', external: false, openInNewTab: false });
   });
 
   it('stores submissions, flags honeypot spam silently and notifies staff', async () => {

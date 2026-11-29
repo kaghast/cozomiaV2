@@ -362,6 +362,8 @@ model Page {
 
   author       User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
   translations PageTranslation[]
+  /// Set when this page is a programme's landing page (rendered at /egitimler/{slug}, ADR-040).
+  landingOf    Program?          @relation("ProgramLanding")
 
   @@map("pages")
 }
@@ -645,10 +647,19 @@ model NavigationItem {
   pageId       String? @map("page_id") @db.Uuid
   url          String? @db.VarChar(500)
   openInNewTab Boolean @default(false) @map("open_in_new_tab")
+  /// Mega menus (ADR-038): top item → columns (parent = top item) → links (parent = column).
+  parentId     String? @map("parent_id") @db.Uuid
+  /// Short line under a mega-menu link.
+  description  String? @db.VarChar(160)
+  /// DEFAULT | MUTED (small "see all" style link at the end of a column)
+  style        String  @default("DEFAULT") @db.VarChar(16)
 
-  menu NavigationMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  menu     NavigationMenu   @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent   NavigationItem?  @relation("NavigationTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children NavigationItem[] @relation("NavigationTree")
 
   @@index([menuId, locale, position])
+  @@index([parentId])
   @@map("navigation_items")
 }
 
@@ -1104,6 +1115,8 @@ enum ProgramKind {
   PROGRAM
   WORKSHOP
   SHORT_COURSE
+  /// Ömür boyu eğitim programları (ADR-039)
+  LIFELONG
   CORPORATE
   INDIVIDUAL
 }
@@ -1152,12 +1165,15 @@ model Program {
   /// { minProgressPct, minPostTestPct?, minAttendancePct? }
   certificateRule    Json?           @map("certificate_rule")
   certificateHours   Int?            @map("certificate_hours")
+  /// CMS page whose blocks form the programme's landing page (ADR-040); null = built-in layout.
+  landingPageId      String?         @unique @map("landing_page_id") @db.Uuid
   publishedAt        DateTime?       @map("published_at") @db.Timestamptz(3)
   createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?       @map("deleted_at") @db.Timestamptz(3)
 
   cover         Media?              @relation("ProgramCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  landingPage   Page?               @relation("ProgramLanding", fields: [landingPageId], references: [id], onDelete: SetNull)
   cohorts       ProgramCohort[]
   product       Product?
   enrollments   Enrollment[]

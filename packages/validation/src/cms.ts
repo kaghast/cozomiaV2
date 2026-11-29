@@ -101,17 +101,55 @@ export const redirectHitsSchema = z.object({ hits: z.array(z.object({ fromPath: 
 
 /* ───────────── Navigation & redirects ───────────── */
 
-export const navigationItemSchema = z
+export const NAV_ITEM_STYLES = ['DEFAULT', 'MUTED'] as const;
+export type NavItemStyle = (typeof NAV_ITEM_STYLES)[number];
+/**
+ * Mega-menu column types (ADR-039): LINKS = heading + links; NEXT_PROGRAM = the soonest upcoming
+ * published cohort, filled automatically (its links are a fallback when nothing is scheduled);
+ * CTA = links shown as buttons (the first one highlighted).
+ */
+export const NAV_COLUMN_STYLES = ['LINKS', 'NEXT_PROGRAM', 'CTA'] as const;
+export type NavColumnStyle = (typeof NAV_COLUMN_STYLES)[number];
+export const NAV_COLUMN_STYLE_LABELS: Record<NavColumnStyle, string> = {
+  LINKS: 'Bağlantı listesi',
+  NEXT_PROGRAM: 'En yakın tarihli eğitim (otomatik)',
+  CTA: 'Buton(lar)',
+};
+
+const navLinkFields = {
+  label: z.string().trim().min(1, 'Etiket gerekli.').max(80),
+  pageId: z.uuid().optional().nullable(),
+  url: z.union([z.literal('').transform(() => null), safeHrefSchema]).optional().nullable(),
+  openInNewTab: z.boolean().default(false),
+};
+const oneTarget = (i: { pageId?: string | null; url?: string | null }) => Boolean(i.pageId) !== Boolean(i.url);
+const atMostOneTarget = (i: { pageId?: string | null; url?: string | null }) => !(i.pageId && i.url);
+const TARGET_MSG = { message: 'Bir sayfa veya bağlantı seçin (ikisi birden değil).', path: ['url'] };
+
+/** A link inside a mega-menu column. MUTED = small "see all" style link. */
+export const navigationLinkSchema = z
   .object({
-    label: z.string().trim().min(1, 'Etiket gerekli.').max(80),
-    pageId: z.uuid().optional().nullable(),
-    url: safeHrefSchema.optional().nullable(),
-    openInNewTab: z.boolean().default(false),
+    ...navLinkFields,
+    description: z.string().trim().max(160).optional().nullable(),
+    style: z.enum(NAV_ITEM_STYLES).default('DEFAULT'),
   })
-  .refine((i) => Boolean(i.pageId) !== Boolean(i.url), { message: 'Bir sayfa veya bağlantı seçin (ikisi birden değil).', path: ['url'] });
+  .refine(oneTarget, TARGET_MSG);
+
+/** Mega-menu column: a heading (optionally linked) and its links. */
+export const navigationColumnSchema = z
+  .object({ ...navLinkFields, style: z.enum(NAV_COLUMN_STYLES).default('LINKS'), items: z.array(navigationLinkSchema).max(12).default([]) })
+  .refine(atMostOneTarget, TARGET_MSG);
+
+/**
+ * Top-level menu item. With `columns` it opens a mega menu (the item itself may still link to an
+ * overview page); without columns it must link somewhere.
+ */
+export const navigationItemSchema = z
+  .object({ ...navLinkFields, columns: z.array(navigationColumnSchema).max(4).default([]) })
+  .refine((i) => (i.columns.length ? atMostOneTarget(i) : oneTarget(i)), TARGET_MSG);
 
 export const navigationUpdateSchema = z.object({ items: z.array(navigationItemSchema).max(30) });
-export type NavigationUpdateInput = z.input<typeof navigationUpdateSchema>;
+export type NavigationUpdateInput = z.output<typeof navigationUpdateSchema>;
 
 const pathSchema = z
   .string()

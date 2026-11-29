@@ -38,6 +38,8 @@ export interface PublicPage {
   publishedAt: string | null;
   updatedAt: string;
   media: Record<string, MediaDto>;
+  /** Set when the page is a published programme's landing page (served at /egitimler/{slug}). */
+  programSlug?: string | null;
 }
 
 export interface PostSummary {
@@ -66,9 +68,36 @@ export interface PublicPost extends Omit<PostSummary, 'cover'> {
 
 export interface NavLink {
   label: string;
+  /** '' for a mega-menu item without its own overview page. */
   href: string;
   external: boolean;
   openInNewTab: boolean;
+  /** Mega-menu links only. */
+  description?: string | null;
+  style?: 'DEFAULT' | 'MUTED';
+  /** Top-level HEADER items with columns open a mega menu (ADR-038). */
+  columns?: NavColumn[];
+}
+
+export interface NavColumn {
+  label: string;
+  href: string | null;
+  /** LINKS | NEXT_PROGRAM (soonest upcoming programme, filled by the site) | CTA (buttons). */
+  style?: 'LINKS' | 'NEXT_PROGRAM' | 'CTA';
+  items: NavLink[];
+}
+
+/** The soonest upcoming published cohort, shown in NEXT_PROGRAM mega-menu columns. */
+export interface NextProgram {
+  title: string;
+  slug: string;
+  summary: string | null;
+  kindLabel: string;
+  deliveryLabel: string;
+  startsAt: string;
+  cohortName: string;
+  seatsLeft: number | null;
+  priceMinor: number | null;
 }
 
 export interface SiteData {

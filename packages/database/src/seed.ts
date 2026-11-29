@@ -17,6 +17,8 @@ import {
 } from '@cozomia/shared';
 import { createPrismaClient, type DbClient } from './index.js';
 import { seedContent } from './seed-content.js';
+import { seedAcademy } from './seed-academy.js';
+import { seedNavigation } from './seed-navigation.js';
 
 const DEFAULT_SETTINGS: Record<string, unknown> = {
   'site.name': 'Cozomia',
@@ -60,6 +62,7 @@ export async function seed(db: DbClient, adminEmail?: string): Promise<void> {
   }
 
   await seedContent(db);
+  await seedNavigation(db);
 
   if (adminEmail) {
     const email = adminEmail.trim().toLowerCase();
@@ -92,6 +95,8 @@ if (isDirectRun) {
   if (!url) throw new Error('DATABASE_URL is required');
   const db = createPrismaClient({ url, max: 2 });
   seed(db, process.env.SEED_ADMIN_EMAIL)
+    // Academy programmes from the design files (ADR-040) — CLI seed only, not in the test seed.
+    .then(() => seedAcademy(db))
     .then(() => console.warn('[seed] done'))
     .catch((err: unknown) => {
       console.error(err);

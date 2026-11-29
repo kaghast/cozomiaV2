@@ -76,7 +76,7 @@ export const BLOCK_SCHEMAS = {
           value: optText(12),
           valueUnit: optText(12),
           tone: z.enum(['light', 'dark', 'red']).default('light'),
-          span: z.enum(['auto', 'wide', 'full']).default('auto'),
+          span: z.enum(['auto', 'half', 'wide', 'full']).default('auto'),
         }),
       )
       .min(1, 'En az bir kart ekleyin.')
@@ -119,8 +119,10 @@ export const BLOCK_SCHEMAS = {
   }),
   CTA: z.object({
     ...section,
+    /** Small chip above the heading (ör. “Ayrıca satın alınabilir”). */
+    tag: optText(40),
     heading: text(160, 'Başlık'),
-    text: optText(400),
+    text: optText(600),
     cta: linkSchema,
     secondaryCta: optLink,
     tone: z.enum(['default', 'accent']).default('default'),
@@ -148,6 +150,63 @@ export const BLOCK_SCHEMAS = {
       .trim()
       .refine((v) => parseVideoUrl(v) !== null, 'YouTube veya Vimeo bağlantısı girin.'),
     caption: optText(200),
+  }),
+  /** Numbered agenda (Roman numerals): heading + lead on the left, the list on the right (ADR-040). */
+  AGENDA: z.object({
+    ...section,
+    heading: optText(160),
+    intro: optText(600),
+    items: z.array(z.object({ title: text(120, 'Başlık'), text: optText(500) })).min(1, 'En az bir madde ekleyin.').max(12),
+  }),
+  /** Accordion of modules (M01 …) with tag and duration line (ADR-040). */
+  MODULES: z.object({
+    ...section,
+    heading: optText(160),
+    intro: optText(400),
+    items: z
+      .array(
+        z.object({
+          code: optText(8),
+          title: text(160, 'Modül adı'),
+          tag: optText(40),
+          meta: optText(60),
+          text: optText(1500),
+          href: optHref,
+          linkLabel: optText(60),
+        }),
+      )
+      .min(1, 'En az bir modül ekleyin.')
+      .max(30),
+  }),
+  /**
+   * Enrolment: price card (live price, start date and seats from the programme, add to cart)
+   * plus the information request form (ADR-040). On a programme landing page the programme is
+   * implied; elsewhere set `programSlug`.
+   */
+  ENROLL: z.object({
+    ...section,
+    programSlug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{1,200}$/, 'Programın kısa adını girin.')
+      .optional()
+      .or(z.literal('').transform(() => undefined)),
+    label: optText(60),
+    title: optText(160),
+    items: z.array(z.object({ text: text(160, 'Madde'), gift: z.boolean().default(false) })).max(12).default([]),
+    showMeta: z.boolean().default(true),
+    /** Optional dark card under the price card linking a related programme. */
+    relatedLabel: optText(60),
+    relatedTitle: optText(160),
+    relatedText: optText(200),
+    relatedHref: optHref,
+    formHeading: optText(160),
+    formIntro: optText(400),
+    formKey: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{2,64}$/, 'Geçersiz form anahtarı.')
+      .default('contact'),
   }),
   CONTACT_FORM: z.object({
     ...section,
@@ -343,6 +402,7 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
             kind: 'select',
             options: [
               { value: 'auto', label: 'Sütun sayısına göre' },
+              { value: 'half', label: 'Yarım satır' },
               { value: 'wide', label: 'Geniş (2 sütun)' },
               { value: 'full', label: 'Tam satır' },
             ],
@@ -470,7 +530,8 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
     label: 'Eylem çağrısı',
     description: 'Ziyaretçiyi bir sonraki adıma yönlendiren bant.',
     fields: [
-      { name: 'heading', label: 'Başlık', kind: 'text', required: true },
+      { name: 'tag', label: 'Etiket (isteğe bağlı)', kind: 'text', hint: 'Başlığın üstünde küçük rozet, ör. “Ayrıca satın alınabilir”.' },
+      { name: 'heading', label: 'Başlık', kind: 'text', required: true, hint: HEADING_HINT },
       { name: 'text', label: 'Metin', kind: 'textarea' },
       { name: 'cta', label: 'Buton', kind: 'link', required: true },
       { name: 'secondaryCta', label: 'İkinci buton', kind: 'link' },
@@ -479,6 +540,77 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
       sectionFields[2]!,
     ],
     defaults: { heading: 'Başlık', cta: { label: 'İletişime geçin', href: '/iletisim' }, tone: 'default' },
+  },
+  {
+    type: 'AGENDA',
+    label: 'Akış (numaralı liste)',
+    description: 'Solda başlık ve açıklama, sağda I, II, III… diye numaralanan bölümler (ör. atölye akışı).',
+    fields: [
+      heading,
+      { name: 'intro', label: 'Açıklama', kind: 'textarea' },
+      {
+        name: 'items',
+        label: 'Bölümler',
+        kind: 'list',
+        itemLabel: 'Bölüm',
+        max: 12,
+        fields: [{ name: 'title', label: 'Başlık', kind: 'text', required: true }, { name: 'text', label: 'Açıklama', kind: 'textarea' }],
+      },
+    ],
+    defaults: { heading: 'Dört bölüm, *bir plan.*', items: [{ title: 'Bölüm 1' }, { title: 'Bölüm 2' }], background: 'wash' },
+  },
+  {
+    type: 'MODULES',
+    label: 'Modüller (açılır liste)',
+    description: 'Program modülleri: kod (M01), ad, etiket, süre satırı ve açılınca görünen açıklama.',
+    fields: [
+      heading,
+      { name: 'intro', label: 'Giriş metni', kind: 'textarea' },
+      {
+        name: 'items',
+        label: 'Modüller',
+        kind: 'list',
+        itemLabel: 'Modül',
+        max: 30,
+        fields: [
+          { name: 'code', label: 'Kod', kind: 'text', hint: 'Boş bırakılırsa M01, M02… yazılır.' },
+          { name: 'title', label: 'Modül adı', kind: 'text', required: true },
+          { name: 'tag', label: 'Etiket', kind: 'text', hint: 'ör. “Atölye olarak da”' },
+          { name: 'meta', label: 'Süre satırı', kind: 'text', hint: 'ör. “3 sa · 1 canlı”' },
+          { name: 'text', label: 'Açıklama', kind: 'textarea' },
+          { name: 'href', label: 'Bağlantı (isteğe bağlı)', kind: 'url' },
+          { name: 'linkLabel', label: 'Bağlantı metni', kind: 'text' },
+        ],
+      },
+    ],
+    defaults: { heading: 'On modülde *sıfırdan* yayına.', items: [{ title: 'Modül 1' }] },
+  },
+  {
+    type: 'ENROLL',
+    label: 'Kayıt ve bilgi formu',
+    description: 'Fiyat kartı (güncel fiyat, başlangıç tarihi, kontenjan ve sepete ekle programdan gelir) ile bilgi alma formu.',
+    fields: [
+      { name: 'programSlug', label: 'Program kısa adı', kind: 'text', hint: 'Program landing sayfasında boş bırakın; başka sayfalarda hangi programın satılacağını yazın.' },
+      { name: 'label', label: 'Kart etiketi', kind: 'text', hint: 'ör. “Tam program” veya “Atölye”' },
+      { name: 'title', label: 'Kart başlığı', kind: 'text', hint: 'Boşsa program adı yazılır.' },
+      {
+        name: 'items',
+        label: 'Neler dahil',
+        kind: 'list',
+        itemLabel: 'Madde',
+        max: 12,
+        fields: [{ name: 'text', label: 'Madde', kind: 'text', required: true }, { name: 'gift', label: 'Hediye olarak vurgula', kind: 'checkbox' }],
+      },
+      { name: 'showMeta', label: 'Başlangıç tarihi ve kontenjanı göster', kind: 'checkbox' },
+      { name: 'relatedLabel', label: 'İlgili kart: etiket', kind: 'text', hint: 'Fiyat kartının altında koyu bir bağlantı kartı (ör. “Tam program”). Başlık ve bağlantı doluysa gösterilir.' },
+      { name: 'relatedTitle', label: 'İlgili kart: başlık', kind: 'text' },
+      { name: 'relatedText', label: 'İlgili kart: alt yazı', kind: 'text' },
+      { name: 'relatedHref', label: 'İlgili kart: bağlantı', kind: 'url' },
+      { name: 'formHeading', label: 'Form başlığı', kind: 'text' },
+      { name: 'formIntro', label: 'Form açıklaması', kind: 'textarea' },
+      { name: 'formKey', label: 'Form', kind: 'select', options: [{ value: 'contact', label: 'Genel iletişim' }, { value: 'corporate-training', label: 'Kurumsal eğitim talebi' }] },
+    ],
+    defaults: { label: 'Tam program', items: [{ text: 'Canlı, uygulamalı dersler' }], showMeta: true, formHeading: 'Sorularınızı yanıtlayalım.', formKey: 'contact', anchor: 'kayit', eyebrow: 'Kayıt' },
   },
   {
     type: 'FAQ',
