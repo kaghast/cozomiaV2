@@ -91,10 +91,10 @@ cozomia/
 │  └─ config/                  tsconfig, eslint, prettier, tailwind presets
 ├─ infrastructure/
 │  ├─ docker/                  Dockerfiles (web, api), entrypoint scripts
-│  ├─ coolify/                 docker-compose.coolify.yml + env docs
 │  └─ scripts/                 backup/restore, db utilities
 ├─ docs/
-└─ docker-compose.yml          local development (postgres, redis, minio, mailpit)
+├─ docker-compose.yml          production/staging stack (Coolify)
+└─ docker-compose.dev.yml      local development (postgres, redis, mailpit)
 ```
 
 Deviation from the suggested layout: no separate `apps/worker` codebase — the worker is a second entrypoint of `apps/api` deployed as its own container (ADR-004). `packages/api-client` is deferred (ADR-009).

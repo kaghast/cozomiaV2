@@ -12,7 +12,18 @@
 # Optional: BACKUP_RETENTION_DAYS (default 30), BACKUP_HOUR (default 3)
 set -eu
 
-: "${BACKUP_AGE_RECIPIENT:?missing}" "${BACKUP_BUCKET:?missing}"
+if [ -z "${BACKUP_AGE_RECIPIENT:-}" ] || [ -z "${BACKUP_BUCKET:-}" ]; then
+  # Not configured yet: keep the container up (the stack must still deploy) but say so loudly.
+  # The healthcheck fails because /tmp/backup-ok is never written.
+  if [ "${1:-once}" = "loop" ]; then
+    while true; do
+      echo "[backup] WARNING: backups are NOT configured (BACKUP_AGE_RECIPIENT / BACKUP_BUCKET / BACKUP_S3_*). No backups are being taken." >&2
+      sleep 3600
+    done
+  fi
+  echo "[backup] BACKUP_AGE_RECIPIENT and BACKUP_BUCKET are required" >&2
+  exit 1
+fi
 RETENTION="${BACKUP_RETENTION_DAYS:-30}"
 
 backup_once() {

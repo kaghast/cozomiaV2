@@ -1,0 +1,38 @@
+# Local development infrastructure (for machines with Docker) — NOT for Coolify.
+#   docker compose -f docker-compose.dev.yml up -d     then: pnpm db:deploy && pnpm db:seed && pnpm dev
+# Without Docker use `pnpm db:local` (embedded PostgreSQL); Redis is then optional
+# (jobs run in-process in development). Production/staging use ./docker-compose.yml (Coolify).
+# Media is stored on local disk in development (STORAGE_DRIVER=local); no object store needed.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cozomia
+      POSTGRES_PASSWORD: cozomia
+      POSTGRES_DB: cozomia
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=tr-TR
+    ports: ['54329:5432']
+    volumes: [dev-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cozomia']
+      interval: 5s
+      retries: 10
+
+  postgres-init-test:
+    image: postgres:17-alpine
+    depends_on: { postgres: { condition: service_healthy } }
+    environment: { PGPASSWORD: cozomia }
+    entrypoint: ['sh', '-c', "psql -h postgres -U cozomia -tc \"SELECT 1 FROM pg_database WHERE datname='cozomia_test'\" | grep -q 1 || psql -h postgres -U cozomia -c 'CREATE DATABASE cozomia_test'"]
+    restart: 'no'
+
+  redis:
+    image: redis:8-alpine
+    ports: ['6379:6379']
+    command: ['redis-server', '--appendonly', 'yes']
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['1025:1025', '8025:8025']
+
+volumes:
+  dev-postgres:

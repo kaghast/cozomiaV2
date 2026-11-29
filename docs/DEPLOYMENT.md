@@ -9,7 +9,7 @@ Last updated: 2026-11-25 · Applies to: Phase 0 stack
 
 ## 1. Topology
 
-One Coolify **Docker Compose** resource built from this repository: `infrastructure/coolify/docker-compose.yml`.
+One Coolify **Docker Compose** resource built from this repository: `docker-compose.yml` at the repository root (Coolify's default location). Local development uses `docker-compose.dev.yml` — never point Coolify at it.
 
 | Service | Built from | Public? | Internal port | Volume | Health |
 |---|---|---|---|---|---|
@@ -30,7 +30,8 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
 1. **DNS:** `A`/`AAAA` records for `cozomia.com`, `www.cozomia.com`, `api.cozomia.com` → Coolify server.
 2. **Coolify → Projects → New resource → Docker Compose** (from your Git provider).
    - Branch: `main` (staging: a `staging` branch or a second resource).
-   - Base directory: `/` · Docker Compose location: `/infrastructure/coolify/docker-compose.yml`.
+   - Base directory: `/` · Docker Compose location: `/docker-compose.yml` (the default).
+   - If a deploy pulls `mailpit` or `minio`, the resource points at the wrong file — that is the development stack (the production stack has no such services).
 3. **Domains** (Coolify → service settings):
    - `web` → `https://cozomia.com` (and `https://www.cozomia.com`, redirect to apex), port 3000.
    - `api` → `https://api.cozomia.com`, port 4000. WebSockets pass through Coolify's proxy (needed from Phase 2).
@@ -51,8 +52,10 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
    | `PAYMENT_PROVIDER` | `disabled` until the iyzico merchant account is approved, then `iyzico` with `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` (`IYZICO_BASE_URL` defaults to live) |
    | `SMTP_URL` | `smtps://user:pass@smtp.provider.com:465` |
    | `MAIL_FROM` | `Cozomia <no-reply@cozomia.com>` |
-   | `BACKUP_*` | see §6 |
+   | `BACKUP_*` | see §6 — optional for the first deploy; without them the `backup` container stays up, logs a warning every hour and shows as unhealthy |
    | `STORAGE_DRIVER` | `local` (default; uploads on the `media-data` volume) or `s3` with `S3_*` and `S3_PUBLIC_BASE_URL` |
+
+   Required by the compose file (the deploy stops with “… is required” if one is missing): `WEB_ORIGIN`, `API_PUBLIC_URL`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `HASH_PEPPER`, `INTERNAL_API_TOKEN`, `DATA_ENCRYPTION_KEY`, `SMTP_URL`. Everything else has a safe default (WhatsApp, İYS, web push and payments start disabled; staff 2FA starts on).
 
    `NEXT_PUBLIC_*` values are derived from `API_PUBLIC_URL`/`WEB_ORIGIN` and passed as **build args** — changing a public URL requires a rebuild, not just a restart.
 5. **Deploy.** Watch the `migrate` logs: it must end with "All migrations have been successfully applied".
@@ -68,7 +71,7 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
 
 | | Local | Staging | Production |
 |---|---|---|---|
-| How | `pnpm db:local` (no Docker) or `docker compose up -d`, then `pnpm dev` | Coolify resource from `staging` branch | Coolify resource from `main` |
+| How | `pnpm db:local` (no Docker) or `docker compose -f docker-compose.dev.yml up -d`, then `pnpm dev` | Coolify resource from `staging` branch | Coolify resource from `main` |
 | `APP_ENV` | `development` | `staging` | `production` |
 | Redis | optional (jobs run in-process) | required | required |
 | Mail | `MAIL_TRANSPORT=log` (link printed in API log) or Mailpit | real SMTP to test inboxes | real SMTP |
@@ -89,6 +92,8 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
 - **Scaling:** more `worker` replicas are safe (BullMQ + `SKIP LOCKED` outbox). More `api` replicas are safe for HTTP; from Phase 2 the Socket.IO Redis adapter is required (planned).
 
 ## 6. Backups & restore
+
+Until `BACKUP_AGE_RECIPIENT`, `BACKUP_BUCKET` and `BACKUP_S3_*` are set, **no backups are taken**: the container only logs a warning and reports unhealthy. Configure it before real data goes in.
 
 The `backup` service runs `pg_dump -Fc` daily at `BACKUP_HOUR` (Istanbul time), encrypts it with [age](https://age-encryption.org) to `BACKUP_AGE_RECIPIENT`, uploads to `BACKUP_BUCKET` via rclone, keeps `BACKUP_RETENTION_DAYS` daily and 12 monthly copies.
 
@@ -150,7 +155,7 @@ Generate keys once (`pnpm --filter @cozomia/api vapid`) and set `VAPID_PUBLIC_KE
 ```
 pnpm install
 cp .env.example .env            # then fill JWT_SECRET, HASH_PEPPER, INTERNAL_API_TOKEN
-pnpm db:local                   # terminal 1: embedded PostgreSQL on :54329 (or: docker compose up -d)
+pnpm db:local                   # terminal 1: embedded PostgreSQL on :54329 (or: docker compose -f docker-compose.dev.yml up -d)
 pnpm db:generate && pnpm --filter @cozomia/database build
 pnpm db:deploy && SEED_ADMIN_EMAIL=you@example.com pnpm db:seed
 pnpm build                      # builds packages, api and web

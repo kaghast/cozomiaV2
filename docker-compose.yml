@@ -1,47 +1,224 @@
-# Local development infrastructure (for machines with Docker).
-#   docker compose up -d        then: pnpm db:deploy && pnpm db:seed && pnpm dev
-# Without Docker use `pnpm db:local` (embedded PostgreSQL); Redis is then optional
-# (jobs run in-process in development). Production uses infrastructure/coolify/docker-compose.yml.
+# Cozomia production/staging stack for Coolify ("Docker Compose" build pack).
+# Base directory: /   Docker Compose location: /docker-compose.yml (Coolify's default)
+# Local development uses docker-compose.dev.yml instead.
+# Domains are assigned in the Coolify UI: web → https://cozomia.com, api → https://api.cozomia.com
+# All variables are set in Coolify's environment editor; see docs/DEPLOYMENT.md and .env.example.
+# Services talk to each other by service name (postgres, redis, api) — never localhost.
+
+x-api-env: &api-env
+  APP_ENV: ${APP_ENV:-production}
+  NODE_ENV: production
+  TZ: Europe/Istanbul
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+  API_PUBLIC_URL: ${API_PUBLIC_URL:?API_PUBLIC_URL is required}
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
+  COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-cozomia}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-cozomia}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+  HASH_PEPPER: ${HASH_PEPPER:?HASH_PEPPER is required}
+  INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required}
+  MAIL_TRANSPORT: smtp
+  SMTP_URL: ${SMTP_URL:?SMTP_URL is required}
+  MAIL_FROM: ${MAIL_FROM:-Cozomia <no-reply@cozomia.com>}
+  OPENAPI_ENABLED: ${OPENAPI_ENABLED:-false}
+  WEB_INTERNAL_URL: http://web:3000
+  # Media storage: local disk on the media volume (default) or any S3-compatible bucket.
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  STORAGE_LOCAL_DIR: /data/storage
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
+  MEDIA_MAX_MB: ${MEDIA_MAX_MB:-15}
+  ANALYTICS_RETENTION_DAYS: ${ANALYTICS_RETENTION_DAYS:-395}
+  # Payments: `disabled` until the iyzico merchant account is approved (ADR-029).
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
+  IYZICO_API_KEY: ${IYZICO_API_KEY:-}
+  IYZICO_SECRET_KEY: ${IYZICO_SECRET_KEY:-}
+  IYZICO_BASE_URL: ${IYZICO_BASE_URL:-https://api.iyzipay.com}
+  ORDER_HOLD_MINUTES: ${ORDER_HOLD_MINUTES:-30}
+  PAYMENT_ABANDON_MINUTES: ${PAYMENT_ABANDON_MINUTES:-30}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?DATA_ENCRYPTION_KEY is required}
+  # WhatsApp Cloud API (ADR-035) — disabled until Meta access exists.
+  WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-disabled}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  WHATSAPP_WABA_ID: ${WHATSAPP_WABA_ID:-}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+  WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+  WHATSAPP_DISPLAY_PHONE: ${WHATSAPP_DISPLAY_PHONE:-}
+  # Web push (VAPID) — off until both keys are set.
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:destek@cozomia.com}
+  # İYS consent registration — disabled until İYS access exists.
+  IYS_PROVIDER: ${IYS_PROVIDER:-disabled}
+  IYS_BASE_URL: ${IYS_BASE_URL:-https://api.iys.org.tr}
+  IYS_USERNAME: ${IYS_USERNAME:-}
+  IYS_PASSWORD: ${IYS_PASSWORD:-}
+  IYS_CODE: ${IYS_CODE:-}
+  IYS_BRAND_CODE: ${IYS_BRAND_CODE:-}
+  # Security & KVKK (ADR-036). Staff 2FA defaults to on in production/staging.
+  STAFF_MFA_REQUIRED: ${STAFF_MFA_REQUIRED:-true}
+  MFA_ISSUER: ${MFA_ISSUER:-Cozomia}
+  RETENTION_CHAT_DAYS: ${RETENTION_CHAT_DAYS:-1095}
+  RETENTION_CRM_ACTIVITY_DAYS: ${RETENTION_CRM_ACTIVITY_DAYS:-1095}
+  RETENTION_NOTIFICATION_DAYS: ${RETENTION_NOTIFICATION_DAYS:-365}
+  RETENTION_CONTENT_REVISIONS: ${RETENTION_CONTENT_REVISIONS:-50}
+  DATA_EXPORT_TTL_DAYS: ${DATA_EXPORT_TTL_DAYS:-7}
+
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: cozomia
-      POSTGRES_PASSWORD: cozomia
-      POSTGRES_DB: cozomia
+      POSTGRES_USER: ${POSTGRES_USER:-cozomia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-cozomia}
+      # Turkish-aware lower()/ILIKE/sorting (İ/i, I/ı). Only applies when the volume is first initialized.
       POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=tr-TR
-    ports: ['54329:5432']
-    volumes: [dev-postgres:/var/lib/postgresql/data]
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U cozomia']
-      interval: 5s
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
       retries: 10
-
-  postgres-init-test:
-    image: postgres:17-alpine
-    depends_on: { postgres: { condition: service_healthy } }
-    environment: { PGPASSWORD: cozomia }
-    entrypoint: ['sh', '-c', "psql -h postgres -U cozomia -tc \"SELECT 1 FROM pg_database WHERE datname='cozomia_test'\" | grep -q 1 || psql -h postgres -U cozomia -c 'CREATE DATABASE cozomia_test'"]
-    restart: 'no'
+    stop_grace_period: 60s
 
   redis:
     image: redis:8-alpine
-    ports: ['6379:6379']
-    command: ['redis-server', '--appendonly', 'yes']
-
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ':9001'
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?REDIS_PASSWORD is required}', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
     environment:
-      MINIO_ROOT_USER: cozomia
-      MINIO_ROOT_PASSWORD: cozomia-dev-only
-    ports: ['9000:9000', '9001:9001']
-    volumes: [dev-minio:/data]
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
 
-  mailpit:
-    image: axllent/mailpit:latest
-    ports: ['1025:1025', '8025:8025']
+  # One-shot: applies pending migrations before api/worker start.
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    restart: 'no'
+    working_dir: /repo/packages/database
+    command: ['node', 'node_modules/prisma/build/index.js', 'migrate', 'deploy']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cozomia}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cozomia}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    exclude_from_hc: true
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      PORT: 4000
+      SERVICE_NAME: api
+    volumes:
+      - media-data:/data/storage
+    expose:
+      - '4000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    restart: unless-stopped
+    command: ['node', 'dist/worker.js']
+    environment:
+      <<: *api-env
+      SERVICE_NAME: worker
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "const s=require('fs').statSync('/tmp/worker-heartbeat');process.exit(Date.now()-s.mtimeMs<60000?0:1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 40s
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${API_PUBLIC_URL:?API_PUBLIC_URL is required}
+        NEXT_PUBLIC_SITE_URL: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      NEXT_PUBLIC_API_URL: ${API_PUBLIC_URL}
+      NEXT_PUBLIC_SITE_URL: ${WEB_ORIGIN}
+      API_INTERNAL_URL: http://api:4000
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+    expose:
+      - '3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    stop_grace_period: 20s
+
+  # Nightly encrypted backups. Optional until the backup bucket exists: without BACKUP_* the
+  # container stays up, logs a warning every hour and reports unhealthy (DEPLOYMENT.md §6).
+  backup:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backup.Dockerfile
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-cozomia}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-cozomia}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_BUCKET: ${BACKUP_BUCKET:-}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      RCLONE_CONFIG_BACKUP_TYPE: s3
+      RCLONE_CONFIG_BACKUP_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_BACKUP_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_BACKUP_REGION: ${BACKUP_S3_REGION:-auto}
+      MEDIA_DIR: /data/storage
+    volumes:
+      - media-data:/data/storage:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
-  dev-postgres:
-  dev-minio:
+  postgres-data:
+  redis-data:
+  media-data:

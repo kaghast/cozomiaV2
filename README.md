@@ -22,7 +22,7 @@ Requirements: Node.js 24+, pnpm 12.
 ```
 pnpm install
 cp .env.example .env     # fill JWT_SECRET, HASH_PEPPER, INTERNAL_API_TOKEN
-pnpm db:local            # embedded PostgreSQL on :54329 (or: docker compose up -d)
+pnpm db:local            # embedded PostgreSQL on :54329 (or: docker compose -f docker-compose.dev.yml up -d)
 ```
 
 In a second terminal:
