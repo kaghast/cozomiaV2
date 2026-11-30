@@ -725,7 +725,14 @@ async function ContactFormBlock({ data, chrome }: { data: BlockData<'CONTACT_FOR
           ) : null}
         </div>
         <div className="cz-card text-ink lg:col-span-7" data-reveal style={delay(1, 0.1)}>
-          <ContactForm formKey={form.key} showCompany={form.key === 'corporate-training'} />
+          <ContactForm
+            formKey={form.key}
+            showCompany={data.showCompany || form.key === 'corporate-training'}
+            topics={(data.topics ?? '')
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean)}
+          />
         </div>
       </div>
     </Section>

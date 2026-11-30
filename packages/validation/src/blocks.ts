@@ -213,6 +213,10 @@ export const BLOCK_SCHEMAS = {
     heading: optText(160),
     intro: optText(400),
     formKey: z.string().trim().regex(/^[a-z0-9-]{2,64}$/, 'Geçersiz form anahtarı.'),
+    /** Comma-separated choices shown as a required “Talep türü” select (stored as the subject). */
+    topics: optText(400),
+    /** Ask for the organisation (always on for the corporate training form). */
+    showCompany: z.boolean().default(false),
   }),
   POST_LIST: z.object({
     ...section,
@@ -687,9 +691,20 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
     fields: [
       heading,
       { name: 'intro', label: 'Giriş metni', kind: 'textarea' },
-      { name: 'formKey', label: 'Form', kind: 'select', options: [{ value: 'contact', label: 'Genel iletişim' }, { value: 'corporate-training', label: 'Kurumsal eğitim talebi' }] },
+      {
+        name: 'formKey',
+        label: 'Form',
+        kind: 'select',
+        options: [
+          { value: 'contact', label: 'Genel iletişim' },
+          { value: 'corporate-training', label: 'Kurumsal eğitim talebi' },
+          { value: 'dointeractive', label: 'DoInteractive demo ve satın alma' },
+        ],
+      },
+      { name: 'topics', label: 'Talep türleri (isteğe bağlı)', kind: 'text', hint: 'Virgülle ayırın, ör. Demo talebi, Satın alma bilgisi. Doluysa formda zorunlu “Talep türü” seçimi çıkar.' },
+      { name: 'showCompany', label: 'Kurum adını sor', kind: 'checkbox' },
     ],
-    defaults: { formKey: 'contact' },
+    defaults: { formKey: 'contact', showCompany: false },
   },
   {
     type: 'POST_LIST',

@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Checkbox, Field, Input, Textarea } from '@cozomia/ui';
+import { Alert, Checkbox, Field, Input, Select, Textarea } from '@cozomia/ui';
 import { formSubmissionSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -10,11 +10,12 @@ import { PhoneInput } from '@/components/forms/masked-inputs';
 import { trackConversion } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 
-export function ContactForm({ formKey, showCompany }: { formKey: string; showCompany: boolean }) {
+/** `topics`: when given, a required “Talep türü” select is shown (sent as the subject). */
+export function ContactForm({ formKey, showCompany, topics = [] }: { formKey: string; showCompany: boolean; topics?: string[] }) {
   const pathname = usePathname();
   const [done, setDone] = useState<string | null>(null);
   const { form, formError, handle } = useApiForm(formSubmissionSchema, {
-    defaultValues: { name: '', email: '', phone: '', company: '', subject: '', message: '', marketingConsent: false, website: '' },
+    defaultValues: { name: '', email: '', phone: '', company: '', subject: topics[0] ?? '', message: '', marketingConsent: false, website: '' },
   });
   const { errors, isSubmitting } = form.formState;
 
@@ -48,11 +49,22 @@ export function ContactForm({ formKey, showCompany }: { formKey: string; showCom
           <Field id={`${formKey}-company`} label="Kurum" error={errors.company?.message}>
             <Input autoComplete="organization" {...form.register('company')} />
           </Field>
-        ) : (
+        ) : !topics.length ? (
           <Field id={`${formKey}-subject`} label="Konu (isteğe bağlı)" error={errors.subject?.message}>
             <Input {...form.register('subject')} />
           </Field>
-        )}
+        ) : null}
+        {topics.length ? (
+          <Field id={`${formKey}-topic`} label="Talep türü" error={errors.subject?.message} className={showCompany ? 'sm:col-span-2' : undefined}>
+            <Select {...form.register('subject')}>
+              {topics.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
       </div>
       <Field id={`${formKey}-message`} label="Mesajınız" error={errors.message?.message}>
         <Textarea rows={6} {...form.register('message')} />
