@@ -204,3 +204,8 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
 - **On refund:** when an order item is fully refunded, its enrolment becomes REFUNDED and the gifts it brought become CANCELLED; partial refunds change nothing.
 - **Communication:** the payment notification and confirmation e-mail list the gifts (“Hediye: … — ömür boyu erişimle hesabınıza tanımlandı”); the public programme carries `gifts`, shown under the price in the enrolment card with a link to the gift programme.
 - **Seeded link:** UX Dedektifliği → Kapsamlı Figma Eğitimi.
+
+### ADR-042 Sign-in/sign-up layout and liquid glass header — ACCEPTED (2026-11-30 owner request)
+- **Auth pages** (giriş, kayıt, şifre): glass top bar with “Geri dön” (returns to the last page visited outside the auth flow in this tab — stored in `sessionStorage` by the root providers, because client-side navigation does not update `document.referrer`; falls back to the home page), “Ana sayfa” and a shortcut to the other form. Form on a frosted card over the soft brand gradient, a benefits panel with icons on desktop, an icon badge per page, leading icons in every field and a show/hide toggle for passwords.
+- **Liquid glass header:** translucent white gradient, `backdrop-filter: blur(32px) saturate(190%) brightness(1.05)`, bright inner top edge, specular highlight and soft shadow; stronger tint once scrolled; solid fallback without backdrop-filter support.
+- **Build gotcha:** Lightning CSS (Next/Tailwind build) collapses `backdrop-filter` + `-webkit-backdrop-filter` into the last one written. Write the prefixed line first and the unprefixed line last, otherwise Chromium gets no blur at all (this had silently disabled the header blur since the design port).

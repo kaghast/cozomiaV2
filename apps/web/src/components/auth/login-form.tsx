@@ -1,13 +1,15 @@
 'use client';
 
 import { type MeDto } from '@cozomia/shared';
-import { Alert, Button, Field, Input } from '@cozomia/ui';
+import { Alert, Button, Field } from '@cozomia/ui';
+import { KeyRound, Lock, LogIn, Mail } from 'lucide-react';
 import { loginSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
+import { IconInput, PasswordInput } from '@/components/forms/icon-inputs';
 import { useApiForm } from './use-api-form';
 
 export function LoginForm({ next }: { next: string | null }) {
@@ -51,17 +53,19 @@ export function LoginForm({ next }: { next: string | null }) {
         </Alert>
       ) : null}
       <Field id="email" label={t('email')} error={errors.email?.message}>
-        <Input type="email" autoComplete="email" {...form.register('email')} />
+        <IconInput icon={Mail} type="email" autoComplete="email" placeholder="ornek@eposta.com" {...form.register('email')} />
       </Field>
       <Field id="password" label={t('password')} error={errors.password?.message}>
-        <Input type="password" autoComplete="current-password" {...form.register('password')} />
+        <PasswordInput icon={Lock} autoComplete="current-password" {...form.register('password')} />
       </Field>
       <div className="flex justify-end text-sm">
-        <Link href="/sifremi-unuttum" className="text-muted underline-offset-4 hover:underline">
+        <Link href="/sifremi-unuttum" className="inline-flex items-center gap-1.5 text-muted underline-offset-4 hover:underline">
+          <KeyRound className="size-3.5" aria-hidden />
           {t('forgotLink')}
         </Link>
       </div>
       <Button type="submit" size="lg" loading={isSubmitting}>
+        <LogIn className="size-4" aria-hidden />
         {t('loginTitle')}
       </Button>
       <p className="text-center text-sm text-muted">
@@ -125,7 +129,8 @@ function MfaStep({ challengeToken, next, onRestart }: { challengeToken: string; 
       ) : (
         <>
           <Field id="mfa-code" label={useRecovery ? 'Kurtarma kodu' : 'Doğrulama kodu'}>
-            <Input
+            <IconInput
+              icon={KeyRound}
               autoFocus
               autoComplete="one-time-code"
               inputMode={useRecovery ? 'text' : 'numeric'}

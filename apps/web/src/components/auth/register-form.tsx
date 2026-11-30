@@ -1,11 +1,12 @@
 'use client';
 
-import { Alert, Button, Checkbox, Field, Input } from '@cozomia/ui';
+import { Alert, Button, Checkbox, Field } from '@cozomia/ui';
+import { Lock, Mail, Smartphone, UserPlus, UserRound } from 'lucide-react';
 import { registerSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { PhoneInput } from '@/components/forms/masked-inputs';
+import { IconInput, IconPhoneInput, PasswordInput } from '@/components/forms/icon-inputs';
 import { trackConversion } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 import { ResendVerification } from './resend-verification';
@@ -41,22 +42,22 @@ export function RegisterForm() {
       {formError ? <Alert tone="danger">{formError}</Alert> : null}
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="firstName" label={t('firstName')} error={errors.firstName?.message}>
-          <Input autoComplete="given-name" {...form.register('firstName')} />
+          <IconInput icon={UserRound} autoComplete="given-name" {...form.register('firstName')} />
         </Field>
         <Field id="lastName" label={t('lastName')} error={errors.lastName?.message}>
-          <Input autoComplete="family-name" {...form.register('lastName')} />
+          <IconInput icon={UserRound} autoComplete="family-name" {...form.register('lastName')} />
         </Field>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="email" label={t('email')} error={errors.email?.message}>
-          <Input type="email" autoComplete="email" {...form.register('email')} />
+          <IconInput icon={Mail} type="email" autoComplete="email" placeholder="ornek@eposta.com" {...form.register('email')} />
         </Field>
         <Field id="phone" label="Cep telefonu" error={errors.phone?.message}>
-          <PhoneInput {...form.register('phone')} />
+          <IconPhoneInput icon={Smartphone} {...form.register('phone')} />
         </Field>
       </div>
       <Field id="password" label={t('password')} hint={t('passwordHint')} error={errors.password?.message}>
-        <Input type="password" autoComplete="new-password" {...form.register('password')} />
+        <PasswordInput icon={Lock} autoComplete="new-password" {...form.register('password')} />
       </Field>
       <div className="grid gap-1.5">
         <label className="flex gap-3 text-sm leading-relaxed">
@@ -86,6 +87,7 @@ export function RegisterForm() {
         <span>{t('marketingConsent')}</span>
       </label>
       <Button type="submit" size="lg" loading={isSubmitting}>
+        <UserPlus className="size-4" aria-hidden />
         {t('registerTitle')}
       </Button>
       <p className="text-center text-sm text-muted">

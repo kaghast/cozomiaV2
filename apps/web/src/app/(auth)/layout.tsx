@@ -1,13 +1,13 @@
-import { Wordmark } from '@/components/wordmark';
+import { AuthAside, AuthTopBar } from '@/components/auth/auth-shell';
 
+/** Sign-in, sign-up and password pages: glass top bar with a way back, form + benefits panel. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr]">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-6">
-        <Wordmark />
-      </header>
-      <main id="main" className="flex items-start justify-center px-6 pb-16 pt-8 md:pt-16">
-        <div className="w-full max-w-md">{children}</div>
+    <div className="cz-auth grid min-h-dvh grid-rows-[auto_1fr]">
+      <AuthTopBar />
+      <main id="main" className="mx-auto grid w-full max-w-6xl items-start gap-12 px-6 pb-16 pt-8 md:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+        <div className="mx-auto w-full max-w-md rounded-2xl border border-white/70 bg-white/70 p-6 shadow-[0_24px_60px_-28px_rgb(44_44_44/0.35)] backdrop-blur-xl sm:p-8">{children}</div>
+        <AuthAside />
       </main>
     </div>
   );

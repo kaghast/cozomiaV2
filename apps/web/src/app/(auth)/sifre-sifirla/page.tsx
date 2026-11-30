@@ -11,7 +11,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   const { token } = await searchParams;
   return (
     <>
-      <AuthHeading title={t('resetTitle')} />
+      <AuthHeading icon="reset" title={t('resetTitle')} />
       {token ? <ResetPasswordForm token={token} /> : <Alert tone="danger">{t('missingToken')}</Alert>}
     </>
   );

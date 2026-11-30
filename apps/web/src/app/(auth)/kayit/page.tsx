@@ -12,14 +12,14 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   if (dogrulama) {
     return (
       <>
-        <AuthHeading title={t('registerDoneTitle')} lead={t('notVerifiedHelp')} />
+        <AuthHeading icon="verify" title={t('registerDoneTitle')} lead={t('notVerifiedHelp')} />
         <ResendVerification email={dogrulama} />
       </>
     );
   }
   return (
     <>
-      <AuthHeading title={t('registerTitle')} lead={t('registerLead')} />
+      <AuthHeading icon="register" title={t('registerTitle')} lead={t('registerLead')} />
       <RegisterForm />
     </>
   );

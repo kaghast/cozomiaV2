@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
   return (
     <>
-      <AuthHeading title={t('loginTitle')} lead={t('loginLead')} />
+      <AuthHeading icon="login" title={t('loginTitle')} lead={t('loginLead')} />
       <LoginForm next={safeNext} />
     </>
   );

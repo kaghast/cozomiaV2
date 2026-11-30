@@ -9,7 +9,7 @@ export default async function ForgotPasswordPage() {
   const t = await getTranslations('auth');
   return (
     <>
-      <AuthHeading title={t('forgotTitle')} lead={t('forgotLead')} />
+      <AuthHeading icon="forgot" title={t('forgotTitle')} lead={t('forgotLead')} />
       <ForgotPasswordForm />
     </>
   );

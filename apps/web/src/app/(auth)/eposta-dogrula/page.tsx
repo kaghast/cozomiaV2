@@ -11,7 +11,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
   const { token } = await searchParams;
   return (
     <>
-      <AuthHeading title={t('verifyTitle')} />
+      <AuthHeading icon="verify" title={t('verifyTitle')} />
       {token ? <VerifyEmail token={token} /> : <Alert tone="danger">{t('missingToken')}</Alert>}
     </>
   );

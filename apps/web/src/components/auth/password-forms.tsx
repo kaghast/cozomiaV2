@@ -1,6 +1,8 @@
 'use client';
 
-import { Alert, Button, Field, Input } from '@cozomia/ui';
+import { Alert, Button, Field } from '@cozomia/ui';
+import { Lock, Mail } from 'lucide-react';
+import { IconInput, PasswordInput } from '@/components/forms/icon-inputs';
 import { forgotPasswordSchema, resetPasswordSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -21,7 +23,7 @@ export function ForgotPasswordForm() {
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
       {formError ? <Alert tone="danger">{formError}</Alert> : null}
       <Field id="email" label={t('email')} error={form.formState.errors.email?.message}>
-        <Input type="email" autoComplete="email" {...form.register('email')} />
+        <IconInput icon={Mail} type="email" autoComplete="email" placeholder="ornek@eposta.com" {...form.register('email')} />
       </Field>
       <Button type="submit" size="lg" loading={form.formState.isSubmitting}>
         {t('forgotSubmit')}
@@ -60,7 +62,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         hint={t('passwordHint')}
         error={form.formState.errors.password?.message}
       >
-        <Input type="password" autoComplete="new-password" {...form.register('password')} />
+        <PasswordInput icon={Lock} autoComplete="new-password" {...form.register('password')} />
       </Field>
       <Button type="submit" size="lg" loading={form.formState.isSubmitting}>
         {t('resetSubmit')}
