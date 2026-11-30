@@ -18,7 +18,7 @@ import {
 import { createPrismaClient, type DbClient } from './index.js';
 import { seedContent } from './seed-content.js';
 import { seedAcademy } from './seed-academy.js';
-import { seedDoInteractive } from './seed-labs.js';
+import { seedLabsPages } from './seed-labs.js';
 import { seedNavigation } from './seed-navigation.js';
 
 const DEFAULT_SETTINGS: Record<string, unknown> = {
@@ -64,7 +64,7 @@ export async function seed(db: DbClient, adminEmail?: string): Promise<void> {
 
   await seedContent(db);
   await seedNavigation(db);
-  await seedDoInteractive(db);
+  await seedLabsPages(db);
 
   if (adminEmail) {
     const email = adminEmail.trim().toLowerCase();

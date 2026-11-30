@@ -1,8 +1,11 @@
 /**
- * DoInteractive landing page (ADR-043) from the product description: problem → how it works →
- * features → a classroom example → who it is for → demo / purchase request form → FAQ.
+ * Cozomia Labs product landing pages, written from the product descriptions:
+ * - DoInteractive (ADR-043): problem → how it works → features → a classroom example → who it is
+ *   for → demo / purchase request form → FAQ.
+ * - BeyazTahta (ADR-044): why visual thinking → what it makes visible → where it is used →
+ *   design approach → demo / purchase request form → FAQ.
  *
- * Replaces the “page in preparation” placeholder created by navigation seed v2, and only while
+ * Each replaces the “page in preparation” placeholder created by navigation seed v2, and only while
  * that placeholder is still the live version — a page already edited in the admin is left alone.
  */
 import { type DbClient } from './index.js';
@@ -182,35 +185,223 @@ export const DOINTERACTIVE_BLOCKS: Block[] = [
   },
 ];
 
-export async function seedDoInteractive(db: DbClient): Promise<void> {
+export const BEYAZTAHTA_BLOCKS: Block[] = [
+  {
+    type: 'HERO',
+    data: {
+      eyebrow: 'Cozomia Labs · Eğitim teknolojisi',
+      title: 'Düşünceyi|*görünür* kılın.',
+      lead: 'Bazen bir konuyu anlatmanın en iyi yolu onu yazmak, çizmek ya da birlikte bir şeyler üretmektir. BeyazTahta; diyagram çizmeyi, fikirler arasındaki bağlantıları göstermeyi ve bir problemi adım adım çözmeyi kolaylaştıran dijital çalışma alanı.',
+      layout: 'orbit',
+      visualLabels: 'Yaz, Çiz, Bağla',
+      sideLabel: 'BeyazTahta — Görsel düşünme alanı',
+      primaryCta: { label: 'Demo talep edin', href: '#talep' },
+      secondaryCta: { label: 'Neler yapabilirsiniz?', href: '#gorunur' },
+    },
+  },
+  {
+    type: 'FEATURE_LIST',
+    data: {
+      eyebrow: 'Neden dijital beyaz tahta',
+      anchor: 'neden',
+      background: 'plain',
+      heading: 'İyi bir araç *aradan çekilir.*',
+      lead: 'Tahtaya bir şey yazmak ya da çizmek istediğimizde araca değil, anlatmak istediğimiz konuya odaklanırız. Odaklanmak ve derin düşünmek için enerjimizin azaldığı bir dönemde, o enerjiyi verimli kullanmanın bir yolu var: görsel düşünmek.',
+      items: [
+        { title: 'Anlatıma odaklanın', text: 'Araç geri planda kalır; dikkat konunun kendisinde olur.', icon: 'target' },
+        { title: 'Fikirleri somutlaştırın', text: 'Yalnızca metinle açıklamak yerine çizin, şemalaştırın, bağlayın.', icon: 'pen' },
+        { title: 'Birlikte üretin', text: 'Tahta, anlatılan konunun arka planı olmaktan çıkar; öğrenmenin aktif bir parçası olur.', icon: 'mind' },
+      ],
+    },
+  },
+  {
+    type: 'FEATURE_CARDS',
+    data: {
+      eyebrow: 'Düşünceleri görünür kılmak',
+      anchor: 'gorunur',
+      background: 'wash',
+      heading: 'Soyut kavramları *somutlaştırın.*',
+      intro: 'Dijital beyaz tahtanın en önemli kullanım alanlarından biri, soyut kavramları görünür kılmak. Farklı öğrenme ve düşünme biçimlerini destekleyen bir çalışma alanı.',
+      columns: '2',
+      items: [
+        {
+          title: 'Sınıf ile nesneyi çizerek anlatın',
+          text: 'Programlamada bir sınıf ile nesne arasındaki ilişkiyi yalnızca tanımlamak yerine çizerek gösterin; nesneler arasındaki bağlar bir bakışta anlaşılsın.',
+          icon: 'code',
+          tag: 'Yazılım',
+          tone: 'dark',
+          span: 'half',
+        },
+        {
+          title: 'Kullanıcı yolculuğunu görselleştirin',
+          text: 'Kullanıcı deneyimi derslerinde bir süreci adımlara ayırın, yolculuğu tahtada birlikte kurun.',
+          icon: 'roadmap',
+          tag: 'Kullanıcı deneyimi',
+          tone: 'light',
+          span: 'half',
+        },
+        {
+          title: 'Oyun mekaniklerini şemalaştırın',
+          text: 'Oyun döngülerini, mekanikleri ve tasarım fikirlerini şemalarla açıklayın.',
+          icon: 'app',
+          tag: 'Oyun tasarımı',
+          tone: 'light',
+          span: 'half',
+        },
+        {
+          title: 'Proje fikrini yapılandırın',
+          text: 'Bir fikri görsel olarak düzenleyin, parçalarını yerleştirin, problemi birlikte ele alın.',
+          icon: 'layers',
+          tag: 'Tasarım',
+          tone: 'red',
+          span: 'half',
+        },
+      ],
+    },
+  },
+  {
+    type: 'FEATURE_CARDS',
+    data: {
+      eyebrow: 'Kullanım alanları',
+      anchor: 'kimler',
+      background: 'plain',
+      heading: 'Eğitimde, tasarımda ve *birlikte düşünürken.*',
+      intro: 'BeyazTahta yalnızca ders anlatan eğitmenler için değil, fikirlerini görselleştirmek isteyen herkes için.',
+      columns: '4',
+      items: [
+        { title: 'Eğitimde', text: 'Kavramları çizimler, şemalar ve görsel anlatımlarla açıklamak.', icon: 'academy', tone: 'light', span: 'auto' },
+        { title: 'Yazılım geliştirmede', text: 'Algoritmaları, sistem bileşenlerini ve nesneler arasındaki ilişkileri görünür kılmak.', icon: 'code', tone: 'light', span: 'auto' },
+        { title: 'Oyun tasarımında', text: 'Oyun döngülerini, mekanikleri ve tasarım fikirlerini görselleştirmek.', icon: 'app', tone: 'light', span: 'auto' },
+        { title: 'Tasarım çalışmalarında', text: 'Fikirleri düzenlemek, süreçleri yapılandırmak ve problemleri birlikte ele almak.', icon: 'pen', tone: 'light', span: 'auto' },
+      ],
+    },
+  },
+  {
+    type: 'STEPS',
+    data: {
+      eyebrow: 'Yaklaşımımız',
+      anchor: 'yaklasim',
+      background: 'wash',
+      heading: 'Teknolojiyi değil, *deneyimi* tasarlamak.',
+      intro: 'Dijital bir çözüm geliştirmek ile iyi bir kullanıcı deneyimi tasarlamak aynı şey değil. BeyazTahta’yı geliştirirken sorduğumuz temel soru şu: Bu araç, kullanıcının yapmak istediği işi gerçekten kolaylaştırıyor mu?',
+      items: [
+        { title: 'İhtiyaçtan başla', text: 'Önemli olan dijitalleşmenin kendisi değil, aracın hangi ihtiyaca cevap verdiği.', icon: 'target' },
+        { title: 'Anlamlı özellikler', text: 'Her özellik gerçek bir ihtiyaca karşılık gelmeli; kullanımı gereksiz yere zorlaştırmamalı.', icon: 'layers' },
+        { title: 'Erişilebilir paylaşım', text: 'Fikirleri ifade etme ve paylaşma sürecini daha erişilebilir hâle getirmek.', icon: 'chat' },
+        { title: 'Düşünmeyi destekle', text: 'Doğru tasarlanan teknoloji düşünmenin önüne geçmez; onu destekler.', icon: 'mind' },
+      ],
+    },
+  },
+  {
+    type: 'CTA',
+    data: {
+      eyebrow: 'Neden BeyazTahta',
+      tag: 'Görsel düşünme',
+      heading: 'Fiziksel tahtayı ekrana taşımaktan fazlası: *düşünmeyi, anlatmayı ve üretmeyi* kolaylaştıran bir deneyim.',
+      text: 'BeyazTahta, anlatım sırasında düşüncelerinizi görsel olarak destekleyebileceğiniz, fikirleri daha rahat ifade edebileceğiniz bir çalışma alanı.',
+      cta: { label: 'Demo talep edin', href: '#talep' },
+      secondaryCta: { label: 'Satın alma bilgisi', href: '#talep' },
+      tone: 'default',
+    },
+  },
+  {
+    type: 'CONTACT_FORM',
+    data: {
+      eyebrow: 'Demo ve satın alma',
+      anchor: 'talep',
+      background: 'plain',
+      heading: 'BeyazTahta’yı *derslerinizde* deneyin.',
+      intro: 'Demo talep edin ya da kurumunuz için satın alma ve lisans bilgisi isteyin. Formu doldurun, size en kısa sürede dönüş yapalım.',
+      formKey: 'beyaztahta',
+      topics: 'Demo talebi, Satın alma bilgisi, Kurumsal lisans, Diğer',
+      showCompany: true,
+    },
+  },
+  {
+    type: 'FAQ',
+    data: {
+      eyebrow: 'Sık sorulanlar',
+      anchor: 'sss',
+      background: 'plain',
+      heading: 'Aklınızdaki *sorular.*',
+      items: [
+        { question: 'BeyazTahta kimler için?', answer: 'Ders anlatan eğitmenler başta olmak üzere fikirlerini görselleştirmek isteyen herkes için: eğitimde, yazılım geliştirmede, oyun tasarımında ve tasarım çalışmalarında.' },
+        { question: 'Fiziksel bir tahtadan farkı ne?', answer: 'Amaç fiziksel tahtanın birebir dijital kopyasını yapmak değil; düşünmeyi, anlatmayı ve birlikte üretmeyi kolaylaştıran bir çalışma alanı sunmak.' },
+        { question: 'Hangi derslerde işe yarar?', answer: 'Özellikle teknoloji ve tasarım odaklı derslerde: nesneler arası ilişkileri çizmek, kullanıcı yolculuğunu görselleştirmek ya da oyun mekaniklerini şemalarla açıklamak gibi.' },
+        { question: 'Demo nasıl talep edebilirim?', answer: 'Sayfadaki formda “Demo talebi” seçeneğini işaretleyerek bize yazın; size uygun bir zamanda tanıtım için dönüş yapalım.' },
+        { question: 'Kurumumuz için nasıl satın alabiliriz?', answer: 'Formda “Satın alma bilgisi” ya da “Kurumsal lisans” seçeneğini işaretleyerek bize yazın; ihtiyacınıza göre size dönüş yapalım.' },
+      ],
+    },
+  },
+];
+
+type LabsPage = {
+  slug: string;
+  formTitle: string;
+  successMessage: string;
+  blocks: Block[];
+  seo: string;
+  note: string;
+  menuLabel: string;
+  menuDescription: string;
+};
+
+const LABS_PAGES: LabsPage[] = [
+  {
+    slug: 'dointeractive',
+    formTitle: 'DoInteractive demo ve satın alma talebi',
+    successMessage: 'Talebiniz bize ulaştı. DoInteractive ekibi en kısa sürede sizinle iletişime geçecek.',
+    blocks: DOINTERACTIVE_BLOCKS,
+    seo: 'DoInteractive: öğrencilerin QR kodla, uygulama indirmeden katıldığı interaktif ders aracı. Ortak yanıt, anonim soru ve ders akışına dahil yoklama.',
+    note: 'DoInteractive landing sayfası',
+    menuLabel: 'DoInteractive',
+    menuDescription: 'QR ile katılım, anonim soru, canlı yoklama',
+  },
+  {
+    slug: 'beyaztahta',
+    formTitle: 'BeyazTahta demo ve satın alma talebi',
+    successMessage: 'Talebiniz bize ulaştı. BeyazTahta ekibi en kısa sürede sizinle iletişime geçecek.',
+    blocks: BEYAZTAHTA_BLOCKS,
+    seo: 'BeyazTahta: düşünceyi görünür kılan dijital beyaz tahta. Eğitimde, yazılımda, oyun ve tasarım çalışmalarında çizerek anlatın, birlikte üretin.',
+    note: 'BeyazTahta landing sayfası',
+    menuLabel: 'BeyazTahta',
+    menuDescription: 'Çizerek anlatın, birlikte düşünün',
+  },
+];
+
+async function seedLabsPage(db: DbClient, p: LabsPage): Promise<void> {
   await db.formDefinition.upsert({
-    where: { key: 'dointeractive' },
-    create: { key: 'dointeractive', title: 'DoInteractive demo ve satın alma talebi', successMessage: 'Talebiniz bize ulaştı. DoInteractive ekibi en kısa sürede sizinle iletişime geçecek.' },
+    where: { key: p.slug },
+    create: { key: p.slug, title: p.formTitle, successMessage: p.successMessage },
     update: {},
   });
 
-  const t = await db.pageTranslation.findFirst({ where: { locale: 'tr', slug: 'dointeractive', page: { deletedAt: null } } });
+  // Short line under the product in the LABS mega menu, unless an editor already wrote one.
+  await db.navigationItem.updateMany({
+    where: { label: p.menuLabel, description: null, parentId: { not: null } },
+    data: { description: p.menuDescription },
+  });
+
+  const t = await db.pageTranslation.findFirst({ where: { locale: 'tr', slug: p.slug, page: { deletedAt: null } } });
   if (!t?.publishedRevisionId) return;
   const live = await db.contentRevision.findUnique({ where: { id: t.publishedRevisionId } });
   if (!live || !JSON.stringify(live.snapshot).includes(PLACEHOLDER)) return; // already edited in the admin
 
-  const seo = 'DoInteractive: öğrencilerin QR kodla, uygulama indirmeden katıldığı interaktif ders aracı. Ortak yanıt, anonim soru ve ders akışına dahil yoklama.';
   await db.$transaction(async (tx) => {
     await tx.pageBlock.deleteMany({ where: { translationId: t.id } });
-    await tx.pageBlock.createMany({ data: DOINTERACTIVE_BLOCKS.map((b, position) => ({ translationId: t.id, type: b.type, data: b.data as never, position })) });
-    await tx.pageTranslation.update({ where: { id: t.id }, data: { seoDescription: seo } });
+    await tx.pageBlock.createMany({ data: p.blocks.map((b, position) => ({ translationId: t.id, type: b.type, data: b.data as never, position })) });
+    await tx.pageTranslation.update({ where: { id: t.id }, data: { seoDescription: p.seo } });
     const snapshot = {
       ...(live.snapshot as Record<string, unknown>),
-      seoDescription: seo,
-      blocks: DOINTERACTIVE_BLOCKS.map((b) => ({ ...b, isVisible: true })),
+      seoDescription: p.seo,
+      blocks: p.blocks.map((b) => ({ ...b, isVisible: true })),
     };
-    const rev = await tx.contentRevision.create({ data: { entityType: 'PAGE', translationId: t.id, locale: 'tr', kind: 'PUBLISH', snapshot: snapshot as never, note: 'DoInteractive landing sayfası' } });
+    const rev = await tx.contentRevision.create({ data: { entityType: 'PAGE', translationId: t.id, locale: 'tr', kind: 'PUBLISH', snapshot: snapshot as never, note: p.note } });
     await tx.pageTranslation.update({ where: { id: t.id }, data: { publishedRevisionId: rev.id, hasUnpublishedChanges: false } });
   });
+}
 
-  // Short line under DoInteractive in the LABS mega menu, unless an editor already wrote one.
-  await db.navigationItem.updateMany({
-    where: { label: 'DoInteractive', description: null, parentId: { not: null } },
-    data: { description: 'QR ile katılım, anonim soru, canlı yoklama' },
-  });
+/** DoInteractive and BeyazTahta landing pages with their demo / purchase request forms. */
+export async function seedLabsPages(db: DbClient): Promise<void> {
+  for (const p of LABS_PAGES) await seedLabsPage(db, p);
 }

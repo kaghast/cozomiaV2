@@ -699,6 +699,7 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
           { value: 'contact', label: 'Genel iletişim' },
           { value: 'corporate-training', label: 'Kurumsal eğitim talebi' },
           { value: 'dointeractive', label: 'DoInteractive demo ve satın alma' },
+          { value: 'beyaztahta', label: 'BeyazTahta demo ve satın alma' },
         ],
       },
       { name: 'topics', label: 'Talep türleri (isteğe bağlı)', kind: 'text', hint: 'Virgülle ayırın, ör. Demo talebi, Satın alma bilgisi. Doluysa formda zorunlu “Talep türü” seçimi çıkar.' },
