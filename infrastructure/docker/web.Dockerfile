@@ -13,9 +13,11 @@ FROM base AS build
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+# Small servers build while the live stack runs: one Next.js worker, no duplicate type check (next.config.ts).
+ENV NEXT_BUILD_LOW_MEMORY=1
 COPY . .
 RUN pnpm install --frozen-lockfile --filter "@cozomia/web..." --filter "@cozomia/config"
-RUN pnpm --filter "@cozomia/web^..." build && pnpm --filter @cozomia/web build
+RUN pnpm --workspace-concurrency=1 --filter "@cozomia/web^..." build && pnpm --filter @cozomia/web build
 
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*

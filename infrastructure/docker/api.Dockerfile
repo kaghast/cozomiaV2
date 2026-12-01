@@ -15,7 +15,7 @@ FROM base AS build
 COPY . .
 RUN pnpm install --frozen-lockfile --filter "@cozomia/api..." --filter "@cozomia/config"
 RUN pnpm --filter @cozomia/database generate \
- && pnpm --filter "@cozomia/api^..." build \
+ && pnpm --workspace-concurrency=1 --filter "@cozomia/api^..." build \
  && pnpm --filter @cozomia/api build
 
 # ── Production dependencies only ──

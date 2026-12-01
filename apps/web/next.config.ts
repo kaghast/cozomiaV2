@@ -32,8 +32,16 @@ function contentSecurityPolicy() {
   ].join('; ');
 }
 
+/**
+ * Low-memory production build (set in the Docker image): one static-generation worker instead of
+ * one per CPU, and no type check inside `next build` — CI already runs `tsc` on every commit.
+ * Keeps the build within a small server's memory while other containers run beside it.
+ */
+const lowMemoryBuild = process.env.NEXT_BUILD_LOW_MEMORY === '1';
+
 const config: NextConfig = {
   output: 'standalone',
+  ...(lowMemoryBuild ? { experimental: { cpus: 1, memoryBasedWorkersCount: false }, typescript: { ignoreBuildErrors: true } } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ['@cozomia/ui'],
