@@ -38,15 +38,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certifi
  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production TZ=Europe/Istanbul PORT=4000
 WORKDIR /repo
-COPY --from=prod-deps /repo ./
-COPY --from=build /repo/apps/api/dist apps/api/dist
-COPY --from=build /repo/apps/api/assets apps/api/assets
-COPY --from=build /repo/packages/shared/dist packages/shared/dist
-COPY --from=build /repo/packages/validation/dist packages/validation/dist
-COPY --from=build /repo/packages/database/dist packages/database/dist
-COPY --from=build /repo/packages/database/prisma packages/database/prisma
-COPY --from=build /repo/packages/database/prisma.config.ts packages/database/prisma.config.ts
-RUN mkdir -p /data/storage && chown -R node:node /repo /data/storage
+# Ownership is set while copying (--chown). A separate `chown -R /repo` step rewrote every
+# node_modules file into a second layer: slow, disk-heavy builds on the server.
+COPY --from=prod-deps --chown=node:node /repo ./
+COPY --from=build --chown=node:node /repo/apps/api/dist apps/api/dist
+COPY --from=build --chown=node:node /repo/apps/api/assets apps/api/assets
+COPY --from=build --chown=node:node /repo/packages/shared/dist packages/shared/dist
+COPY --from=build --chown=node:node /repo/packages/validation/dist packages/validation/dist
+COPY --from=build --chown=node:node /repo/packages/database/dist packages/database/dist
+COPY --from=build --chown=node:node /repo/packages/database/prisma packages/database/prisma
+COPY --from=build --chown=node:node /repo/packages/database/prisma.config.ts packages/database/prisma.config.ts
+RUN mkdir -p /data/storage && chown node:node /data/storage
 USER node
 WORKDIR /repo/apps/api
 EXPOSE 4000
