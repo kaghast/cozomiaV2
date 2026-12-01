@@ -9,7 +9,6 @@ let student: string;
 let admin: string;
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
-const para = (t: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
 
 beforeAll(async () => {
   h = await createHarness();

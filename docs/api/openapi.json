@@ -1279,8 +1279,9 @@
                             "AGENDA",
                             "MODULES",
                             "ENROLL",
+                            "GIFT_SHOWCASE",
+                            "CONTENT_UPDATES",
                             "CONTACT_FORM",
-                            "POST_LIST",
                             "COLLECTION_LIST"
                           ]
                         },
@@ -1446,8 +1447,9 @@
                             "AGENDA",
                             "MODULES",
                             "ENROLL",
+                            "GIFT_SHOWCASE",
+                            "CONTENT_UPDATES",
                             "CONTACT_FORM",
-                            "POST_LIST",
                             "COLLECTION_LIST"
                           ]
                         },
@@ -1663,861 +1665,6 @@
         },
         "tags": [
           "cms: pages"
-        ]
-      }
-    },
-    "/api/v1/cms/posts": {
-      "get": {
-        "operationId": "PostsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 25,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 200
-            }
-          },
-          {
-            "name": "sort",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "pattern": "^-?[a-zA-Z]+$"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "PUBLISHED",
-                "SCHEDULED",
-                "ARCHIVED"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      },
-      "post": {
-        "operationId": "PostsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "slug": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 160,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                  },
-                  "excerpt": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "body": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "const": "doc"
-                      },
-                      "content": {
-                        "default": [],
-                        "maxItems": 2000,
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/$defs/__schema0"
-                        }
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ]
-                  },
-                  "coverMediaId": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "isFeatured": {
-                    "default": false,
-                    "type": "boolean"
-                  },
-                  "categoryIds": {
-                    "default": [],
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "tagIds": {
-                    "default": [],
-                    "maxItems": 30,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "seoTitle": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "seoDescription": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 320
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "noindex": {
-                    "default": false,
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "title",
-                  "slug",
-                  "body"
-                ],
-                "$defs": {
-                  "__schema0": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "enum": [
-                          "doc",
-                          "paragraph",
-                          "heading",
-                          "text",
-                          "bulletList",
-                          "orderedList",
-                          "listItem",
-                          "blockquote",
-                          "hardBreak",
-                          "horizontalRule"
-                        ]
-                      },
-                      "attrs": {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      },
-                      "content": {
-                        "maxItems": 2000,
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/$defs/__schema0"
-                        }
-                      },
-                      "text": {
-                        "type": "string",
-                        "maxLength": 20000
-                      },
-                      "marks": {
-                        "maxItems": 10,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "bold",
-                                "italic",
-                                "underline",
-                                "strike",
-                                "code",
-                                "link"
-                              ]
-                            },
-                            "attrs": {
-                              "type": "object",
-                              "properties": {
-                                "href": {
-                                  "type": "string",
-                                  "maxLength": 500
-                                }
-                              },
-                              "additionalProperties": {}
-                            }
-                          },
-                          "required": [
-                            "type"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/posts/{id}": {
-      "get": {
-        "operationId": "PostsController_get",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      },
-      "put": {
-        "operationId": "PostsController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "slug": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 160,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                  },
-                  "excerpt": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "body": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "const": "doc"
-                      },
-                      "content": {
-                        "default": [],
-                        "maxItems": 2000,
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/$defs/__schema0"
-                        }
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ]
-                  },
-                  "coverMediaId": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "isFeatured": {
-                    "default": false,
-                    "type": "boolean"
-                  },
-                  "categoryIds": {
-                    "default": [],
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "tagIds": {
-                    "default": [],
-                    "maxItems": 30,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "seoTitle": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "seoDescription": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 320
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "noindex": {
-                    "default": false,
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "title",
-                  "slug",
-                  "body"
-                ],
-                "$defs": {
-                  "__schema0": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "enum": [
-                          "doc",
-                          "paragraph",
-                          "heading",
-                          "text",
-                          "bulletList",
-                          "orderedList",
-                          "listItem",
-                          "blockquote",
-                          "hardBreak",
-                          "horizontalRule"
-                        ]
-                      },
-                      "attrs": {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      },
-                      "content": {
-                        "maxItems": 2000,
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/$defs/__schema0"
-                        }
-                      },
-                      "text": {
-                        "type": "string",
-                        "maxLength": 20000
-                      },
-                      "marks": {
-                        "maxItems": 10,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "bold",
-                                "italic",
-                                "underline",
-                                "strike",
-                                "code",
-                                "link"
-                              ]
-                            },
-                            "attrs": {
-                              "type": "object",
-                              "properties": {
-                                "href": {
-                                  "type": "string",
-                                  "maxLength": 500
-                                }
-                              },
-                              "additionalProperties": {}
-                            }
-                          },
-                          "required": [
-                            "type"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      },
-      "delete": {
-        "operationId": "PostsController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/posts/{id}/preview": {
-      "get": {
-        "operationId": "PostsController_preview",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/posts/{id}/publish": {
-      "post": {
-        "operationId": "PostsController_publish",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "publishAt": {},
-                  "note": {
-                    "type": "string",
-                    "maxLength": 200
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/posts/{id}/unschedule": {
-      "post": {
-        "operationId": "PostsController_unschedule",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/posts/{id}/unpublish": {
-      "post": {
-        "operationId": "PostsController_unpublish",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/posts/{id}/revisions/{revisionId}/restore": {
-      "post": {
-        "operationId": "PostsController_restore",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "revisionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: posts"
-        ]
-      }
-    },
-    "/api/v1/cms/taxonomies": {
-      "get": {
-        "operationId": "TaxonomiesController_list",
-        "parameters": [
-          {
-            "name": "kind",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "CATEGORY",
-                "TAG"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: taxonomies"
-        ]
-      },
-      "post": {
-        "operationId": "TaxonomiesController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "CATEGORY",
-                      "TAG"
-                    ]
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  },
-                  "slug": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 160,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                  },
-                  "description": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "kind",
-                  "name",
-                  "slug"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: taxonomies"
-        ]
-      }
-    },
-    "/api/v1/cms/taxonomies/{id}": {
-      "put": {
-        "operationId": "TaxonomiesController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "CATEGORY",
-                      "TAG"
-                    ]
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  },
-                  "slug": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 160,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                  },
-                  "description": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 500
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "kind",
-                  "name",
-                  "slug"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: taxonomies"
-        ]
-      },
-      "delete": {
-        "operationId": "TaxonomiesController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "cms: taxonomies"
         ]
       }
     },
@@ -2819,7 +1966,9 @@
                                 "enum": [
                                   "LINKS",
                                   "NEXT_PROGRAM",
-                                  "CTA"
+                                  "CTA",
+                                  "LABS_PRODUCT",
+                                  "LABS_EDTECH"
                                 ]
                               },
                               "items": {
@@ -3699,100 +2848,6 @@
         ]
       }
     },
-    "/api/v1/public/posts": {
-      "get": {
-        "operationId": "PublicContentController_posts_",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 9,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 30
-            }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 160,
-              "pattern": "^[a-z0-9-]+$"
-            }
-          },
-          {
-            "name": "tag",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 160,
-              "pattern": "^[a-z0-9-]+$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "public: content"
-        ]
-      }
-    },
-    "/api/v1/public/posts/{slug}": {
-      "get": {
-        "operationId": "PublicContentController_post",
-        "parameters": [
-          {
-            "name": "slug",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "public: content"
-        ]
-      }
-    },
-    "/api/v1/public/taxonomies": {
-      "get": {
-        "operationId": "PublicContentController_taxonomies",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "public: content"
-        ]
-      }
-    },
     "/api/v1/public/site": {
       "get": {
         "operationId": "PublicContentController_siteData",
@@ -4038,7 +3093,8 @@
                       "TESTIMONIAL",
                       "EVENT",
                       "PROJECT",
-                      "SERVICE"
+                      "SERVICE",
+                      "LABS_PROJECT"
                     ]
                   },
                   "status": {
@@ -4241,7 +3297,8 @@
                       "TESTIMONIAL",
                       "EVENT",
                       "PROJECT",
-                      "SERVICE"
+                      "SERVICE",
+                      "LABS_PROJECT"
                     ]
                   },
                   "status": {
@@ -6971,6 +6028,7 @@
                 "PROGRAM",
                 "WORKSHOP",
                 "SHORT_COURSE",
+                "LIFELONG",
                 "CORPORATE",
                 "INDIVIDUAL"
               ]
@@ -8318,6 +7376,254 @@
         },
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      }
+    },
+    "/api/v1/admin/programs/{id}/price-plan": {
+      "put": {
+        "operationId": "CatalogAdminController_setPricePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cohortId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 10000000
+                  },
+                  "regularFrom": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {}
+                    ]
+                  },
+                  "tiers": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 730
+                        },
+                        "amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 10000000
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "amount"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "amount"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      }
+    },
+    "/api/v1/admin/pricing-rules": {
+      "get": {
+        "operationId": "CatalogAdminController_pricingRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      },
+      "post": {
+        "operationId": "CatalogAdminController_createRule",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "startsAt": {},
+                  "endsAt": {},
+                  "programIds": {
+                    "default": [],
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "isActive": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "percent",
+                  "startsAt",
+                  "endsAt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      }
+    },
+    "/api/v1/admin/pricing-rules/{id}": {
+      "put": {
+        "operationId": "CatalogAdminController_updateRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "startsAt": {},
+                  "endsAt": {},
+                  "programIds": {
+                    "default": [],
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "isActive": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "percent",
+                  "startsAt",
+                  "endsAt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      },
+      "delete": {
+        "operationId": "CatalogAdminController_removeRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
             "description": ""
           }
         },
