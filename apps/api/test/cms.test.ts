@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { seedAboutPage } from '@cozomia/database/seed';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, createUser, type Harness, mobileLogin } from './harness.js';
 
@@ -216,13 +217,112 @@ describe('Media library', () => {
   });
 });
 
+describe('Page export / import (ADR-052)', () => {
+  const image = (color: string) => sharp({ create: { width: 800, height: 600, channels: 3, background: color } }).png().toBuffer();
+  const importFile = (bundle: unknown, overwrite = false, token = editor) => {
+    const req = h.http().post('/api/v1/cms/pages/import').set(auth(token)).attach('file', Buffer.from(JSON.stringify(bundle)), 'sayfa.json');
+    return overwrite ? req.field('overwrite', 'true') : req;
+  };
+
+  it('exports the working copy with its images and imports it as a draft, re-using or uploading images', async () => {
+    const up = await h.http().post('/api/v1/cms/media').set(auth(editor)).attach('file', await image('#aa3322'), 'kapak.png').field('alt', 'Kırmızı kapak').expect(201);
+    const mediaId = up.body.data.id as string;
+    const created = await h
+      .http()
+      .post('/api/v1/cms/pages')
+      .set(auth(editor))
+      .send({ title: 'Aktarım', slug: 'aktarim-kaynak', ogImageId: mediaId, blocks: [{ type: 'TEXT_IMAGE', data: { heading: 'Görselli', body: { type: 'doc', content: [] }, mediaId } }] })
+      .expect(201);
+
+    const exp = await h.http().get(`/api/v1/cms/pages/${created.body.data.id}/export`).set(auth(editor)).expect(200);
+    expect(exp.headers['content-disposition']).toMatch(/attachment; filename="cozomia-sayfa-aktarim-kaynak-\d{4}-\d{2}-\d{2}\.json"/);
+    const bundle = exp.body;
+    expect(bundle).toMatchObject({ format: 'cozomia-page', version: 1, page: { slug: 'aktarim-kaynak', ogImageId: mediaId } });
+    expect(bundle.media).toHaveLength(1);
+    expect(bundle.media[0]).toMatchObject({ ref: mediaId, alt: 'Kırmızı kapak' });
+
+    // Same environment: the identical image is re-used, the page arrives as a draft.
+    const same = await importFile({ ...bundle, page: { ...bundle.page, slug: 'aktarim-kopya' } }).expect(200);
+    expect(same.body.data).toMatchObject({ created: true, media: { uploaded: 0, reused: 1 } });
+    const copy = await h.http().get(`/api/v1/cms/pages/${same.body.data.page.id}`).set(auth(editor)).expect(200);
+    expect(copy.body.data.status).toBe('DRAFT');
+    expect(copy.body.data.blocks[0].data.mediaId).toBe(mediaId);
+    await h.http().get('/api/v1/public/pages?slug=aktarim-kopya').expect(404);
+
+    // Another environment: an unknown image id is uploaded and every reference is rewritten.
+    const ref = crypto.randomUUID();
+    const other = {
+      ...bundle,
+      page: { ...bundle.page, slug: 'aktarim-baska-ortam', ogImageId: ref, blocks: [{ ...bundle.page.blocks[0], data: { ...bundle.page.blocks[0].data, mediaId: ref } }] },
+      media: [{ ref, name: 'yesil.png', alt: 'Yeşil', caption: 'Alt yazı', focalX: 20, focalY: 80, data: (await image('#22aa55')).toString('base64') }],
+    };
+    const res = await importFile(other).expect(200);
+    expect(res.body.data.media).toEqual({ uploaded: 1, reused: 0 });
+    const page = (await h.http().get(`/api/v1/cms/pages/${res.body.data.page.id}`).set(auth(editor)).expect(200)).body.data;
+    const newId = page.blocks[0].data.mediaId as string;
+    expect(newId).not.toBe(ref);
+    expect(page.ogImageId).toBe(newId);
+    expect(page.media[newId]).toMatchObject({ alt: 'Yeşil', caption: 'Alt yazı', focalX: 20, focalY: 80 });
+  });
+
+  it('asks before replacing a page with the same slug and keeps the replaced draft as a restore point', async () => {
+    const created = await h.http().post('/api/v1/cms/pages').set(auth(editor)).send({ title: 'Hedef', slug: 'aktarim-hedef', blocks: [{ type: 'CTA', data: { heading: 'Eski taslak', cta: { label: 'Yaz', href: '/iletisim' } } }] }).expect(201);
+    const bundle = { format: 'cozomia-page', version: 1, page: { title: 'Hedef', slug: 'aktarim-hedef', blocks: [{ type: 'CTA', data: { heading: 'Yeni tasarım', cta: { label: 'Yaz', href: '/iletisim' } } }] }, media: [] };
+
+    const conflict = await importFile(bundle).expect(409);
+    expect(conflict.body.code).toBe('PAGE_EXISTS');
+
+    const res = await importFile(bundle, true).expect(200);
+    expect(res.body.data).toMatchObject({ created: false, page: { id: created.body.data.id } });
+    const page = (await h.http().get(`/api/v1/cms/pages/${created.body.data.id}`).set(auth(editor)).expect(200)).body.data;
+    expect(page.blocks[0].data.heading).toBe('Yeni tasarım');
+    const point = page.revisions.find((r: { kind: string }) => r.kind === 'RESTORE_POINT');
+    expect(point.note).toBe('İçe aktarma öncesi çalışma kopyası');
+    await h.http().post(`/api/v1/cms/pages/${created.body.data.id}/revisions/${point.id}/restore`).set(auth(editor)).expect(200);
+    const back = (await h.http().get(`/api/v1/cms/pages/${created.body.data.id}`).set(auth(editor)).expect(200)).body.data;
+    expect(back.blocks[0].data.heading).toBe('Eski taslak');
+  });
+
+  it('rejects broken files, missing required images and users without content rights', async () => {
+    const bad = await h.http().post('/api/v1/cms/pages/import').set(auth(editor)).attach('file', Buffer.from('not json'), 'x.json').expect(400);
+    expect(bad.body.title ?? bad.body.detail).toMatch(/JSON/);
+    const wrong = await importFile({ format: 'baska', version: 1, page: {}, media: [] }).expect(422);
+    expect(JSON.stringify(wrong.body)).toContain('Cozomia sayfa');
+    const orphan = await importFile({
+      format: 'cozomia-page',
+      version: 1,
+      page: { title: 'Eksik', slug: 'aktarim-eksik', blocks: [{ type: 'TEXT_IMAGE', data: { body: { type: 'doc', content: [] }, mediaId: crypto.randomUUID() } }] },
+      media: [],
+    }).expect(422);
+    expect(JSON.stringify(orphan.body)).toContain('1. blok');
+    await importFile({ format: 'cozomia-page', version: 1, page: { title: 'X', slug: 'aktarim-x', blocks: [] }, media: [] }, false, student).expect(403);
+    await importFile({ format: 'cozomia-page', version: 1, page: { title: 'X', slug: 'aktarim-x', blocks: [] }, media: [] }, false, crm).expect(403);
+  });
+});
+
 describe('Sitemap', () => {
   it('lists published pages only', async () => {
     const sitemap = await h.http().get('/api/v1/public/sitemap').expect(200);
     const paths = sitemap.body.data.map((e: { path: string }) => e.path);
     expect(paths).toEqual(expect.arrayContaining(['/', '/iletisim']));
-    expect(paths).not.toContain('/hakkimizda'); // seeded as draft
+    expect(paths).not.toContain('/hizmetler'); // seeded as draft
     expect(paths.some((x: string) => x.startsWith('/blog'))).toBe(false);
+  });
+});
+
+describe('Hakkımızda page (ADR-051)', () => {
+  it('is published from blocks over the starter placeholder, and a re-seed keeps editor changes', async () => {
+    const page = await h.http().get('/api/v1/public/pages?slug=hakkimizda').expect(200);
+    const types = page.body.data.blocks.map((b: { type: string }) => b.type);
+    expect(types).toEqual(['HERO', 'RICH_TEXT', 'MARQUEE', 'METHOD', 'FEATURE_CARDS', 'FEATURE_LIST', 'CONTACT_FORM']);
+    expect(JSON.stringify(page.body.data)).not.toContain('[İçerik eklenecek]');
+
+    // An editor's version is never replaced by the seed.
+    const tr = await h.prisma.pageTranslation.findFirstOrThrow({ where: { slug: 'hakkimizda' } });
+    await h.prisma.pageBlock.updateMany({ where: { translationId: tr.id, type: 'HERO' }, data: { data: { title: 'Editörün başlığı', layout: 'text' } } });
+    expect(await seedAboutPage(h.prisma)).toBe(false);
+    const hero = await h.prisma.pageBlock.findFirstOrThrow({ where: { translationId: tr.id, type: 'HERO' } });
+    expect((hero.data as { title: string }).title).toBe('Editörün başlığı');
   });
 });
 
@@ -274,9 +374,13 @@ describe('Navigation, forms and consent', () => {
     const site = await h.http().get('/api/v1/public/site').expect(200);
     type Item = { label: string; href: string; columns?: { label: string; style?: string; items: { label: string; href: string; style: string }[] }[] };
     const header: Item[] = site.body.data.navigation.HEADER;
-    // Hakkımızda is a draft → hidden; LABS and Eğitimler are mega menus (ADR-038).
-    expect(header.map((i) => i.label)).toEqual(['Anasayfa', 'LABS', 'Eğitimler', 'İletişim']);
-    expect(header.map((i) => i.href)).toEqual(['/', '/labs-projeleri', '/egitimler', '/iletisim']);
+    // Hakkımızda is published by the seed (ADR-051); LABS and Eğitimler are mega menus (ADR-038).
+    expect(header.map((i) => i.label)).toEqual(['Anasayfa', 'Hakkımızda', 'LABS', 'Eğitimler', 'İletişim']);
+    expect(header.map((i) => i.href)).toEqual(['/', '/hakkimizda', '/labs-projeleri', '/egitimler', '/iletisim']);
+    // Footer links to draft pages (SSS, policies) are hidden; the published KVKK notice stays.
+    const footer: Item[] = site.body.data.navigation.FOOTER;
+    expect(footer.map((i) => i.href)).toContain('/kvkk-aydinlatma-metni');
+    expect(footer.map((i) => i.href)).not.toContain('/sss');
     const labs = header.find((i) => i.label === 'LABS')!;
     expect(labs.columns!.map((c) => c.label)).toEqual(['Dijital ürünlerimiz', 'Eğitim teknolojilerimiz']);
     expect(labs.columns![0]!.items.map((x) => [x.label, x.href, x.style])).toEqual([

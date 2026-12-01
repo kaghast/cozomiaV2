@@ -344,3 +344,21 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
   - sitemap entries for coded pages
   - `personaloop` reserved as a CMS slug
 - **Open:** the privacy notice is Turkish-only, so the form says so. An English notice is needed before international promotion.
+
+### ADR-051 Hakkımızda page from CMS blocks — ACCEPTED (2026-12-01 owner request)
+- **What:** `/hakkimizda` is designed with existing blocks: hero (orbit), "Biz kimiz" text, the five-verb marquee and method, the three divisions (Labs → /labs-projeleri, Academy → /egitimler, Business → /kurumsal-katalog), four working principles and the contact form. Editors change every line in Yönetim → Sayfalar.
+- **Copy:** taken from the Cozomia design files (positioning, method, divisions). No founding date, figures or team members are invented; a team or founder section can be added with a TEXT_IMAGE block once a photo and bio exist.
+- **Reaching production:** `seedAboutPage` (seed) replaces the starter "[İçerik eklenecek]" draft and publishes it, only while that placeholder is still the page's content — a page already written in the admin is never overwritten. Running the seed once after the deploy publishes it.
+- **Known gap:** pages designed only in a local admin (not in a seed) have no export/import path to production yet; they must be recreated in the production admin or moved into a seed.
+
+### ADR-052 Page export / import between environments — ACCEPTED (2026-12-01 owner request)
+- **Why:** pages designed in a local admin (e.g. the home page) had no way to reach production; only seed-defined pages did.
+- **Export:** Yönetim → Sayfalar → a page → **Dışa aktar** (`GET /cms/pages/:id/export`, `content.read`) downloads one JSON file (`format: "cozomia-page"`, `version: 1`). It holds the page's **saved working copy** (title, slug, template, SEO, blocks) and every image it uses (block images, gallery items, share image) embedded as base64, with alt text, caption and focal point. Unsaved editor changes are not included; the button is disabled until the draft is saved.
+- **Import:** Yönetim → Sayfalar → **İçe aktar** (`POST /cms/pages/import`, multipart `file`, needs `content.create` + `content.update` + `media.manage`, max 80 MB):
+  - Images go through the normal media upload (content check, re-encoding, variants). An identical file already in the library (same checksum) is re-used instead of uploaded again. Block and share-image ids are rewritten to the new ids.
+  - A reference without an embedded file is kept only if that image exists in the target; otherwise it is dropped, and a block that requires an image is reported ("N. blok: …").
+  - Blocks are validated with the same schemas as the editor.
+  - The page always arrives as a **draft** — nothing is published by an import.
+  - If a page with the same slug exists, the import stops with `409 PAGE_EXISTS`; after confirmation (`overwrite=true`) it replaces that page's **draft** only. The replaced working copy is kept as a restore point ("İçe aktarma öncesi çalışma kopyası"). The live version changes only when an editor publishes.
+  - Export and import are audited (`content.page.export`, `content.page.import`).
+- **Limits:** one page per file; menus, forms, collections and programmes are not included (forms referenced by a contact block must exist in the target). If an import fails after images were uploaded, those images stay in the media library.

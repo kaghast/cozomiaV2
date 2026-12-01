@@ -283,6 +283,16 @@ export function blockMediaIds(type: string, data: Record<string, unknown>): stri
   return ids;
 }
 
+/** Copy of a block's data with every media id (same places as `blockMediaIds`) mapped through `map`. */
+export function remapBlockMedia(type: string, data: Record<string, unknown>, map: (id: string) => string): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...data };
+  if (typeof out.mediaId === 'string') out.mediaId = map(out.mediaId);
+  if (type === 'GALLERY' && Array.isArray(out.items)) {
+    out.items = (out.items as Record<string, unknown>[]).map((it) => (typeof it.mediaId === 'string' ? { ...it, mediaId: map(it.mediaId) } : it));
+  }
+  return out;
+}
+
 export function parseVideoUrl(url: string): { provider: 'youtube' | 'vimeo'; id: string } | null {
   const yt = url.match(/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
   if (yt) return { provider: 'youtube', id: yt[1]! };

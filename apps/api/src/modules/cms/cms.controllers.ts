@@ -9,12 +9,16 @@ import {
   redirectUpsertSchema,
   siteSettingsSchema,
 } from '@cozomia/validation';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { PAGE_TRANSFER_MAX_MB } from '@cozomia/validation';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { type Response } from 'express';
 import { z } from 'zod';
 import { AppException } from '../../common/http/app-exception.js';
 import { ApiZodBody, ApiZodQuery, zodPipe } from '../../common/http/zod.js';
 import { type AuthUser, CurrentUser, RequirePermissions } from '../identity/index.js';
+import { PageTransferService } from './page-transfer.service.js';
 import { PagesService } from './pages.service.js';
 import { RedirectsService } from './redirects.service.js';
 import { MENU_KEYS, SiteService } from './site.service.js';
@@ -25,7 +29,10 @@ type Out<S extends z.ZodType> = z.output<S>;
 @ApiTags('cms: pages')
 @Controller('cms/pages')
 export class PagesController {
-  constructor(private readonly pages: PagesService) {}
+  constructor(
+    private readonly pages: PagesService,
+    private readonly transfer: PageTransferService,
+  ) {}
 
   @Get()
   @RequirePermissions('content.read')
@@ -45,6 +52,27 @@ export class PagesController {
   @RequirePermissions('content.read')
   async get(@Param('id', uuid) id: string) {
     return { data: await this.pages.get(id) };
+  }
+
+  /** Downloads the working copy and its images as one JSON file (ADR-052). */
+  @Get(':id/export')
+  @RequirePermissions('content.read')
+  async export(@Param('id', uuid) id: string, @CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
+    const { file, bundle } = await this.transfer.export(id, user.id);
+    res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return bundle;
+  }
+
+  /** Imports an exported page as a draft; `overwrite=true` replaces the draft of the page with the same slug. */
+  @Post('import')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('content.create', 'content.update', 'media.manage')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' }, overwrite: { type: 'boolean' } } } })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PAGE_TRANSFER_MAX_MB * 1024 * 1024 + 1, files: 1 } }))
+  async import(@UploadedFile() file: { buffer: Buffer } | undefined, @Body('overwrite') overwrite: string | undefined, @CurrentUser() user: AuthUser) {
+    return { data: await this.transfer.import(file, overwrite === 'true', user.id) };
   }
 
   @Get(':id/preview')

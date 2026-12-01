@@ -29,6 +29,8 @@ export const ERROR_CODES = {
   CONSENT_REQUIRED: 'CONSENT_REQUIRED',
   MFA_REQUIRED: 'MFA_REQUIRED',
   MFA_INVALID: 'MFA_INVALID',
+  /** Page import: a page with the same slug exists; resend with overwrite to replace its draft. */
+  PAGE_EXISTS: 'PAGE_EXISTS',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

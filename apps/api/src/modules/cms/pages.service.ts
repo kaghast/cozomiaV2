@@ -274,6 +274,20 @@ export class PagesService {
     return this.get(pageId);
   }
 
+  /** Keeps the current working copy as a restorable revision (before it is replaced, e.g. by an import). */
+  async saveRestorePoint(pageId: string, actorId: string, note: string) {
+    const t = await this.translation(pageId);
+    await this.prisma.contentRevision.create({
+      data: { entityType: 'PAGE', translationId: t.id, locale: t.locale, kind: 'RESTORE_POINT', snapshot: this.snapshotOf(t) as never, note, createdById: actorId },
+    });
+  }
+
+  /** Working copy of a page, by id (export). */
+  async workingCopy(pageId: string): Promise<PageSnapshot & { isHome: boolean }> {
+    const t = await this.translation(pageId);
+    return { ...this.snapshotOf(t), isHome: t.page.isHome };
+  }
+
   /** Working copy shaped like a published page (admin preview). */
   async preview(pageId: string) {
     const t = await this.translation(pageId);

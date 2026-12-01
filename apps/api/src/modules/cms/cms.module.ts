@@ -6,13 +6,14 @@ import { CollectionsAdminController, PublicCollectionsController } from './colle
 import { CollectionsService } from './collections.service.js';
 import { MediaAdminController, MediaFilesController } from './media.controller.js';
 import { MediaService } from './media.service.js';
+import { PageTransferService } from './page-transfer.service.js';
 import { PagesService } from './pages.service.js';
 import { PublicContentController } from './public.controller.js';
 import { RedirectsService } from './redirects.service.js';
 import { RevalidateService } from './revalidate.service.js';
 import { SiteService } from './site.service.js';
 
-const services = [MediaService, PagesService, RedirectsService, RevalidateService, SiteService, CollectionsService];
+const services = [MediaService, PagesService, PageTransferService, RedirectsService, RevalidateService, SiteService, CollectionsService];
 
 /**
  * Publishes due scheduled content once a minute (public reads also promote lazily, so a

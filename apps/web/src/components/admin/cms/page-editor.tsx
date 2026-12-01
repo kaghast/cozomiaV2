@@ -1,7 +1,19 @@
 'use client';
 
 import { slugify } from '@cozomia/validation';
-import { Alert, Button, Card, CardBody, CardHeader, CardTitle, ConfirmDialog, Field, Input, Select, Spinner } from '@cozomia/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  Field,
+  Input,
+  Select,
+  Spinner,
+} from '@cozomia/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,6 +21,7 @@ import { api } from '@/lib/api/client';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import { type MediaDto } from '@/lib/cms-types';
 import { BlockEditor, type EditorBlock } from './block-editor';
+import { ExportPageButton, PAGE_NOTICE_KEY } from './page-transfer';
 import { type ContentStatus, PublishPanel, type RevisionDto } from './publish-panel';
 import { SeoFields, type SeoValue } from './seo-fields';
 import { useDirtyGuard } from './use-dirty-guard';
@@ -46,8 +59,19 @@ function toDraft(p: PageDetail): Draft {
     title: p.title,
     slug: p.slug,
     template: p.template,
-    seo: { seoTitle: p.seoTitle ?? '', seoDescription: p.seoDescription ?? '', noindex: p.noindex, ogImageId: p.ogImageId },
-    blocks: p.blocks.map((b) => ({ key: b.id, id: b.id, type: b.type, isVisible: b.isVisible, data: b.data })),
+    seo: {
+      seoTitle: p.seoTitle ?? '',
+      seoDescription: p.seoDescription ?? '',
+      noindex: p.noindex,
+      ogImageId: p.ogImageId,
+    },
+    blocks: p.blocks.map((b) => ({
+      key: b.id,
+      id: b.id,
+      type: b.type,
+      isVisible: b.isVisible,
+      data: b.data,
+    })),
   };
 }
 
@@ -64,7 +88,13 @@ function payload(d: Draft) {
   };
 }
 
-export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { create: boolean; update: boolean; publish: boolean; delete: boolean } }) {
+export function PageEditor({
+  pageId,
+  perms,
+}: {
+  pageId: string | null;
+  perms: { create: boolean; update: boolean; publish: boolean; delete: boolean };
+}) {
   const router = useRouter();
   const qc = useQueryClient();
   const isNew = pageId === null;
@@ -74,7 +104,17 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
     enabled: !isNew,
   });
 
-  const [draft, setDraft] = useState<Draft | null>(isNew ? { title: '', slug: '', template: 'DEFAULT', seo: { seoTitle: '', seoDescription: '', noindex: false, ogImageId: null }, blocks: [] } : null);
+  const [draft, setDraft] = useState<Draft | null>(
+    isNew
+      ? {
+          title: '',
+          slug: '',
+          template: 'DEFAULT',
+          seo: { seoTitle: '', seoDescription: '', noindex: false, ogImageId: null },
+          blocks: [],
+        }
+      : null,
+  );
   const [saved, setSaved] = useState<string>('');
   const [media, setMedia] = useState<Record<string, MediaDto>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -91,8 +131,17 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
   useEffect(() => {
     if (query.data) load(query.data);
   }, [query.data]);
+  useEffect(() => {
+    const text = sessionStorage.getItem(PAGE_NOTICE_KEY);
+    if (!text) return;
+    sessionStorage.removeItem(PAGE_NOTICE_KEY);
+    setNotice({ tone: 'success', text });
+  }, []);
 
-  const dirty = useMemo(() => (draft ? JSON.stringify(payload(draft)) !== saved : false), [draft, saved]);
+  const dirty = useMemo(
+    () => (draft ? JSON.stringify(payload(draft)) !== saved : false),
+    [draft, saved],
+  );
   useDirtyGuard(dirty);
 
   const run = async (fn: () => Promise<void>, success?: string) => {
@@ -113,20 +162,29 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
     run(async () => {
       setErrors({});
       if (isNew) {
-        const res = await api<{ data: PageDetail }>('/cms/pages', { method: 'POST', body: payload(draft!) });
+        const res = await api<{ data: PageDetail }>('/cms/pages', {
+          method: 'POST',
+          body: payload(draft!),
+        });
         setSaved(JSON.stringify(payload(draft!)));
         void qc.invalidateQueries({ queryKey: ['admin', 'pages'] });
         router.replace(`/yonetim/sayfalar/${res.data.id}`);
         return;
       }
-      const res = await api<{ data: PageDetail }>(`/cms/pages/${pageId}`, { method: 'PUT', body: payload(draft!) });
+      const res = await api<{ data: PageDetail }>(`/cms/pages/${pageId}`, {
+        method: 'PUT',
+        body: payload(draft!),
+      });
       qc.setQueryData(['admin', 'pages', pageId], res.data);
       load(res.data);
     }, 'Taslak kaydedildi.');
 
   const action = (path: string, body: unknown, success: string) =>
     run(async () => {
-      const res = await api<{ data: PageDetail }>(`/cms/pages/${pageId}/${path}`, { method: 'POST', body });
+      const res = await api<{ data: PageDetail }>(`/cms/pages/${pageId}/${path}`, {
+        method: 'POST',
+        body,
+      });
       qc.setQueryData(['admin', 'pages', pageId], res.data);
       load(res.data);
       void qc.invalidateQueries({ queryKey: ['admin', 'pages'], exact: false });
@@ -137,6 +195,22 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
   if (!draft) return null;
   const page = query.data;
   const readOnly = isNew ? !perms.create : !perms.update;
+  const homeAction = !page ? null : perms.publish && !page.isHome && page.status === 'PUBLISHED' ? (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="justify-self-start">
+          Ana sayfa yap
+        </Button>
+      }
+      title="Ana sayfa değiştirilsin mi?"
+      description="Bu sayfa sitenin / adresinde gösterilir; mevcut ana sayfa kendi adresine döner."
+      confirmLabel="Ana sayfa yap"
+      tone="primary"
+      onConfirm={() => action('home', {}, 'Ana sayfa güncellendi.')}
+    />
+  ) : page.isHome ? (
+    <p className="text-xs text-muted">Bu sayfa sitenin ana sayfası.</p>
+  ) : null;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
@@ -159,11 +233,26 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
               <Input
                 value={draft.title}
                 disabled={readOnly}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value, slug: slugTouched ? draft.slug : slugify(e.target.value) })}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    title: e.target.value,
+                    slug: slugTouched ? draft.slug : slugify(e.target.value),
+                  })
+                }
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-              <Field id="slug" label="Adres (kısa ad)" hint={page?.isHome ? 'Ana sayfa her zaman / adresinde yayınlanır.' : `/${draft.slug || '…'}`} error={errors.slug}>
+              <Field
+                id="slug"
+                label="Adres (kısa ad)"
+                hint={
+                  page?.isHome
+                    ? 'Ana sayfa her zaman / adresinde yayınlanır.'
+                    : `/${draft.slug || '…'}`
+                }
+                error={errors.slug}
+              >
                 <Input
                   value={draft.slug}
                   disabled={readOnly}
@@ -174,7 +263,13 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
                 />
               </Field>
               <Field id="template" label="Şablon">
-                <Select value={draft.template} disabled={readOnly} onChange={(e) => setDraft({ ...draft, template: e.target.value as Draft['template'] })}>
+                <Select
+                  value={draft.template}
+                  disabled={readOnly}
+                  onChange={(e) =>
+                    setDraft({ ...draft, template: e.target.value as Draft['template'] })
+                  }
+                >
                   <option value="DEFAULT">Standart</option>
                   <option value="LANDING">Açılış sayfası</option>
                   <option value="LEGAL">Hukuki metin (dar okuma düzeni)</option>
@@ -182,7 +277,10 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
               </Field>
             </div>
             {page?.publishedSlug && page.publishedSlug !== draft.slug && !page.isHome ? (
-              <Alert tone="info">Yayınladığınızda eski adres /{page.publishedSlug} otomatik olarak yeni adrese yönlendirilir.</Alert>
+              <Alert tone="info">
+                Yayınladığınızda eski adres /{page.publishedSlug} otomatik olarak yeni adrese
+                yönlendirilir.
+              </Alert>
             ) : null}
           </CardBody>
         </Card>
@@ -190,7 +288,13 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
         <div>
           <h2 className="mb-3 text-lg font-semibold">İçerik blokları</h2>
           <fieldset disabled={readOnly}>
-            <BlockEditor blocks={draft.blocks} onChange={(blocks) => setDraft({ ...draft, blocks })} errors={errors} media={media} onMedia={(m) => setMedia((x) => ({ ...x, [m.id]: m }))} />
+            <BlockEditor
+              blocks={draft.blocks}
+              onChange={(blocks) => setDraft({ ...draft, blocks })}
+              errors={errors}
+              media={media}
+              onMedia={(m) => setMedia((x) => ({ ...x, [m.id]: m }))}
+            />
           </fieldset>
         </div>
 
@@ -200,7 +304,14 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
           </CardHeader>
           <CardBody>
             <fieldset disabled={readOnly}>
-              <SeoFields value={draft.seo} onChange={(seo) => setDraft({ ...draft, seo })} errors={errors} media={media} onMedia={(m) => setMedia((x) => ({ ...x, [m.id]: m }))} fallbackTitle={draft.title} />
+              <SeoFields
+                value={draft.seo}
+                onChange={(seo) => setDraft({ ...draft, seo })}
+                errors={errors}
+                media={media}
+                onMedia={(m) => setMedia((x) => ({ ...x, [m.id]: m }))}
+                fallbackTitle={draft.title}
+              />
             </fieldset>
           </CardBody>
         </Card>
@@ -210,7 +321,12 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
             {dirty ? 'Kaydedilmemiş değişiklikler var' : 'Tüm değişiklikler kaydedildi'}
           </span>
           <div className="flex gap-2">
-            {!isNew && perms.delete && page && !page.isHome && page.status !== 'PUBLISHED' && page.status !== 'SCHEDULED' ? (
+            {!isNew &&
+            perms.delete &&
+            page &&
+            !page.isHome &&
+            page.status !== 'PUBLISHED' &&
+            page.status !== 'SCHEDULED' ? (
               <ConfirmDialog
                 trigger={<Button variant="ghost">Sil</Button>}
                 title="Sayfa silinsin mi?"
@@ -245,27 +361,23 @@ export function PageEditor({ pageId, perms }: { pageId: string | null; perms: { 
             canPublish={perms.publish}
             canEdit={perms.update}
             busy={busy}
-            onPublish={(opts) => action('publish', opts, opts.publishAt ? 'Yayın zamanlandı.' : 'Sayfa yayınlandı.')}
+            onPublish={(opts) =>
+              action('publish', opts, opts.publishAt ? 'Yayın zamanlandı.' : 'Sayfa yayınlandı.')
+            }
             onUnschedule={() => action('unschedule', {}, 'Zamanlama iptal edildi.')}
             onUnpublish={() => action('unpublish', {}, 'Sayfa yayından kaldırıldı.')}
-            onRestore={(id) => action(`revisions/${id}/restore`, {}, 'Sürüm çalışma kopyasına alındı. Kontrol edip yayınlayın.')}
+            onRestore={(id) =>
+              action(
+                `revisions/${id}/restore`,
+                {},
+                'Sürüm çalışma kopyasına alındı. Kontrol edip yayınlayın.',
+              )
+            }
             extra={
-              perms.publish && !page.isHome && page.status === 'PUBLISHED' ? (
-                <ConfirmDialog
-                  trigger={
-                    <Button variant="ghost" size="sm" className="justify-self-start">
-                      Ana sayfa yap
-                    </Button>
-                  }
-                  title="Ana sayfa değiştirilsin mi?"
-                  description="Bu sayfa sitenin / adresinde gösterilir; mevcut ana sayfa kendi adresine döner."
-                  confirmLabel="Ana sayfa yap"
-                  tone="primary"
-                  onConfirm={() => action('home', {}, 'Ana sayfa güncellendi.')}
-                />
-              ) : page.isHome ? (
-                <p className="text-xs text-muted">Bu sayfa sitenin ana sayfası.</p>
-              ) : null
+              <div className="grid gap-4">
+                <ExportPageButton pageId={page.id} slug={page.slug} dirty={dirty} />
+                {homeAction}
+              </div>
             }
           />
         </aside>

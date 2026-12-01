@@ -7,6 +7,7 @@ export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000';
 export const PUBLIC_PAGES = [
   { path: '/', name: 'Ana sayfa' },
   { path: '/egitimler', name: 'Eğitimler' },
+  { path: '/hakkimizda', name: 'Hakkımızda' },
   { path: '/iletisim', name: 'İletişim' },
   { path: '/labs', name: 'Labs' },
   { path: '/labs-projeleri', name: 'Tüm Labs projeleri' },

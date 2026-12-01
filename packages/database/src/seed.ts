@@ -16,10 +16,13 @@ import {
   permissionModule,
 } from '@cozomia/shared';
 import { createPrismaClient, type DbClient } from './index.js';
+import { seedAboutPage } from './seed-about.js';
 import { seedContent } from './seed-content.js';
 import { seedAcademy } from './seed-academy.js';
 import { seedLabsPages } from './seed-labs.js';
 import { seedNavigation } from './seed-navigation.js';
+
+export { seedAboutPage };
 
 const DEFAULT_SETTINGS: Record<string, unknown> = {
   'site.name': 'Cozomia',
@@ -65,6 +68,7 @@ export async function seed(db: DbClient, adminEmail?: string): Promise<void> {
   await seedContent(db);
   await seedNavigation(db);
   await seedLabsPages(db);
+  await seedAboutPage(db);
 
   if (adminEmail) {
     const email = adminEmail.trim().toLowerCase();

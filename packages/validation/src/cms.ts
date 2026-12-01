@@ -46,6 +46,40 @@ export const pageUpsertSchema = z.object({
 });
 export type PageUpsertInput = z.input<typeof pageUpsertSchema>;
 
+/* ───────────── Page export / import (ADR-052) ───────────── */
+
+export const PAGE_TRANSFER_FORMAT = 'cozomia-page';
+/** Largest export file accepted by the import (base64 images included). */
+export const PAGE_TRANSFER_MAX_MB = 80;
+
+/**
+ * A page moved between environments (local → production) as one JSON file: the working copy
+ * of the page plus every image it uses, embedded as base64. Media ids in the blocks are the
+ * source environment's ids; the import uploads the files and rewrites them to new ids.
+ */
+export const pageTransferSchema = z.object({
+  format: z.literal(PAGE_TRANSFER_FORMAT, { error: 'Bu dosya bir Cozomia sayfa dışa aktarımı değil.' }),
+  version: z.literal(1, { error: 'Bu dışa aktarım sürümü desteklenmiyor.' }),
+  exportedAt: z.string().max(40).optional(),
+  source: z.string().max(200).optional(),
+  page: pageUpsertSchema,
+  media: z
+    .array(
+      z.object({
+        ref: z.uuid(),
+        name: z.string().trim().min(1).max(255),
+        alt: z.string().max(300).nullable().optional(),
+        caption: z.string().max(500).nullable().optional(),
+        focalX: z.number().int().min(0).max(100).optional(),
+        focalY: z.number().int().min(0).max(100).optional(),
+        data: z.base64({ error: 'Görsel verisi bozuk.' }),
+      }),
+    )
+    .max(100)
+    .default([]),
+});
+export type PageTransfer = z.input<typeof pageTransferSchema>;
+
 export const publishSchema = z.object({
   /** Omit to publish now; a future date schedules publication. */
   publishAt: z.coerce.date().optional(),

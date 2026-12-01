@@ -204,3 +204,15 @@ Stop `api`, `worker` and `web` during a restore, and take a fresh dump first.
 - rename a volume key
 - run `docker compose down -v`
 - delete a Coolify resource with its volumes
+
+## 10. Moving pages from local to production
+
+Pages designed in a local admin are moved with **export / import** (ADR-052):
+
+1. Local: Yönetim → Sayfalar → open the page → save the draft → **Dışa aktar**. A `cozomia-sayfa-<slug>-<date>.json` file is downloaded; its images are inside it.
+2. Production: Yönetim → Sayfalar → **İçe aktar** → choose that file.
+   - New address: the page is created as a draft.
+   - Existing address (e.g. `ana-sayfa`): confirm “Taslağı değiştir”. The production page's current draft is kept under Sürüm geçmişi and can be restored.
+3. Check it with **Önizle**, then **Şimdi yayınla**.
+
+Pages created by the seed (Hakkımızda, Labs landing pages, programme landings) reach production with the one-off seed command in §2 step 6 instead; the seed never overwrites a page that was edited in the admin.

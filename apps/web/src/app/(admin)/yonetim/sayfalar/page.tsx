@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { ContentTable } from '@/components/admin/cms/content-table';
+import { ImportPageButton } from '@/components/admin/cms/page-transfer';
 import { Forbidden } from '@/components/admin/forbidden';
 import { PageHeader } from '@/components/admin/page-header';
 import { can, getMe } from '@/lib/api/server';
@@ -19,13 +20,18 @@ export default async function PagesPage() {
         title="Sayfalar"
         lead="Sitedeki tüm sayfalar. Değişiklikler önce taslak olarak kaydedilir, yayınladığınızda ziyaretçilere görünür."
         actions={
-          can(me, 'content.create') ? (
-            <Button asChild>
-              <Link href="/yonetim/sayfalar/yeni">
-                <Plus /> Yeni sayfa
-              </Link>
-            </Button>
-          ) : null
+          <div className="flex flex-wrap items-start gap-2">
+            {can(me, 'content.create') && can(me, 'content.update') && can(me, 'media.manage') ? (
+              <ImportPageButton />
+            ) : null}
+            {can(me, 'content.create') ? (
+              <Button asChild>
+                <Link href="/yonetim/sayfalar/yeni">
+                  <Plus /> Yeni sayfa
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         }
       />
       <ContentTable resource="pages" editBase="/yonetim/sayfalar" />
