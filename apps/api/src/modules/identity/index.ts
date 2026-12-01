@@ -1,4 +1,4 @@
-export { IdentityModule } from './identity.module.js';
+export { IdentityCoreModule, IdentityModule } from './identity.module.js';
 export { AccessService } from './access.service.js';
 export { AuthGuard } from './auth.guard.js';
 export {

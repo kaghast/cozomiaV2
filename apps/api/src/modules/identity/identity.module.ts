@@ -18,3 +18,14 @@ import { UsersService } from './users.service.js';
   exports: [AccessService, AuthGuard, MfaService, PasswordService, SessionService, TokenService],
 })
 export class IdentityModule {}
+
+/**
+ * Identity services without HTTP controllers, for the worker process (it does not load
+ * IdentityModule). Global like IdentityModule, so worker modules resolve the same services.
+ */
+@Global()
+@Module({
+  providers: [AccessService, MfaService, PasswordService, SessionService, TokenService],
+  exports: [AccessService, MfaService, PasswordService, SessionService, TokenService],
+})
+export class IdentityCoreModule {}

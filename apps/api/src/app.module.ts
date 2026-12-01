@@ -19,7 +19,7 @@ import { CommunicationModule, CommunicationWorkerModule } from './modules/commun
 import { PrivacyModule, PrivacyWorkerModule } from './modules/privacy/privacy.module.js';
 import { CrmModule } from './modules/crm/crm.module.js';
 import { LmsModule, LmsWorkerModule } from './modules/lms/lms.module.js';
-import { AuthGuard, IdentityModule } from './modules/identity/index.js';
+import { AuthGuard, IdentityCoreModule, IdentityModule } from './modules/identity/index.js';
 import { SystemCoreModule, SystemModule } from './modules/system/index.js';
 
 /** Infrastructure shared by the HTTP app and the worker. */
@@ -77,7 +77,7 @@ export class WorkerModule {
   static forRoot(config: AppConfig, logger: Logger): DynamicModule {
     return {
       module: WorkerModule,
-      imports: [...coreImports(config, logger), SystemCoreModule, CmsWorkerModule, AnalyticsWorkerModule, CommerceWorkerModule, LmsWorkerModule, CommunicationWorkerModule, PrivacyWorkerModule],
+      imports: [...coreImports(config, logger), SystemCoreModule, IdentityCoreModule, CmsWorkerModule, AnalyticsWorkerModule, CommerceWorkerModule, LmsWorkerModule, CommunicationWorkerModule, PrivacyWorkerModule],
     };
   }
 }
