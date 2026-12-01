@@ -1,0 +1,401 @@
+/* ==========================================================================
+   Footer + secure-payment strip (site, sign-in pages, learner portal).
+   Self-contained: does not depend on site.css, so the auth and portal layouts can use it too.
+   ========================================================================== */
+
+@layer components {
+  /*
+   * A deeper tone than the dark page sections (--cz-ink) plus a lit top edge, so a dark last
+   * section (e.g. the home page's “Birlikte başlayalım.” contact block) never reads as part of
+   * the footer.
+   */
+  .cz-footer {
+    --cz-footer-bg: #1a1918;
+    --cz-footer-fg: #f4f2ef;
+    --cz-footer-muted: #b9b4ae; /* 9:1 on the footer background */
+    --cz-footer-line: rgb(255 255 255 / 0.1);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--cz-footer-bg);
+    color: var(--cz-footer-fg);
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+    box-shadow: 0 -24px 48px -24px rgb(0 0 0 / 0.45);
+    padding-block: clamp(2.5rem, 1.75rem + 2.5vw, 4rem) 1.75rem;
+  }
+  /* Thin brand line fading out from the centre along the top edge. */
+  .cz-footer::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    z-index: 1;
+    background: linear-gradient(90deg, rgb(178 43 37 / 0), var(--cz-accent) 50%, rgb(178 43 37 / 0));
+    opacity: 0.85;
+  }
+  .cz-footer__inner {
+    position: relative;
+    width: 100%;
+    max-width: calc(1280px + clamp(1.25rem, 0.6rem + 2.6vw, 3rem) * 2);
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 0.6rem + 2.6vw, 3rem);
+  }
+  /* Soft brand glow behind the top of the footer. */
+  .cz-footer__glow {
+    position: absolute;
+    inset: -30% -10% auto auto;
+    width: min(720px, 90vw);
+    aspect-ratio: 1;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgb(178 43 37 / 0.32), rgb(178 43 37 / 0) 70%);
+    pointer-events: none;
+  }
+  /* Oversized, almost invisible logo along the bottom edge. */
+  .cz-footer__watermark {
+    position: absolute;
+    left: 50%;
+    bottom: -3.2vw;
+    width: min(1400px, 120vw);
+    transform: translateX(-50%);
+    color: #fff;
+    opacity: 0.035;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .cz-footer__watermark svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .cz-footer__watermark svg path[fill^='var'] {
+    fill: #fff;
+  }
+
+  /* ---------- secure payment strip ---------- */
+  .cz-trust {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 1rem 2rem;
+    padding: 1.125rem clamp(1.25rem, 0.75rem + 2vw, 2.25rem);
+    border-radius: 20px;
+    background: #fff;
+    color: var(--cz-ink);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.6) inset,
+      0 24px 48px -24px rgb(0 0 0 / 0.55);
+  }
+  .cz-trust__group {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .cz-trust__group + .cz-trust__group {
+    padding-left: 2rem;
+    border-left: 1px solid var(--cz-line, #dcd8d3);
+  }
+  .cz-trust__security {
+    justify-content: center;
+    gap: 1.5rem;
+  }
+  .cz-trust__text {
+    display: grid;
+    gap: 0.125rem;
+    line-height: 1.25;
+  }
+  .cz-trust__title {
+    font-family: var(--cz-font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cz-ink);
+  }
+  .cz-trust__subtitle {
+    font-size: 0.8125rem;
+    color: var(--cz-ink-muted);
+  }
+  .cz-trust img {
+    display: block;
+    width: auto;
+    max-width: none;
+  }
+  .cz-trust__iyzico {
+    height: 32px;
+  }
+  .cz-trust__etbis {
+    height: 52px;
+  }
+  .cz-trust__secure {
+    height: 30px;
+  }
+  .cz-trust__card:first-child {
+    height: 22px;
+  }
+  .cz-trust__card:last-child {
+    height: 34px;
+  }
+
+  @media (max-width: 1023px) {
+    .cz-trust {
+      grid-template-columns: 1fr auto;
+    }
+    .cz-trust__brand {
+      grid-column: 1 / -1;
+      justify-content: center;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--cz-line, #dcd8d3);
+    }
+    .cz-trust__security {
+      justify-content: flex-start;
+      padding-left: 0 !important;
+      border-left: 0 !important;
+    }
+  }
+  @media (max-width: 559px) {
+    .cz-trust {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      gap: 0.875rem;
+      padding-block: 1rem;
+    }
+    .cz-trust__group + .cz-trust__group {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .cz-trust__security {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .cz-trust__secure {
+      height: 22px;
+    }
+    .cz-trust__cards {
+      padding-top: 0.875rem;
+      border-top: 1px solid var(--cz-line, #dcd8d3);
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  /* ---------- main columns ---------- */
+  .cz-footer__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    gap: 2.5rem clamp(1.5rem, 1rem + 2vw, 3.5rem);
+    margin-top: clamp(2.75rem, 2rem + 2.5vw, 4.5rem);
+  }
+  .cz-footer__brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .cz-footer__tagline {
+    max-width: 22em;
+    font-family: var(--cz-font-display);
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--cz-footer-fg);
+  }
+  .cz-footer__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 0.25rem;
+  }
+  .cz-footer__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.125rem;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.22);
+    color: var(--cz-footer-fg);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      transform 0.2s;
+  }
+  .cz-footer__btn:hover {
+    background: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.4);
+  }
+  .cz-footer__btn--primary {
+    background: var(--cz-accent);
+    border-color: var(--cz-accent);
+    color: #fff;
+  }
+  .cz-footer__btn--primary:hover {
+    background: var(--cz-accent-strong);
+    border-color: var(--cz-accent-strong);
+  }
+  .cz-footer__btn svg {
+    transition: transform 0.2s;
+  }
+  .cz-footer__btn:hover svg {
+    transform: translateX(3px);
+  }
+  .cz-footer__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.125rem;
+    font-family: var(--cz-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cz-footer-muted);
+  }
+  .cz-footer__heading::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cz-accent);
+  }
+  .cz-footer-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .cz-footer-links a,
+  .cz-footer-links button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--cz-footer-fg);
+    font-size: 0.9375rem;
+    text-decoration: none;
+    text-underline-offset: 4px;
+  }
+  .cz-footer-links a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-decoration-color: var(--cz-accent-light);
+  }
+  .cz-footer__contact .cz-footer-links a,
+  .cz-footer__address {
+    gap: 0.75rem;
+    align-items: flex-start;
+    word-break: break-word;
+  }
+  .cz-footer__address {
+    display: flex;
+    font-size: 0.9375rem;
+    color: var(--cz-footer-fg);
+    white-space: pre-line;
+  }
+  .cz-footer__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin-top: -0.3rem;
+    border-radius: 10px;
+    background: rgb(255 255 255 / 0.07);
+    color: var(--cz-accent-light);
+  }
+  .cz-footer__social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cz-footer__social a {
+    display: inline-flex;
+    padding: 0.375rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--cz-footer-line);
+    color: var(--cz-footer-fg);
+    font-size: 0.8125rem;
+    text-decoration: none;
+  }
+  .cz-footer__social a:hover {
+    border-color: rgb(255 255 255 / 0.4);
+  }
+
+  /* ---------- bottom bar ---------- */
+  .cz-footer-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-top: clamp(2.5rem, 2rem + 2.5vw, 4rem);
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--cz-footer-line);
+    font-size: 0.8125rem;
+    color: var(--cz-footer-muted);
+  }
+  .cz-footer-bottom a,
+  .cz-footer-bottom button {
+    color: var(--cz-footer-muted);
+    font-size: 0.8125rem;
+    text-decoration: none;
+    text-underline-offset: 4px;
+  }
+  .cz-footer-bottom a:hover,
+  .cz-footer-bottom button:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+  .cz-footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cz-footer--compact {
+    padding-block: 1.75rem 1.25rem;
+  }
+  .cz-footer--compact .cz-footer-bottom {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+  }
+
+  @media (max-width: 1023px) {
+    .cz-footer__main {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .cz-footer__brand {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 639px) {
+    .cz-footer__main {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.25rem 1.25rem;
+    }
+    .cz-footer__contact {
+      grid-column: 1 / -1;
+    }
+    .cz-footer-bottom {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cz-footer__btn,
+    .cz-footer__btn svg {
+      transition: none;
+    }
+  }
+}

@@ -54,6 +54,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/yonetim/egitim', label: 'Eğitim yönetimi', group: 'Eğitim', show: can(me, 'lms.manage') || can(me, 'lms.teach') },
     { href: '/yonetim/egitim/sinav-sablonlari', label: 'Sınav şablonları', group: 'Eğitim', show: can(me, 'assessments.manage') || can(me, 'lms.manage') || can(me, 'lms.teach') },
     { href: '/yonetim/programlar', label: 'Programlar', group: 'Satış', show: can(me, 'catalog.read') },
+    { href: '/yonetim/fiyatlandirma', label: 'Fiyatlandırma', group: 'Satış', show: can(me, 'catalog.read') },
     { href: '/yonetim/kuponlar', label: 'Kuponlar', group: 'Satış', show: can(me, 'catalog.read') },
     { href: '/yonetim/siparisler', label: 'Siparişler', group: 'Satış', show: can(me, 'orders.read') },
     { href: '/yonetim/yarim-kalan-odemeler', label: 'Yarım kalan ödemeler', group: 'Satış', show: can(me, 'orders.read') },

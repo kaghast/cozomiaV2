@@ -103,6 +103,70 @@ export const priceUpsertSchema = z
   .refine((p) => !p.validFrom || !p.validTo || p.validTo > p.validFrom, { path: ['validTo'], message: 'Bitiş başlangıçtan sonra olmalı.' });
 export type PriceUpsertInput = z.output<typeof priceUpsertSchema>;
 
+/**
+ * Price plan (ADR-047): the normal price from a date, plus early-bird tiers "N days before that
+ * date". A tier applies from (date − N days) until the next, closer tier starts (or the normal
+ * date); the earliest tier also covers everything before it. Saving replaces the active prices
+ * of the same scope (programme / cohort); sold prices stay in orders.
+ */
+export const pricePlanSchema = z
+  .object({
+    cohortId: uuidSchema.optional().nullable(),
+    amount: liraToMinor,
+    /** When the normal price starts; required when there are tiers. */
+    regularFrom: optDate,
+    tiers: z
+      .array(z.object({ days: z.coerce.number().int('Gün tam sayı olmalı.').min(1, 'En az 1 gün.').max(730, 'En fazla 730 gün.'), amount: liraToMinor }))
+      .max(6, 'En fazla 6 erken kayıt kademesi.')
+      .default([]),
+  })
+  .superRefine((p, ctx) => {
+    if (p.tiers.length && !p.regularFrom) ctx.addIssue({ code: 'custom', path: ['regularFrom'], message: 'Erken kayıt kademeleri için normal fiyat tarihi gerekli.' });
+    const days = p.tiers.map((t) => t.days);
+    if (new Set(days).size !== days.length) ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'Her kademenin gün sayısı farklı olmalı.' });
+    p.tiers.forEach((t, i) => {
+      if (t.amount >= p.amount) ctx.addIssue({ code: 'custom', path: ['tiers', i, 'amount'], message: 'Erken kayıt fiyatı normal fiyattan düşük olmalı.' });
+    });
+  });
+export type PricePlanInput = z.output<typeof pricePlanSchema>;
+
+/** Special-day discount on normal prices (ADR-047), e.g. 23 Nisan. Empty programIds = every programme. */
+export const pricingRuleUpsertSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Ad en az 2 karakter.').max(120),
+    percent: z.coerce.number({ error: 'Geçerli bir oran girin.' }).int('Oran tam sayı olmalı.').min(1, 'En az %1.').max(90, 'En fazla %90.'),
+    startsAt: z.coerce.date({ error: 'Başlangıç tarihi gerekli.' }),
+    endsAt: z.coerce.date({ error: 'Bitiş tarihi gerekli.' }),
+    programIds: z.array(uuidSchema).max(200).default([]),
+    isActive: z.boolean().default(true),
+  })
+  .refine((r) => r.endsAt > r.startsAt, { path: ['endsAt'], message: 'Bitiş başlangıçtan sonra olmalı.' });
+export type PricingRuleUpsertInput = z.output<typeof pricingRuleUpsertSchema>;
+
+/**
+ * Builds the price rows of a plan. Tiers sorted from the earliest (most days) to the latest; each
+ * ends where the next begins, the last one at the normal date.
+ */
+export function planPriceRows(plan: { amount: number; regularFrom: Date | null; tiers: { days: number; amount: number }[] }) {
+  const DAY = 86_400_000;
+  const tiers = [...plan.tiers].sort((a, b) => b.days - a.days);
+  const start = plan.regularFrom;
+  const rows: { amountMinor: number; earlyDays: number | null; validFrom: Date | null; validTo: Date | null; label: string | null }[] = [];
+  tiers.forEach((t, i) => {
+    const next = tiers[i + 1];
+    rows.push({
+      amountMinor: t.amount,
+      earlyDays: t.days,
+      validFrom: i === 0 || !start ? null : new Date(start.getTime() - t.days * DAY),
+      validTo: start ? new Date(start.getTime() - (next ? next.days : 0) * DAY) : null,
+      label: `Erken kayıt (${t.days} gün kala)`,
+    });
+  });
+  // Without tiers the normal price applies right away (the date only anchors the tiers).
+  rows.push({ amountMinor: plan.amount, earlyDays: null, validFrom: tiers.length ? start : null, validTo: null, label: null });
+  return rows;
+}
+
 export const programListQuerySchema = pageQuerySchema.extend({
   status: z.enum(CATALOG_STATUSES).optional(),
   kind: z.enum(PROGRAM_KINDS).optional(),

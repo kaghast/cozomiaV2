@@ -12,7 +12,7 @@ import { Icon } from '@/components/site/icon';
 import { type BlockDto, type CollectionEntry, getCollection, getForm, getPosts, type MediaDto } from '@/lib/cms';
 import { getProgram } from '@/lib/commerce';
 import { DELIVERY_LABEL, formatTl, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
-import { AgendaBody, EnrollBody, ModulesBody } from './program-blocks';
+import { AgendaBody, ContentUpdatesBody, EnrollBody, GiftShowcaseSection, ModulesBody } from './program-blocks';
 
 /*
  * CMS page blocks rendered in the site design (`_html/`): numbered section heads, wash/dark
@@ -36,7 +36,7 @@ const NO_CHROME = new Set<BlockType>(['HERO', 'MARQUEE']);
 
 function backgroundOf(type: BlockType, data: Record<string, unknown>): Bg | null {
   if (NO_CHROME.has(type)) return null;
-  if (type === 'CTA') return data.tone === 'accent' ? 'red' : 'dark';
+  if (type === 'CTA' || type === 'GIFT_SHOWCASE') return type === 'CTA' && data.tone === 'accent' ? 'red' : 'dark';
   return (data.background as Bg | undefined) ?? 'plain';
 }
 
@@ -120,6 +120,14 @@ function BlockSwitch({ type, data, media, first, chrome, program }: { type: Bloc
       return (
         <Section data={data as BlockData<'MODULES'>} chrome={chrome}>
           <ModulesBody data={data as BlockData<'MODULES'>} />
+        </Section>
+      );
+    case 'GIFT_SHOWCASE':
+      return <GiftShowcaseSection data={data as BlockData<'GIFT_SHOWCASE'>} num={chrome.num} program={program} />;
+    case 'CONTENT_UPDATES':
+      return (
+        <Section data={data as BlockData<'CONTENT_UPDATES'>} chrome={chrome}>
+          <ContentUpdatesBody data={data as BlockData<'CONTENT_UPDATES'>} />
         </Section>
       );
     case 'ENROLL':

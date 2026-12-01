@@ -391,10 +391,10 @@ export function SubNav({ title, titleHref, links, cta, label = 'Eğitim menüsü
   );
 }
 
-/** Layout-level education subnav: shown on the programme index and on pages linked from the EDUCATION menu. */
+/** Layout-level education subnav: shown on pages linked from the EDUCATION menu (not on /egitimler itself). */
 export function EducationSubNav({ links }: { links: NavLink[] }) {
   const pathname = usePathname();
-  if (pathname.startsWith('/egitimler/')) return null; // programme pages render their own section subnav
+  if (pathname === '/egitimler' || pathname.startsWith('/egitimler/')) return null; // index has its own filters; programme pages their own subnav
   const onEducationPage = pathname === '/egitimler' || links.some((l) => !l.external && l.href.split('#')[0] === pathname && pathname !== '/');
   if (!onEducationPage || !links.length) return null;
   return <SubNav title="Eğitimler" titleHref="/egitimler" links={links} />;
@@ -408,8 +408,11 @@ export function SiteEffects() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const els = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)'));
     // Anything already on screen is shown immediately (no flash), the rest animates in.
+    // Read every position first, then write: interleaving reads and class changes forced one
+    // layout per element on long landing pages (Lighthouse “forced reflow”, Phase 6B).
     const vh = window.innerHeight;
-    for (const el of els) if (el.getBoundingClientRect().top < vh) el.classList.add('is-in');
+    const onScreen = els.filter((el) => el.getBoundingClientRect().top < vh);
+    for (const el of onScreen) el.classList.add('is-in');
     doc.classList.add('cz-js');
     let io: IntersectionObserver | null = null;
     if (!reduce && 'IntersectionObserver' in window) {

@@ -1169,6 +1169,10 @@ html:has(.cz-subnav) {
     height: 1px;
     background: linear-gradient(90deg, transparent, rgb(178 43 37 / 0.28) 30%, rgb(44 44 44 / 0.12) 70%, transparent);
   }
+  /* A tight-top section (e.g. the programme filters) continues the intro: no divider in between. */
+  .cz-hero:has(+ .cz-section--tight-top)::after {
+    content: none;
+  }
   @keyframes cz-hero-drift {
     from {
       transform: translate3d(0, 0, 0) scale(1);
@@ -1559,6 +1563,257 @@ html:has(.cz-subnav) {
     padding-top: 1.5rem;
   }
 
+  /* ---------- lifelong courses: gift showcase + content updates (ADR-047) ---------- */
+  .cz-gift {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--cz-paper);
+    background:
+      radial-gradient(60% 80% at 85% 10%, rgb(178 43 37 / 0.55), transparent 70%),
+      radial-gradient(40% 60% at 0% 100%, rgb(178 43 37 / 0.25), transparent 70%),
+      linear-gradient(160deg, #2b1917 0%, #1f1c1b 55%, #171514 100%);
+    background-color: #1f1c1b; /* solid fallback (contrast without gradients) */
+  }
+  .cz-gift .cz-lead,
+  .cz-gift .cz-muted {
+    color: #cfc9c3;
+  }
+  .cz-gift .cz-sec-head .cz-label {
+    color: #cfc9c3;
+  }
+  .cz-gift .cz-rule {
+    background: rgb(255 255 255 / 0.18);
+  }
+  /* Ribbon wrapped around the band, like a gift box. */
+  .cz-gift__ribbon {
+    position: absolute;
+    z-index: -1;
+    background: linear-gradient(90deg, rgb(178 43 37 / 0.0), rgb(214 69 60 / 0.55) 30%, rgb(178 43 37 / 0.7) 50%, rgb(214 69 60 / 0.55) 70%, rgb(178 43 37 / 0));
+    pointer-events: none;
+  }
+  .cz-gift__ribbon--v {
+    top: 0;
+    bottom: 0;
+    right: 18%;
+    width: 46px;
+  }
+  .cz-gift__ribbon--h {
+    left: 0;
+    right: 0;
+    top: 34%;
+    height: 46px;
+    background: linear-gradient(180deg, rgb(178 43 37 / 0), rgb(214 69 60 / 0.45) 30%, rgb(178 43 37 / 0.6) 50%, rgb(214 69 60 / 0.45) 70%, rgb(178 43 37 / 0));
+    opacity: 0.7;
+  }
+  .cz-gift h2 .cz-accent {
+    color: #ff8a80;
+  }
+  .cz-gift__card .cz-label.cz-accent {
+    color: var(--cz-accent);
+  }
+  .cz-gift__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    background: var(--cz-accent);
+    color: #fff;
+    font-family: var(--cz-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: 0 10px 30px -10px rgb(178 43 37 / 0.8);
+    --dot: #fff;
+  }
+  .cz-gift__tag svg {
+    stroke: currentColor;
+  }
+  .cz-gift__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+    margin-top: 2rem;
+  }
+  .cz-gift__was {
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+    color: #a8a19a;
+    text-decoration-color: var(--cz-accent);
+    text-decoration-thickness: 2px;
+  }
+  .cz-gift__free {
+    font-family: var(--cz-font-display);
+    font-size: clamp(3.25rem, 2.5rem + 3vw, 5rem);
+    font-weight: 600;
+    line-height: 1;
+    color: #fff;
+  }
+  .cz-gift__note {
+    font-family: var(--cz-font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #f0a39d;
+  }
+  .cz-gift__perks {
+    list-style: none;
+    margin: 2rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .cz-gift__perks li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .cz-gift__perks svg {
+    color: #f0a39d;
+  }
+  .cz-gift__card {
+    position: relative;
+    display: block;
+    padding: clamp(1.5rem, 1rem + 1.6vw, 2.25rem);
+    padding-right: clamp(5rem, 4rem + 3vw, 7rem);
+    border-radius: var(--cz-radius-card);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.98), rgb(255 255 255 / 0.92));
+    color: var(--cz-ink);
+    text-decoration: none;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.6),
+      0 30px 60px -30px rgb(0 0 0 / 0.7);
+    transition:
+      transform 0.25s var(--cz-ease, ease),
+      box-shadow 0.25s;
+  }
+  .cz-gift__card:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.8),
+      0 40px 70px -30px rgb(0 0 0 / 0.8);
+  }
+  .cz-gift .cz-gift__card .cz-muted {
+    color: var(--cz-ink-muted);
+  }
+  .cz-gift__bow {
+    position: absolute;
+    top: -14px;
+    right: 22px;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--cz-accent);
+    color: #fff;
+    box-shadow: 0 16px 30px -12px rgb(178 43 37 / 0.9);
+    transform: rotate(8deg);
+    --dot: #fff;
+  }
+  .cz-gift__meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, auto)) 1fr;
+    align-items: end;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--cz-line-soft, #ece8e3);
+  }
+  .cz-gift__go {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--cz-accent);
+  }
+  @media (max-width: 639px) {
+    .cz-gift__ribbon--v {
+      right: 8%;
+      width: 28px;
+    }
+    .cz-gift__meta {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cz-gift__go {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cz-gift__card {
+      transition: none;
+    }
+  }
+
+  .cz-update__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    background: var(--cz-accent-soft);
+    color: var(--cz-accent);
+    font-family: var(--cz-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .cz-update__track {
+    list-style: none;
+    margin: clamp(2.5rem, 2rem + 2vw, 4rem) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: relative;
+  }
+  .cz-update__track::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--cz-accent), var(--cz-line) 40%);
+  }
+  .cz-update__track li {
+    position: relative;
+    display: grid;
+    gap: 0.25rem;
+    padding: 2.25rem 1rem 0 0;
+  }
+  .cz-update__dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--cz-paper, #fff);
+    border: 2px solid var(--cz-line-strong, #c9c3bc);
+  }
+  .cz-update__track li.is-next .cz-update__dot {
+    border-color: var(--cz-accent);
+    background: var(--cz-accent);
+    box-shadow: 0 0 0 6px rgb(178 43 37 / 0.15);
+  }
+  .cz-update__track li.is-next .cz-label {
+    color: var(--cz-accent);
+  }
+  @media (max-width: 767px) {
+    .cz-update__track {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 1.5rem;
+    }
+    .cz-update__track::before {
+      display: none;
+    }
+  }
+
   /* ---------- FAQ ---------- */
   .cz-faq details {
     border-top: 1px solid var(--cz-line);
@@ -1672,40 +1927,6 @@ html:has(.cz-subnav) {
   }
 
   /* ---------- footer ---------- */
-  .cz-footer {
-    border-top: 1px solid var(--cz-line);
-    padding: clamp(3.5rem, 2.5rem + 3vw, 5rem) 0 2.5rem;
-  }
-  .cz-footer-links {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-  }
-  .cz-footer-links a,
-  .cz-footer-links button {
-    color: var(--cz-ink);
-    text-decoration: none;
-    font-size: 0.9375rem;
-  }
-  .cz-footer-links a:hover,
-  .cz-footer-links button:hover {
-    color: var(--cz-accent);
-  }
-  .cz-footer-bottom {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-top: clamp(3rem, 2rem + 3vw, 5rem);
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--cz-line-soft);
-    font-size: 0.8125rem;
-    color: var(--cz-ink-muted);
-  }
-
   /* ---------- reveal on scroll (enabled by <SiteEffects/> only when JS runs) ---------- */
   .cz-js [data-reveal] {
     opacity: 0;
@@ -1761,4 +1982,9 @@ html:has(.cz-subnav) {
   50% {
     transform: scale(1.045);
   }
+}
+
+/* Cookie banner is server-rendered; hide it before first paint when a choice already exists (consent-banner.tsx). */
+.cz-has-consent .cz-consent {
+  display: none;
 }

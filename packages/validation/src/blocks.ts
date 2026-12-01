@@ -208,6 +208,29 @@ export const BLOCK_SCHEMAS = {
       .regex(/^[a-z0-9-]{2,64}$/, 'Geçersiz form anahtarı.')
       .default('contact'),
   }),
+  /**
+   * Gift showcase (ADR-047): the programmes that give this one for free (e.g. a workshop that
+   * gives a lifelong course), with their live date and price, taken from the programme's gift links
+   * (Programlar → Hediye programlar).
+   */
+  GIFT_SHOWCASE: z.object({
+    ...section,
+    tag: optText(40),
+    heading: text(160, 'Başlık'),
+    text: optText(500),
+    /** Value of the gift shown struck through, e.g. "4.000 TL". */
+    value: optText(40),
+    perks: z.array(z.object({ text: text(120, 'Madde') })).max(6).default([]),
+  }),
+  /** Content refresh promise for lifelong courses (ADR-047): cadence, what gets updated. */
+  CONTENT_UPDATES: z.object({
+    ...section,
+    heading: text(160, 'Başlık'),
+    intro: optText(400),
+    /** Months between updates (3 = quarterly). */
+    everyMonths: z.enum(['1', '2', '3', '4', '6', '12']).default('3'),
+    items: z.array(z.object({ icon, title: text(80, 'Başlık'), text: optText(240) })).max(6).default([]),
+  }),
   CONTACT_FORM: z.object({
     ...section,
     heading: optText(160),
@@ -615,6 +638,46 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
       { name: 'formKey', label: 'Form', kind: 'select', options: [{ value: 'contact', label: 'Genel iletişim' }, { value: 'corporate-training', label: 'Kurumsal eğitim talebi' }] },
     ],
     defaults: { label: 'Tam program', items: [{ text: 'Canlı, uygulamalı dersler' }], showMeta: true, formHeading: 'Sorularınızı yanıtlayalım.', formKey: 'contact', anchor: 'kayit', eyebrow: 'Kayıt' },
+  },
+  {
+    type: 'GIFT_SHOWCASE',
+    label: 'Hediye vitrini',
+    description: 'Bu eğitimin ücretsiz hediye edildiği atölye ve programları tarih ve fiyatlarıyla öne çıkarır.',
+    fields: [
+      { name: 'tag', label: 'Rozet', kind: 'text', hint: 'ör. “Ücretsiz hediye”' },
+      { name: 'heading', label: 'Başlık', kind: 'text', required: true, hint: HEADING_HINT },
+      { name: 'text', label: 'Metin', kind: 'textarea' },
+      { name: 'value', label: 'Hediyenin değeri', kind: 'text', hint: 'Üstü çizili gösterilir, yanında “0 TL” yazar (ör. 4.000 TL). Boşsa gösterilmez.' },
+      { name: 'perks', label: 'Hediyeyle gelenler', kind: 'list', itemLabel: 'Madde', max: 6, fields: [{ name: 'text', label: 'Madde', kind: 'text', required: true }] },
+      sectionFields[0]!,
+      sectionFields[2]!,
+    ],
+    defaults: { tag: 'Ücretsiz hediye', heading: 'Bu eğitim *hediye.*', perks: [{ text: 'Ömür boyu erişim' }], eyebrow: 'Hediye', anchor: 'hediye' },
+  },
+  {
+    type: 'CONTENT_UPDATES',
+    label: 'Güncellenen içerik',
+    description: 'İçeriğin düzenli aralıklarla yenilendiğini anlatan bölüm; bir sonraki güncelleme tarihi otomatik hesaplanır.',
+    fields: [
+      heading,
+      { name: 'intro', label: 'Açıklama', kind: 'textarea' },
+      {
+        name: 'everyMonths',
+        label: 'Güncelleme sıklığı',
+        kind: 'select',
+        options: [
+          { value: '1', label: 'Her ay' },
+          { value: '2', label: '2 ayda bir' },
+          { value: '3', label: '3 ayda bir' },
+          { value: '4', label: '4 ayda bir' },
+          { value: '6', label: '6 ayda bir' },
+          { value: '12', label: 'Yılda bir' },
+        ],
+      },
+      { name: 'items', label: 'Neler güncellenir', kind: 'list', itemLabel: 'Madde', max: 6, fields: [iconField, { name: 'title', label: 'Başlık', kind: 'text', required: true }, { name: 'text', label: 'Metin', kind: 'textarea' }] },
+      ...sectionFields,
+    ],
+    defaults: { heading: 'İçerik *hiç eskimez.*', everyMonths: '3', items: [{ title: 'Yeni özellikler' }], eyebrow: 'Güncellemeler', anchor: 'guncellemeler' },
   },
   {
     type: 'FAQ',

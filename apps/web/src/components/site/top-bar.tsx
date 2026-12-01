@@ -5,7 +5,7 @@ export function TopBar({ text, email, phone }: { text: string; email: string; ph
   if (!text && !email && !phone) return null;
   const tel = phone.replace(/[^\d+]/g, '');
   return (
-    <div className="cz-topbar">
+    <aside className="cz-topbar" aria-label="Duyuru ve iletişim">
       <div className="cz-container">
         {text ? (
           <p className="cz-topbar-slogan">
@@ -34,6 +34,6 @@ export function TopBar({ text, email, phone }: { text: string; email: string; ph
           ) : null}
         </ul>
       </div>
-    </div>
+    </aside>
   );
 }

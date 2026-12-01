@@ -1,7 +1,7 @@
 import { ERROR_CODES } from '@cozomia/shared';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import sharp from 'sharp';
+import sharp, { type Metadata as SharpMetadata } from 'sharp';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { AppException } from '../../common/http/app-exception.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
@@ -105,7 +105,7 @@ export class MediaService {
       }
 
       const image = sharp(file.buffer, { limitInputPixels: MAX_PIXELS, failOn: 'error' });
-      let meta: sharp.Metadata;
+      let meta: SharpMetadata;
       try {
         meta = await image.metadata();
       } catch {

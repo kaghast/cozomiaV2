@@ -504,6 +504,29 @@ const UX_DETECTIVE: AcademySeed = {
   ],
 };
 
+/** Lifelong course sections (ADR-047). No price or value is invented: the cards read the live catalogue. */
+const FIGMA_GIFT_SHOWCASE = {
+  eyebrow: 'Hediye',
+  anchor: 'hediye',
+  tag: 'Ücretsiz hediye',
+  heading: 'Atölyeye katılın,|*Figma eğitimi hediye.*',
+  text: 'Kapsamlı Figma Eğitimi, aşağıdaki atölyelerden birine katılan herkese ücretsiz tanımlanır. Ayrıca ödeme yapmazsınız; atölye kaydınız tamamlandığında eğitim hesabınıza eklenir ve erişiminiz ömür boyu sürer.',
+  perks: [{ text: 'Ömür boyu erişim' }, { text: '8 modül, kendi hızınızda video dersler' }, { text: '3 ayda bir yenilenen içerik' }, { text: 'Atölye kaydıyla otomatik tanımlanır' }],
+};
+const FIGMA_CONTENT_UPDATES = {
+  eyebrow: 'Güncellemeler',
+  anchor: 'guncellemeler',
+  background: 'wash',
+  heading: 'İçerik *hiç eskimez.*',
+  intro: 'Figma her yıl yeni özelliklerle geliyor. Eğitimi 3 ayda bir gözden geçirip yeni özellikleri, değişen iş akışlarını ve güncel örnekleri ekliyoruz. Erişiminiz ömür boyu olduğu için her güncelleme sizin hesabınıza da gelir.',
+  everyMonths: '3',
+  items: [
+    { icon: 'ai', title: 'Yeni Figma özellikleri', text: 'Yayınlanan özellikler (değişkenler, Dev Mode, yapay zekâ araçları…) yeni derslerle eklenir.' },
+    { icon: 'layers', title: 'Güncellenen konular', text: 'Değişen arayüzler ve iş akışları için ilgili dersler yenilenir.' },
+    { icon: 'pen', title: 'Yeni uygulama dosyaları', text: 'Güncel ürün örnekleriyle yeni alıştırma dosyaları eklenir.' },
+  ],
+};
+
 const FIGMA: AcademySeed = {
   program: {
     slug: 'kapsamli-figma-egitimi',
@@ -588,18 +611,8 @@ const FIGMA: AcademySeed = {
         ],
       },
     },
-    {
-      type: 'CTA',
-      data: {
-        eyebrow: 'Atölye',
-        tag: 'Bu eğitim hediye',
-        heading: 'UX *dedektifliği.*',
-        text: 'UX Dedektifliği atölyesine katılanlara Kapsamlı Figma Eğitimi ömür boyu erişimle hediye. Best practice’ler üzerinden vaka analizleri yaptığımız 3 saatlik uygulamalı atölyeyi inceleyin.',
-        cta: { label: 'Atölyeyi incele', href: '/egitimler/ux-dedektifligi' },
-        secondaryCta: { label: 'Atölyeye katıl', href: '/egitimler/ux-dedektifligi#kayit' },
-        tone: 'default',
-      },
-    },
+    { type: 'GIFT_SHOWCASE', data: FIGMA_GIFT_SHOWCASE },
+    { type: 'CONTENT_UPDATES', data: FIGMA_CONTENT_UPDATES },
     {
       type: 'ENROLL',
       data: {
@@ -674,6 +687,40 @@ async function ensurePage(db: DbClient, s: AcademySeed): Promise<string> {
   return page.id;
 }
 
+interface Snapshot {
+  blocks: (Block & { isVisible?: boolean })[];
+  [k: string]: unknown;
+}
+
+/**
+ * ADR-047 upgrade of an already seeded Figma landing page: the "Bu eğitim hediye" CTA band becomes
+ * the gift showcase and a content-updates section goes before enrolment. Only touches a page whose
+ * live version still has the seeded band and no unpublished edits; publishes a new revision
+ * (revisions are append-only).
+ */
+export async function upgradeFigmaLanding(db: DbClient): Promise<boolean> {
+  const t = await db.pageTranslation.findFirst({ where: { locale: 'tr', slug: FIGMA.pageSlug, page: { deletedAt: null } } });
+  if (!t?.publishedRevisionId || t.hasUnpublishedChanges) return false;
+  const rev = await db.contentRevision.findUnique({ where: { id: t.publishedRevisionId } });
+  const snap = rev?.snapshot as unknown as Snapshot | undefined;
+  if (!snap || snap.blocks.some((b) => b.type === 'GIFT_SHOWCASE')) return false;
+  const at = snap.blocks.findIndex((b) => b.type === 'CTA' && b.data.tag === 'Bu eğitim hediye');
+  if (at < 0) return false;
+  const blocks = [...snap.blocks];
+  blocks.splice(at, 1, { type: 'GIFT_SHOWCASE', data: FIGMA_GIFT_SHOWCASE, isVisible: true });
+  const enroll = blocks.findIndex((b) => b.type === 'ENROLL');
+  if (!blocks.some((b) => b.type === 'CONTENT_UPDATES')) blocks.splice(enroll < 0 ? blocks.length : enroll, 0, { type: 'CONTENT_UPDATES', data: FIGMA_CONTENT_UPDATES, isVisible: true });
+  await db.$transaction(async (tx) => {
+    await tx.pageBlock.deleteMany({ where: { translationId: t.id } });
+    await tx.pageBlock.createMany({ data: blocks.map((b, position) => ({ translationId: t.id, type: b.type, data: b.data as never, position, isVisible: b.isVisible !== false })) });
+    const next = await tx.contentRevision.create({
+      data: { entityType: 'PAGE', translationId: t.id, locale: 'tr', kind: 'PUBLISH', snapshot: { ...snap, blocks } as never, note: 'Hediye vitrini ve içerik güncellemeleri bölümü (ADR-047)' },
+    });
+    await tx.pageTranslation.update({ where: { id: t.id }, data: { publishedRevisionId: next.id, publishedAt: new Date(), hasUnpublishedChanges: false } });
+  });
+  return true;
+}
+
 export async function seedAcademy(db: DbClient): Promise<void> {
   for (const s of [WORKSHOP, SOLO, UX_DETECTIVE, FIGMA]) {
     const exists = await db.program.findFirst({ where: { slug: s.program.slug }, select: { id: true } });
@@ -701,4 +748,5 @@ export async function seedAcademy(db: DbClient): Promise<void> {
       create: { programId: ux.id, giftProgramId: figma.id },
       update: {},
     });
+  await upgradeFigmaLanding(db);
 }

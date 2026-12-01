@@ -1249,6 +1249,8 @@ model Price {
   validFrom   DateTime? @map("valid_from") @db.Timestamptz(3)
   validTo     DateTime? @map("valid_to") @db.Timestamptz(3)
   isActive    Boolean   @default(true) @map("is_active")
+  /// Early-bird tier of a price plan: days before the normal price date (ADR-047). Null = normal price.
+  earlyDays   Int?      @map("early_days")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -1258,6 +1260,24 @@ model Price {
 
   @@index([productId, isActive])
   @@map("prices")
+}
+
+/// Special-day discount on normal prices, e.g. 23 Nisan (ADR-047). Not applied to early-bird tiers.
+model PricingRule {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String   @db.VarChar(120)
+  /// 1–90
+  percent    Int
+  startsAt   DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt     DateTime @map("ends_at") @db.Timestamptz(3)
+  /// Empty = every programme.
+  programIds String[] @default([]) @map("program_ids") @db.Uuid
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive, startsAt, endsAt])
+  @@map("pricing_rules")
 }
 
 enum CouponType {

@@ -10,7 +10,9 @@ import {
   invoiceUpdateSchema,
   orderListQuerySchema,
   pageQuerySchema,
+  pricePlanSchema,
   priceUpsertSchema,
+  pricingRuleUpsertSchema,
   programListQuerySchema,
   programUpsertSchema,
   recoveryActionSchema,
@@ -32,6 +34,7 @@ import { CartService } from './cart.service.js';
 import { CatalogService } from './catalog.service.js';
 import { CouponsService } from './coupons.service.js';
 import { OrdersService } from './orders.service.js';
+import { PricingRulesService } from './pricing-rules.service.js';
 import { FakePaymentProvider } from './payments/fake.provider.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './payments/provider.js';
@@ -41,7 +44,7 @@ import { RevenueService } from './revenue.service.js';
 export const CART_COOKIE = 'cz_cart';
 const idParam = zodPipe(uuidSchema);
 const slugParam = z.string().regex(/^[a-z0-9-]{1,200}$/);
-const kindQuery = z.object({ kind: z.enum(['PROGRAM', 'WORKSHOP', 'SHORT_COURSE', 'CORPORATE', 'INDIVIDUAL']).optional() });
+const kindQuery = z.object({ kind: z.enum(['PROGRAM', 'WORKSHOP', 'SHORT_COURSE', 'LIFELONG', 'CORPORATE', 'INDIVIDUAL']).optional() });
 const priceUpdateSchema = z.object({ isActive: z.boolean(), validTo: z.union([z.coerce.date(), z.null()]).optional() });
 
 function checkRange(from: Date, to: Date) {
@@ -256,6 +259,7 @@ export class CatalogAdminController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly coupons: CouponsService,
+    private readonly rules: PricingRulesService,
   ) {}
 
   @Get('programs')
@@ -317,6 +321,40 @@ export class CatalogAdminController {
   @ApiZodBody(priceUpsertSchema)
   async addPrice(@Param('id', idParam) id: string, @Body(zodPipe(priceUpsertSchema)) body: z.output<typeof priceUpsertSchema>, @CurrentUser() user: AuthUser) {
     return { data: await this.catalog.addPrice(id, body, user.id) };
+  }
+
+  @Put('programs/:id/price-plan')
+  @RequirePermissions('catalog.manage')
+  @ApiZodBody(pricePlanSchema)
+  async setPricePlan(@Param('id', idParam) id: string, @Body(zodPipe(pricePlanSchema)) body: z.output<typeof pricePlanSchema>, @CurrentUser() user: AuthUser) {
+    return { data: await this.catalog.setPricePlan(id, body, user.id) };
+  }
+
+  @Get('pricing-rules')
+  @RequirePermissions('catalog.read')
+  async pricingRules() {
+    return { data: await this.rules.list() };
+  }
+
+  @Post('pricing-rules')
+  @RequirePermissions('catalog.manage')
+  @ApiZodBody(pricingRuleUpsertSchema)
+  async createRule(@Body(zodPipe(pricingRuleUpsertSchema)) body: z.output<typeof pricingRuleUpsertSchema>, @CurrentUser() user: AuthUser) {
+    return { data: await this.rules.create(body, user.id) };
+  }
+
+  @Put('pricing-rules/:id')
+  @RequirePermissions('catalog.manage')
+  @ApiZodBody(pricingRuleUpsertSchema)
+  async updateRule(@Param('id', idParam) id: string, @Body(zodPipe(pricingRuleUpsertSchema)) body: z.output<typeof pricingRuleUpsertSchema>, @CurrentUser() user: AuthUser) {
+    return { data: await this.rules.update(id, body, user.id) };
+  }
+
+  @Delete('pricing-rules/:id')
+  @RequirePermissions('catalog.manage')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeRule(@Param('id', idParam) id: string, @CurrentUser() user: AuthUser) {
+    await this.rules.remove(id, user.id);
   }
 
   @Patch('prices/:id')

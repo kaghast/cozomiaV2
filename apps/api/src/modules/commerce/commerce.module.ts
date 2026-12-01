@@ -20,6 +20,7 @@ import {
 import { CouponsService } from './coupons.service.js';
 import { INVOICE_PROVIDER, ManualInvoiceProvider } from './invoice.provider.js';
 import { OrdersService } from './orders.service.js';
+import { PricingRulesService } from './pricing-rules.service.js';
 import { FakePaymentProvider } from './payments/fake.provider.js';
 import { IyzicoCheckoutFormProvider } from './payments/iyzico.provider.js';
 import { PaymentsService } from './payments/payments.service.js';
@@ -86,6 +87,7 @@ const providerFactory = {
 const services = [
   CatalogService,
   CouponsService,
+  PricingRulesService,
   CartService,
   OrdersService,
   PaymentsService,

@@ -1,78 +1,42 @@
-import { Button } from '@cozomia/ui';
-import { CalendarDays, GraduationCap, LayoutDashboard, Lock, Package, ShieldCheck, UserRound } from 'lucide-react';
-import Link from 'next/link';
+import '@/styles/site.css';
+import '@/styles/footer.css';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LogoutButton } from '@/components/logout-button';
-import { NotificationBell } from '@/components/notifications/notification-bell';
-import { Wordmark } from '@/components/wordmark';
+import { PortalSidebar } from '@/components/portal/portal-sidebar';
+import { CONSENT_PRECHECK_SCRIPT, ConsentBanner } from '@/components/site/consent-banner';
+import { SiteFooter } from '@/components/site/site-footer';
+import { SiteHeader } from '@/components/site/site-header';
 import { getMe } from '@/lib/api/server';
+import { getSiteChrome } from '@/lib/site-chrome';
 
+/** Learner portal: the site's primary navigation and footer, with the account menu in a left sidebar. */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/giris?next=/hesabim');
-  const t = await getTranslations('common');
+  const [t, { settings, navigation, education, nextProgram, cookiePolicy, privacyNotice }] = await Promise.all([getTranslations('common'), getSiteChrome()]);
+  const name = `${me.firstName} ${me.lastName}`.trim();
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
-          <Wordmark />
-          <nav aria-label="Hesap" className="flex items-center gap-1">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/hesabim" title="Hesabım">
-                <UserRound className="size-4" aria-hidden />
-                <span className="hidden lg:inline">Hesabım</span>
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/hesabim/egitimlerim" title="Eğitimlerim">
-                <GraduationCap className="size-4" aria-hidden />
-                <span className="hidden lg:inline">Eğitimlerim</span>
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/hesabim/takvim" title="Takvim">
-                <CalendarDays className="size-4" aria-hidden />
-                <span className="hidden lg:inline">Takvim</span>
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/hesabim/siparisler" title="Siparişlerim">
-                <Package className="size-4" aria-hidden />
-                <span className="hidden lg:inline">Siparişlerim</span>
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/hesabim/guvenlik" title="Güvenlik">
-                <ShieldCheck className="size-4" aria-hidden />
-                <span className="hidden lg:inline">Güvenlik</span>
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/hesabim/gizlilik" title="Gizlilik">
-                <Lock className="size-4" aria-hidden />
-                <span className="hidden lg:inline">Gizlilik</span>
-              </Link>
-            </Button>
-            {me.isStaff ? (
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/yonetim" title={t('admin')}>
-                  <LayoutDashboard className="size-4" aria-hidden />
-                  <span className="hidden lg:inline">{t('admin')}</span>
-                </Link>
-              </Button>
-            ) : null}
-            <NotificationBell />
-            <span className="hidden whitespace-nowrap text-sm text-muted xl:inline">
-              {me.firstName} {me.lastName}
-            </span>
-            <LogoutButton />
-          </nav>
-        </div>
-      </header>
-      <main id="main" className="mx-auto max-w-5xl px-6 py-10">
-        {children}
-      </main>
+    <div className="cz-site flex min-h-dvh flex-col">
+      <SiteHeader links={navigation.HEADER} ctas={navigation.HEADER_CTA ?? []} education={education} nextProgram={nextProgram} />
+      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 px-6 py-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:py-10">
+        <PortalSidebar name={name} adminLabel={me.isStaff ? t('admin') : null} />
+        <main id="main" className="min-w-0">
+          {children}
+          <div className="mt-10 border-t border-line pt-6 lg:hidden">
+            <LogoutButton variant="outline" />
+          </div>
+        </main>
+      </div>
+      <SiteFooter
+        settings={settings}
+        footerLinks={navigation.FOOTER}
+        education={education}
+        privacyNoticeHref={privacyNotice?.path ?? null}
+        cookiePolicyHref={cookiePolicy?.path ?? null}
+      />
+      <script dangerouslySetInnerHTML={{ __html: CONSENT_PRECHECK_SCRIPT }} />
+      <ConsentBanner cookiePolicyHref={cookiePolicy?.path ?? null} privacyNoticeHref={privacyNotice?.path ?? null} />
     </div>
   );
 }

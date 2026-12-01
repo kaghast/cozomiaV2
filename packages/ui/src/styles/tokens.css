@@ -10,7 +10,7 @@
   --cz-surface-sunken: #f1efec;
   --cz-ink: #2c2c2c;
   --cz-ink-muted: #5c5c5c;
-  --cz-ink-subtle: #8a8580;
+  --cz-ink-subtle: #716c67; /* 4.5:1+ on paper, surface and sunken (WCAG AA, Phase 6B) */
   --cz-line: #dcd8d3;
   --cz-line-soft: #e8e5e1;
   --cz-line-strong: #cfcac4;

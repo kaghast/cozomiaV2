@@ -15,13 +15,14 @@ One Coolify **Docker Compose** resource built from this repository: `docker-comp
 |---|---|---|---|---|---|
 | `postgres` | `postgres:17-alpine` | no | 5432 | `postgres-data` | `pg_isready` |
 | `redis` | `redis:8-alpine` (AOF, password, `noeviction`) | no | 6379 | `redis-data` | `redis-cli ping` |
+| `predeploy-backup` | `postgres:17-alpine` → `pg_dump` before migrations (one-shot) | no | — | `predeploy-backups` | excluded (`exclude_from_hc`) |
 | `migrate` | `api.Dockerfile` → `prisma migrate deploy` (one-shot) | no | — | — | excluded (`exclude_from_hc`) |
 | `api` | `infrastructure/docker/api.Dockerfile` | **yes** `https://api.<domain>` | 4000 | `media-data` (uploads, `STORAGE_DRIVER=local`) | `GET /api/v1/health/ready` |
 | `worker` | same image, `node dist/worker.js` | no | — | — | heartbeat file < 60 s old |
 | `web` | `infrastructure/docker/web.Dockerfile` (Next standalone) | **yes** `https://<domain>` | 3000 | — | `GET /api/health` |
 | `backup` | `infrastructure/docker/backup.Dockerfile` | no | — | — | last backup < 26 h |
 
-Start order: `postgres` healthy → `migrate` completes → `redis` healthy → `api`, `worker` → `web` (after `api` is healthy).
+Start order: `postgres` healthy → `predeploy-backup` completes → `migrate` completes → `redis` healthy → `api`, `worker` → `web` (after `api` is healthy).
 Services address each other by service name (`postgres:5432`, `redis:6379`, `http://api:4000`); **never `localhost`**.
 The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installation.
 
@@ -80,11 +81,15 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
 
 ## 4. Migrations
 
-- `migrate` runs on every deploy before `api`/`worker` start; a failed migration stops the deploy and the old containers keep running.
+- `predeploy-backup` dumps the live database first (§9); `migrate` runs only after that dump succeeded, before `api`/`worker` start. A failed dump or migration stops the deploy and the old containers keep running.
+- Only `prisma migrate deploy` runs on a server: never `migrate reset`, `migrate dev` or `db push`. The seed never runs automatically.
 - Write backward-compatible migrations (expand → deploy → contract) so the previous image can still run against the new schema during rollback.
 - Status from inside the api container: `cd /repo/packages/database && node node_modules/prisma/build/index.js migrate status`.
 
 ## 5. Operations
+
+Incident and maintenance procedures: [RUNBOOKS.md](RUNBOOKS.md).
+
 
 - **Logs:** structured JSON (pino) on stdout; Coolify shows them per service. Every response has `x-request-id`; errors include it as `requestId`.
 - **Graceful shutdown:** `tini` as PID 1; API drains requests on SIGTERM; worker waits for running jobs (`stop_grace_period: 40s`).
@@ -100,9 +105,9 @@ The `backup` service runs `pg_dump -Fc` daily at `BACKUP_HOUR` (Istanbul time), 
 1. Create a key pair **off the server**: `age-keygen -o cozomia-backup.key` → put the `age1…` public key in `BACKUP_AGE_RECIPIENT`; store the private key in the company password manager. Without it, backups cannot be restored.
 2. Use a bucket with a **different provider/region** than primary storage. Set `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_PROVIDER` (`Cloudflare`, `AWS`, `Other`…).
 3. Manual backup: execute `backup.sh once` in the `backup` container.
-4. Restore (staging first): in a container with `pg_restore`, `rclone`, `age` and PG* variables pointing at the target DB:
-   `AGE_IDENTITY_FILE=/path/key.txt infrastructure/scripts/restore.sh backup:<bucket>/daily/cozomia-<stamp>.dump.age`
-5. Drill: restore the latest backup to staging **quarterly** and record the date in DEVELOPMENT-STATUS.md.
+4. Restore (staging first): in the `backup` container (it has `pg_restore`, `rclone`, `age`, and `restore.sh` on the PATH), with PG* variables pointing at the target DB:
+   `AGE_IDENTITY_FILE=/tmp/key.txt restore.sh backup:<bucket>/daily/cozomia-<stamp>.dump.age` — full procedure in [RUNBOOKS.md R6](RUNBOOKS.md#r6-restore-from-backup).
+5. Drill: CI runs `restore-drill.sh` on every push (throwaway key, encrypted dump, restore into a fresh database, every table's row count compared). In addition, restore the real latest backup to staging **quarterly** and record the date in DEVELOPMENT-STATUS.md.
 
 Uploaded media on the `media-data` volume (local storage driver) is synced to `BACKUP_BUCKET/media` by the same job. With `STORAGE_DRIVER=s3`, enable versioning/replication on the bucket instead. Redis is not a system of record.
 
@@ -162,3 +167,40 @@ pnpm build                      # builds packages, api and web
 pnpm dev                        # api :4000 (Swagger at /api/docs), web :3000
 ```
 Tests: `TEST_DATABASE_URL=postgresql://cozomia:cozomia@127.0.0.1:54329/cozomia_test pnpm test`.
+
+## 9. Keeping server data across deploys and repository changes
+
+Data lives only in the named volumes `postgres-data`, `redis-data`, `media-data` (and `predeploy-backups`). Containers are rebuilt on every deploy and hold nothing. Coolify names the volumes `<resource-uuid>_<key>`. The data therefore survives as long as **the same Coolify resource** keeps the **same volume keys**.
+
+**Changing the Git repository** (e.g. `kaghast/cozomia` → `kaghast/cozomiaV2`), done on the existing resource:
+
+1. Coolify → the Cozomia resource → **Configuration → General / Source**. Change the repository (and the GitHub App access if it is private) and keep the branch `main`. Do **not** create a new resource and do **not** delete the old one: deleting a resource with “delete volumes” wipes the data.
+2. Keep every environment variable as it is. In particular, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` must match the initialized database, and `DATA_ENCRYPTION_KEY`, `HASH_PEPPER` and `JWT_SECRET` protect the stored data and sessions.
+3. **Redeploy.** In the logs, `predeploy-backup` prints “pre-deploy backup written”, then `migrate` applies only the new migrations.
+4. Check:
+   - `https://api.<domain>/api/v1/health/ready` returns ok
+   - log in to `/yonetim`
+   - existing users, orders and media are present
+
+**If a new resource was created anyway**, its volumes are empty. Stop it before it serves traffic, then do one of the following.
+
+- **Copy the old volumes into the new ones (server shell; both stacks stopped):**
+  ```
+  docker volume ls | grep -E 'postgres-data|media-data|redis-data'
+  docker run --rm -v <old-uuid>_postgres-data:/from -v <new-uuid>_postgres-data:/to alpine sh -c "cp -a /from/. /to/"
+  ```
+  Repeat for `media-data` and `redis-data`, then start the new resource.
+- **Or restore the last pre-deploy dump** into the new database (below).
+
+**Pre-deploy dumps:** `predeploy-latest.dump` and `predeploy-previous.dump` (pg_dump custom format; the time is in `predeploy-latest.txt`) are on the `predeploy-backups` volume. These dumps cover the database only; media is covered by the nightly backup (§6). To restore one:
+```
+docker run --rm --network <resource-network> -v <uuid>_predeploy-backups:/backups -e PGPASSWORD=<POSTGRES_PASSWORD> postgres:17-alpine \
+  pg_restore --clean --if-exists --no-owner -h postgres -U cozomia -d cozomia /backups/predeploy-latest.dump
+```
+Stop `api`, `worker` and `web` during a restore, and take a fresh dump first.
+
+**Never** do any of these on a server with data:
+- change the postgres major version (17)
+- rename a volume key
+- run `docker compose down -v`
+- delete a Coolify resource with its volumes

@@ -107,7 +107,36 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
 
-  # One-shot: applies pending migrations before api/worker start.
+  # One-shot, every deploy: a local pg_dump of the live database BEFORE migrations run, on its own
+  # volume. Keeps two generations (predeploy-latest.dump, predeploy-previous.dump). If the dump
+  # fails, the deploy stops before the schema is touched. Restore: docs/DEPLOYMENT.md §9.
+  predeploy-backup:
+    image: postgres:17-alpine
+    restart: 'no'
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-cozomia}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      PGDATABASE: ${POSTGRES_DB:-cozomia}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -eu
+        pg_dump --format=custom --no-owner --file=/backups/predeploy-new.part
+        if [ -f /backups/predeploy-latest.dump ]; then mv -f /backups/predeploy-latest.dump /backups/predeploy-previous.dump; fi
+        mv -f /backups/predeploy-new.part /backups/predeploy-latest.dump
+        date -u +%Y-%m-%dT%H:%M:%SZ > /backups/predeploy-latest.txt
+        echo "pre-deploy backup written: /backups/predeploy-latest.dump"
+    volumes:
+      - predeploy-backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    exclude_from_hc: true
+
+  # One-shot: applies pending migrations (additive; never resets data) before api/worker start.
   migrate:
     build:
       context: .
@@ -120,6 +149,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      predeploy-backup:
+        condition: service_completed_successfully
     healthcheck:
       disable: true
     exclude_from_hc: true
@@ -218,7 +249,12 @@ services:
       postgres:
         condition: service_healthy
 
+# Persistent data. NEVER rename these keys: Coolify stores them as `<resource-uuid>_<key>`, so a
+# renamed key (or a NEW Coolify resource) starts with empty volumes. To change the Git repository,
+# change it on the existing resource (docs/DEPLOYMENT.md §9). The postgres image major version (17)
+# must also stay: a new major version cannot read the existing data directory.
 volumes:
   postgres-data:
   redis-data:
   media-data:
+  predeploy-backups:

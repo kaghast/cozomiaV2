@@ -9,6 +9,16 @@ import { CONSENT_CHANGED_EVENT, clearAnalyticsIdentifiers } from './consent-even
 
 const COOKIE = 'cz_consent';
 export const OPEN_CONSENT_EVENT = 'cz:open-consent';
+/** Set on <html> before first paint when a consent cookie exists (see CONSENT_PRECHECK_SCRIPT). */
+const HAS_CONSENT_CLASS = 'cz-has-consent';
+
+/**
+ * Inline script rendered before the banner: hides the server-rendered banner for visitors who
+ * already chose, so it never flashes before hydration. The banner is in the initial HTML (not
+ * mounted after hydration) so first-time visitors see it at first paint — it is often the
+ * largest element on mobile and used to push LCP behind the JavaScript bundle (Phase 6B).
+ */
+export const CONSENT_PRECHECK_SCRIPT = `if(/(^|; )${COOKIE}=/.test(document.cookie))document.documentElement.classList.add('${HAS_CONSENT_CLASS}')`;
 
 interface Consent {
   v: string;
@@ -39,15 +49,19 @@ export function hasAnalyticsConsent(): boolean {
  * stored in a first-party cookie and recorded server-side as evidence (consent_records).
  */
 export function ConsentBanner({ cookiePolicyHref, privacyNoticeHref }: { cookiePolicyHref: string | null; privacyNoticeHref: string | null }) {
-  const [open, setOpen] = useState(false);
+  // Open on the server render; hidden by CSS until hydration when a consent cookie exists.
+  const [open, setOpen] = useState(true);
   const [details, setDetails] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
     const current = readConsent();
-    if (!current) setOpen(true);
+    if (current) setOpen(false);
+    // A cookie from an older policy version does not count: show the banner again.
+    else document.documentElement.classList.remove(HAS_CONSENT_CLASS);
     const reopen = () => {
+      document.documentElement.classList.remove(HAS_CONSENT_CLASS);
       const c = readConsent();
       setAnalytics(c?.a ?? false);
       setMarketing(c?.m ?? false);
@@ -75,7 +89,7 @@ export function ConsentBanner({ cookiePolicyHref, privacyNoticeHref }: { cookieP
 
   if (!open) return null;
   return (
-    <div role="dialog" aria-modal="false" aria-labelledby="consent-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-lg border border-line bg-surface p-5 shadow-md md:inset-x-6 md:bottom-6 md:p-6">
+    <div role="dialog" aria-modal="false" aria-labelledby="consent-title" className="cz-consent fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-lg border border-line bg-surface p-5 shadow-md md:inset-x-6 md:bottom-6 md:p-6">
       <h2 id="consent-title" className="font-semibold">
         Çerez tercihleri
       </h2>

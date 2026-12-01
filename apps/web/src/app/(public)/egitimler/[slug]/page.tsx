@@ -42,7 +42,7 @@ function liveTokens(p: PublicProgram) {
   const next = p.cohorts.find((c) => c.purchasable) ?? p.cohorts[0];
   const price = next?.price?.amountMinor ?? p.fromMinor;
   const values: Record<string, string> = {
-    baslangic: next?.startsAt ? formatDate(next.startsAt)! : 'Yakında',
+    baslangic: p.kind === 'LIFELONG' ? 'Hemen' : next?.startsAt ? formatDate(next.startsAt)! : 'Yakında',
     kontenjan: next ? (next.seatsLeft === null ? 'Sınırlı' : next.seatsLeft ? `${next.seatsLeft} kişi` : 'Doldu') : 'Sınırlı',
     fiyat: price !== null && price !== undefined ? formatTl(price) : 'Yakında',
     sure: p.durationMinutes ? (p.durationMinutes >= 60 ? `${Math.round(p.durationMinutes / 60)} saat` : `${p.durationMinutes} dk`) : 'Belirlenecek',
@@ -98,7 +98,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ slug: 
     p.durationMinutes ? { value: p.durationMinutes >= 60 ? String(Math.round(p.durationMinutes / 60)) : String(p.durationMinutes), unit: p.durationMinutes >= 60 ? 'saat' : 'dk', label: 'Süre' } : null,
     curriculum.length ? { value: String(curriculum.length), unit: '', label: 'Modül' } : null,
     live ? { value: String(live), unit: '', label: 'Canlı ders' } : null,
-    next?.startsAt ? { value: formatDate(next.startsAt)!, unit: '', label: 'Başlangıç', small: true } : null,
+    next?.startsAt && p.kind !== 'LIFELONG' ? { value: formatDate(next.startsAt)!, unit: '', label: 'Başlangıç', small: true } : null,
   ].filter(Boolean) as { value: string; unit: string; label: string; small?: boolean }[];
 
   return (

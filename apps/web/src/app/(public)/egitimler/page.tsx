@@ -1,5 +1,6 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
+import { BuyNowButton } from '@/components/commerce/add-to-cart';
 import { CmsImage } from '@/components/content/cms-image';
 import { Icon } from '@/components/site/icon';
 import { PageIntro } from '@/components/site/page-intro';
@@ -65,13 +66,23 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                       {p.summary ? <p className="cz-muted mt-3 line-clamp-3">{p.summary}</p> : null}
                     </div>
                     <div className="cz-meta">
-                      <div>
-                        <p className="cz-label cz-muted">Başlangıç</p>
-                        <p className="mt-1.5 font-semibold">{next?.startsAt ? formatDate(next.startsAt) : p.purchasable ? 'Hemen' : 'Yakında'}</p>
-                      </div>
+                      {p.kind === 'LIFELONG' ? (
+                        // Lifelong courses have no start: the price and a direct purchase instead (ADR-047).
+                        <div className="relative z-[2] flex items-center">
+                          <BuyNowButton program={p} />
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="cz-label cz-muted">Başlangıç</p>
+                          <p className="mt-1.5 font-semibold">{next?.startsAt ? formatDate(next.startsAt) : p.purchasable ? 'Hemen' : 'Yakında'}</p>
+                        </div>
+                      )}
                       <div>
                         <p className="cz-label cz-muted">Ücret</p>
-                        <p className="mt-1.5 font-semibold tabular-nums">{p.fromMinor !== null ? formatTl(p.fromMinor) : '—'}</p>
+                        <p className="mt-1.5 font-semibold tabular-nums">
+                          {p.fromMinor !== null ? formatTl(p.fromMinor) : '—'}
+                          {(next?.price ?? p.price)?.regularMinor ? <s className="ml-2 text-sm font-normal text-muted">{formatTl((next?.price ?? p.price)!.regularMinor!)}</s> : null}
+                        </p>
                       </div>
                     </div>
                   </li>

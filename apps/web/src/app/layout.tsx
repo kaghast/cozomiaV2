@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const messages = await getMessages();
   const t = await getTranslations('common');
   return (
-    <html lang="tr" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="tr" suppressHydrationWarning className={`${sans.variable} ${display.variable} ${mono.variable}`}>
       <body className="min-h-dvh">
         <a
           href="#main"

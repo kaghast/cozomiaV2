@@ -1,4 +1,4 @@
-import { type CohortUpsertInput, type PriceUpsertInput, type ProgramUpsertInput } from '@cozomia/validation';
+import { type CohortUpsertInput, planPriceRows, type PricePlanInput, type PriceUpsertInput, type ProgramUpsertInput } from '@cozomia/validation';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@cozomia/database';
 import { AppException } from '../../common/http/app-exception.js';
@@ -7,6 +7,7 @@ import { type MediaDto, MediaService } from '../cms/media.service.js';
 import { PagesService } from '../cms/pages.service.js';
 import { RevalidateService } from '../cms/revalidate.service.js';
 import { AuditService, pageMeta } from '../system/index.js';
+import { effectivePrice, type RuleRow } from './price-rules.js';
 
 type Tx = Prisma.TransactionClient | PrismaService;
 
@@ -30,11 +31,16 @@ export function cohortOpen(c: { status: string; enrollmentOpensAt: Date | null; 
   return c.status === 'OPEN' && (!c.enrollmentOpensAt || c.enrollmentOpensAt <= now) && (!c.enrollmentClosesAt || c.enrollmentClosesAt >= now);
 }
 
-/** Currently valid price: cohort-specific first, then the lowest (e.g. an early-bird price). */
-export function currentPrice<P extends { cohortId: string | null; amountMinor: number; isActive: boolean; validFrom: Date | null; validTo: Date | null }>(prices: P[], cohortId: string | null, now = new Date()): P | null {
-  const valid = prices.filter((p) => p.isActive && (!p.validFrom || p.validFrom <= now) && (!p.validTo || p.validTo > now) && (p.cohortId === null || p.cohortId === cohortId));
-  valid.sort((a, b) => Number(b.cohortId !== null) - Number(a.cohortId !== null) || a.amountMinor - b.amountMinor);
-  return valid[0] ?? null;
+export { currentPrice } from './price-rules.js';
+
+/** Special-day rules that are on or still ahead (ADR-047); effectivePrice picks the live one. */
+export function loadPricingRules(tx: Tx, now = new Date()) {
+  return tx.pricingRule.findMany({ where: { isActive: true, endsAt: { gt: now } } });
+}
+
+function priceDto(e: ReturnType<typeof effectivePrice>) {
+  const { row, amountMinor, regularMinor, label, validTo } = e!;
+  return { id: row.id, amountMinor, currency: row.currency, label, validTo, regularMinor, earlyBird: row.earlyDays !== null, specialDay: e!.ruleId !== null };
 }
 
 const programInclude = {
@@ -168,6 +174,27 @@ export class CatalogService {
     return price;
   }
 
+  /**
+   * Price plan (ADR-047): replaces the active prices of one scope (programme-wide or a cohort) with
+   * the normal price and its early-bird tiers. Old rows are deactivated, never changed (orders
+   * reference them).
+   */
+  async setPricePlan(programId: string, input: PricePlanInput, actorId: string) {
+    const p = await this.get(programId);
+    if (!p.product) throw AppException.conflict('Programın ürün kaydı yok.');
+    const productId = p.product.id;
+    const cohortId = input.cohortId ?? null;
+    if (cohortId && !p.cohorts.some((c) => c.id === cohortId)) throw AppException.badRequest('VALIDATION_FAILED', 'Dönem bu programa ait değil.');
+    const rows = planPriceRows({ amount: input.amount, regularFrom: input.regularFrom, tiers: input.tiers });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.price.updateMany({ where: { productId, cohortId, isActive: true }, data: { isActive: false } });
+      await tx.price.createMany({ data: rows.map((row) => ({ ...row, productId, cohortId })) });
+      await this.audit.record({ actorUserId: actorId, action: 'catalog.price.plan', entityType: 'program', entityId: programId, after: input }, tx);
+    });
+    await this.revalidate.trigger('catalog');
+    return this.get(programId);
+  }
+
   /** Prices are immutable once created (orders reference them); only activity and validity change. */
   async updatePrice(id: string, input: { isActive: boolean; validTo?: Date | null }, actorId: string) {
     const before = await this.prisma.price.findUnique({ where: { id } });
@@ -189,8 +216,9 @@ export class CatalogService {
     });
     const taken = await seatsTaken(this.prisma, rows.flatMap((r) => r.cohorts.map((c) => c.id)));
     const covers = await this.covers(rows);
+    const rules = await loadPricingRules(this.prisma);
     return rows.map((r) => {
-      const v = this.publicView(r, taken, covers);
+      const v = this.publicView(r, taken, covers, rules);
       const { description: _d, ...card } = v;
       return card;
     });
@@ -214,8 +242,22 @@ export class CatalogService {
       }));
     // Landing page (ADR-040): the linked CMS page's published blocks replace the built-in layout.
     const landing = p.landingPageId ? await this.pages.publicByPageId(p.landingPageId) : null;
+    // Programmes that give this one for free (ADR-041/047), for the gift showcase.
+    const givers = await this.prisma.program.findMany({
+      where: { status: 'PUBLISHED', deletedAt: null, gifts: { some: { giftProgramId: p.id } } },
+      orderBy: { publishedAt: 'asc' },
+      include: programInclude,
+      take: 4,
+    });
+    const all = [p, ...givers];
+    const [taken, covers, rules] = await Promise.all([seatsTaken(this.prisma, all.flatMap((x) => x.cohorts.map((c) => c.id))), this.covers(all), loadPricingRules(this.prisma)]);
+    const giftedBy = givers.map((g) => {
+      const { description: _d, gifts: _g, ...card } = this.publicView(g, taken, covers, rules);
+      return card;
+    });
     return {
-      ...this.publicView(p, await seatsTaken(this.prisma, p.cohorts.map((c) => c.id)), await this.covers([p])),
+      ...this.publicView(p, taken, covers, rules),
+      giftedBy,
       curriculum,
       landing: landing ? { blocks: landing.blocks, media: landing.media, updatedAt: landing.updatedAt } : null,
     };
@@ -259,15 +301,14 @@ export class CatalogService {
     };
   }
 
-  private publicView(p: Prisma.ProgramGetPayload<{ include: typeof programInclude }>, taken: Map<string, number>, covers: Record<string, MediaDto>) {
+  private publicView(p: Prisma.ProgramGetPayload<{ include: typeof programInclude }>, taken: Map<string, number>, covers: Record<string, MediaDto>, rules: RuleRow[]) {
     const now = new Date();
     const prices = p.product?.isActive && !p.product.deletedAt ? p.product.prices : [];
     const cohorts = p.cohorts
       .filter((c) => c.status !== 'CANCELLED' && (!c.endsAt || c.endsAt > now))
       .map((c) => {
-        const price = currentPrice(prices, c.id, now);
+        const price = effectivePrice(prices, c.id, rules, p.id, now);
         const seatsLeft = c.capacity === null ? null : Math.max(0, c.capacity - (taken.get(c.id) ?? 0));
-        const regular = prices.filter((x) => x.isActive && (x.cohortId === null || x.cohortId === c.id)).reduce((m, x) => Math.max(m, x.amountMinor), 0);
         return {
           id: c.id,
           name: c.name,
@@ -275,11 +316,11 @@ export class CatalogService {
           endsAt: c.endsAt,
           enrollmentClosesAt: c.enrollmentClosesAt,
           seatsLeft,
-          price: price ? { id: price.id, amountMinor: price.amountMinor, currency: price.currency, label: price.label, validTo: price.validTo, regularMinor: regular > price.amountMinor ? regular : null } : null,
+          price: price ? priceDto(price) : null,
           purchasable: Boolean(price) && cohortOpen(c, now) && seatsLeft !== 0,
         };
       });
-    const noCohortPrice = p.cohorts.length ? null : currentPrice(prices, null, now);
+    const noCohortPrice = p.cohorts.length ? null : effectivePrice(prices, null, rules, p.id, now);
     const fromMinor = Math.min(...[...cohorts.filter((c) => c.price).map((c) => c.price!.amountMinor), ...(noCohortPrice ? [noCohortPrice.amountMinor] : [])]);
     return {
       id: p.id,
@@ -296,7 +337,7 @@ export class CatalogService {
       cover: p.coverMediaId ? (covers[p.coverMediaId] ?? null) : null,
       productId: p.product && p.product.isActive && !p.product.deletedAt ? p.product.id : null,
       cohorts,
-      price: noCohortPrice ? { id: noCohortPrice.id, amountMinor: noCohortPrice.amountMinor, currency: noCohortPrice.currency, label: noCohortPrice.label } : null,
+      price: noCohortPrice ? priceDto(noCohortPrice) : null,
       fromMinor: Number.isFinite(fromMinor) ? fromMinor : null,
       purchasable: p.cohorts.length ? cohorts.some((c) => c.purchasable) : Boolean(noCohortPrice && p.product?.isActive),
       /** Published programmes given with this one (lifetime access). */

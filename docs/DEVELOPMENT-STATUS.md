@@ -1,6 +1,6 @@
 # Development Status
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Current stage
 
@@ -13,7 +13,12 @@ Last updated: 2026-11-29
 **Header & mega menus (ADR-038, 2026-11-29):** centred main navigation (Anasayfa, Hakkımızda, LABS, Eğitimler, İletişim), LABS and Eğitimler as CMS-managed mega menus, cart icon + “Giriş yap | Kayıt ol” group; placeholder LABS landing pages published until the real ones are designed. Hakkımızda appears in the menu once its page is published.
 **Menu revision (ADR-039, 2026-11-29):** Catamaran headings; content-sized mega panels with a soft slide-in; Eğitimler = soonest programme · three catalogue categories · corporate catalogue button; programme type “Ömür boyu eğitim” and `/egitimler?tur=` filter.
 **Programme landing pages (ADR-040, 2026-11-29):** programmes can use a CMS page as their landing page; new sections AGENDA, MODULES, ENROLL; the workshops “Yazılımcı Gibi Düşünmek” and “UX Dedektifliği”, “Yapay Zekâ Destekli Solo Developer” and the lifelong “Kapsamlı Figma Eğitimi” added from the design files (no price/cohort yet — enrolment opens when they are added). Home: marquee hidden, gradient hero.
-Next: Phase 6B (performance budget, WCAG audit, E2E/load tests, CSP nonces, backup drill, runbooks). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
+**Labs landing pages (ADR-043/044, 2026-11-30):** DoInteractive and BeyazTahta pages with demo / purchase request forms (request types, organisation field).
+**Phase 6B, first part (ADR-045, 2026-11-30):** dependency audit clean (nodemailer 10, sharp 0.35, overrides for `effect`/`uuid`) and enforced in CI; Playwright E2E suite (`apps/e2e`) with axe WCAG 2.2 AA scans of every public page on desktop and mobile, plus a contrast re-check without decorative layers; Lighthouse CI budget; encrypted backup → restore drill in CI; operations runbooks (docs/RUNBOOKS.md). Fixed on the way: cookie banner pushed mobile LCP to 5.2 s (now server-rendered, 0.8–1.1 s), layout thrashing in the reveal effect, Zod's eval probe reported as a CSP violation, subtle text colour below 4.5:1, top bar outside landmarks.
+**Footer + secure-payment strip (ADR-046, 2026-11-30):** iyzico / ETBİS / 3D Secure / Visa / Mastercard strip above every footer (site, sign-in pages, portal); redesigned dark footer.
+**UI touch-ups (2026-12-01):** `/egitimler` shows only the type filters (no education subnav, no divider above the filters); the learner portal now uses the site's primary navigation and footer (shared `getSiteChrome`), with its account menu in a left sidebar (a scrolling row on mobile); the certificate verification page uses the sign-in page's warm glass style.
+**Pricing (ADR-047, 2026-12-01):** price plans with early-bird tiers (N days before the normal price date); special-day discount rules under Yönetim → Fiyatlandırma; lifelong cards with “Satın al”; gift showcase and content-updates landing blocks.
+Next: Phase 6B remainder — load test on payments/collect/chat, authenticated (admin/portal) accessibility scans and a manual screen-reader pass, OWASP ASVS checklist, image scanning, CSP nonces (D5, see ADR-045). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval. Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
 ## Verified
@@ -21,6 +26,10 @@ Still not done: first deploy to a real Coolify server.
 | Check | Result |
 |---|---|
 | `build`, `typecheck`, `lint` (all packages) | ✅ |
+| Dependency audit (`pnpm audit`) | ✅ no known vulnerabilities (2026-11-30) |
+| E2E + accessibility (`apps/e2e`, local production build, Edge) | ✅ 59 passing — 12 public pages + programme pages render without console errors and have no axe WCAG 2.2 AA / best-practice violations (desktop and Pixel 7), contrast re-checked with gradients and pseudo-element layers off; skip link and keyboard mega menu; 404 page; empty cart; client validation on login, registration (landline refused) and the DoInteractive form; auth back button |
+| Lighthouse budget (mobile, 3 runs, Chrome) | ✅ `/`, `/egitimler`, `/dointeractive`, `/iletisim`, `/giris`: performance 0.92–0.99, accessibility 1.0, LCP 0.8–1.1 s, TBT 120–340 ms, CLS 0, no console errors or browser issues |
+| Backup restore drill | ⏳ script + CI step added; no `pg_dump`/Docker on this machine, so it runs first in CI |
 | Tests | ✅ 151 passing — API 134 (incl. gift-programme, landing-page and mega-menu tests; 13 Phase 6A tests: TOTP vectors, staff 2FA enrolment/login/replay/lockout/recovery/admin reset, KVKK export/erasure/on-behalf requests, retention sweep; 15 Phase 5B tests: WhatsApp scenario 15, invitations, web push, İYS; 9 live chat / notification tests, incl. 6 assessment/assignment/certificate tests + 4 scoring unit tests, 6 LMS scenario tests, 6 collections/media/redirect tests, 10 commerce scenarios + 6 pricing unit tests, 14 CRM/analytics, 3 realtime, 15 CMS), validation 17, shared 3 |
 | Phase 6A in the browser | ✅ (with `STAFF_MFA_REQUIRED=true` locally) staff without 2FA opening `/yonetim` is sent to Hesabım → Güvenlik → QR + manual key shown → first code turns it on, recovery codes shown once → admin works in the same session; sign out → login asks for the code, a wrong code is refused, the right one opens the admin; user page shows “2FA açık”; KVKK screen: request logged for a test contact by e-mail → 30-day deadline → anonymized (contact, chat and messages replaced in the database); Gizlilik page prepares a copy and the JSON downloads with the expected sections. Found and fixed: summary labels in English, “continue to admin” button lost after the page refresh, portal header wrapping with the new links. Afterwards the test 2FA was removed and the flag turned off again |
 | Phase 5B in the browser | ✅ signed inbound WhatsApp webhook → thread appears live in the inbox with the WhatsApp label → agent reply delivered by the fake adapter with live status; templates synced and listed with approval state; İYS sweep reported 2 consents; invitation rule created → consented visitor on `/egitimler` gets the invitation after the delay; agent invites a visitor from the live list → shown instantly with the agent's name → accepting opens a new chat starting with the invitation, assigned to that agent; notifications page shows the push card (blocked in the embedded browser) and the “Anlık” column. Found and fixed: delivery status arriving before the message, invitations blocked for visitors with a closed chat, re-invite button hidden after an answered invitation |
@@ -63,7 +72,7 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D2 | Module-boundary lint rule not enforced (now 5 API modules; CRM/analytics import each other only via exported services) | `eslint-plugin-boundaries` before Phase 3 |
 | D3 | Role/permission cache per process (30 s) | Redis pub/sub invalidation when api > 1 replica |
 | ~~D4~~ | ~~Public pages dynamic because of `/me` in header~~ | **closed in 1A** (client-side account menu) |
-| D5 | CSP without nonces (`'unsafe-inline'` scripts; origins pinned) | ADR-027, Phase 6 (PPR or dynamic rendering) |
+| D5 | CSP without nonces (`'unsafe-inline'` scripts; origins pinned) | kept for now — ADR-045 (nonces would make every page dynamic); revisit with Next's cache components / PPR |
 | D6 | E-mail templates in code | Phase 5 |
 | D7 | Turborepo fails on this Windows machine (broken global `pnpm.cmd` shim); `pnpm -r run …` works | machine-local |
 | D8 | API image keeps workspace layout | Phase 6 |

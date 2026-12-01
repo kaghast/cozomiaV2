@@ -219,3 +219,79 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
 - **Page:** `/beyaztahta` (CMS page) built from the owner's description of the digital whiteboard: hero, why a digital whiteboard (a good tool gets out of the way; visual thinking), making ideas visible (class/object diagrams, user journeys, game mechanics, project structure), where it is used (education, software, game design, design work), the design approach (“design the experience, not the technology”), a “why” band, the demo/purchase form and FAQ. No features, prices or numbers beyond the description were invented.
 - **Form:** new form definition `beyaztahta` (“BeyazTahta demo ve satın alma talebi”) with the same request types as DoInteractive (ADR-043); selectable in the CONTACT_FORM block.
 - **Seed:** `seedDoInteractive` became `seedLabsPages`, one list of Labs product pages (slug, form, blocks, SEO, menu description) sharing the same rule: replace the navigation-v2 placeholder only while it is still live. BeyazTahta's LABS menu line: “Çizerek anlatın, birlikte düşünün”.
+
+### ADR-045 Phase 6B quality gates: dependency audit, E2E + axe, Lighthouse budget, restore drill — ACCEPTED (2026-11-30)
+- **Dependencies:** `pnpm audit --audit-level high` runs in CI. Fixed now: nodemailer 7 → 10 (SMTP injection/DoS advisories), sharp 0.34 → 0.35, workspace overrides for `effect` (via Prisma config) and `uuid` (via exceljs).
+- **E2E:** new workspace package `apps/e2e` (Playwright). It runs against a production build of api + web with seeded content: public pages render without console errors, 404, empty cart, client-side validation, keyboard (skip link, mega menu + Escape), auth back button. Locally `E2E_BROWSER_CHANNEL=msedge` uses an installed browser; CI installs Chromium.
+- **Accessibility:** axe with WCAG 2.0/2.1/2.2 A+AA and best-practice rules on every public page, desktop and mobile; a failing rule fails the build. axe cannot measure contrast over gradients, pseudo-element washes or backdrop blur, so contrast is re-checked with those layers switched off (text measured against the solid surface beneath). Findings fixed: `--cz-ink-subtle` darkened to #716c67 (≥ 4.5:1 on paper, surface and sunken), top bar is a labelled `aside` landmark.
+- **Performance budget:** Lighthouse CI (mobile, 3 runs, median) on five key pages. Budgets: LCP ≤ 2.5 s, TBT ≤ 400 ms, CLS ≤ 0.1, performance ≥ 0.85, accessibility ≥ 0.95, best practices ≥ 0.9; no console errors or browser issues. SEO is asserted per audit because non-production builds disallow crawling by design. Fixes:
+  - **Cookie banner:** it was the largest element on mobile and was mounted only after hydration (LCP 5.2 s). It is now in the server HTML. A one-line inline script hides it before first paint when a consent cookie exists, and an outdated consent version still shows it after hydration.
+  - **Reveal effect:** the scroll-reveal setup reads positions before writing classes, so it no longer forces one layout per element.
+  - **Zod:** runs `jitless` in the browser. Its `new Function` probe was blocked by the CSP and logged as a violation on every page.
+- **Backup drill:** `restore-drill.sh` (in the backup image) takes a backup exactly like `backup.sh` with a throwaway age key. It restores the backup with `restore.sh` into a scratch database and compares every table's row count. CI runs it on the seeded E2E database. The quarterly restore of the real backup to staging stays a manual runbook step (RUNBOOKS R6).
+- **Runbooks:** `docs/RUNBOOKS.md` covers:
+  - deploy/rollback and the post-deploy smoke test
+  - outages, stale content, e-mail and payment problems
+  - restore, breach handling (KVKK 72-hour notification) and secret rotation, including which secrets must never be rotated
+  - disk full, 2FA lockout and KVKK deadlines
+  - the release quality gates
+- **CSP nonces (D5) stay deferred.** A nonce has to be unique per response, so every page would have to render per request. That would give up the static/ISR delivery the performance budget depends on. Hashes cannot cover Next's per-page inline RSC payload scripts. The CSP keeps pinned origins with `'unsafe-inline'` scripts and no eval. Revisit when Next's cache components/PPR can combine a static shell with per-request nonces.
+- **Still open in 6B:**
+  - load tests (payments, collect, chat)
+  - axe on authenticated admin/portal pages and a manual screen-reader pass
+  - OWASP ASVS checklist and container image scanning
+  - first production deploy verification
+
+### ADR-046 Footer redesign and secure-payment strip — ACCEPTED (2026-11-30 owner request)
+- **Secure-payment strip** (`PaymentTrustBar`): a white card as the first row of every footer with three parts:
+  - iyzico logo and “Güvenli ödeme / iyzico güvenli ödeme altyapısı”
+  - ETBİS and 3D Secure / SSL / Verified by Visa / Mastercard SecureCode
+  - Visa and Mastercard
+
+  It stays white because the partner logos are made for light backgrounds. Layout: three columns on desktop; the brand row goes on top below 1024 px; every group is stacked and centred below 560 px. Logos are served from `apps/web/public/logos` (own origin, `img-src 'self'` unchanged; lazy-loaded; descriptive alt texts). The ETBİS QR is shown without a link until the ETBİS verification URL is known.
+- **Footer** (`SiteFooter`, styles in `styles/footer.css`, independent of `site.css`):
+  - dark ink band with a soft brand-red glow and an almost invisible oversized logo along the bottom
+  - brand column with tagline and two shortcuts (“Eğitimleri keşfet”, “Bize ulaşın”)
+  - CMS columns: Kurumsal (FOOTER menu), Eğitimler (education menu, max 7) and İletişim, with icon tiles
+  - bottom bar with copyright, KVKK/cookie-policy links (only when published) and “Çerez tercihleri”
+
+  Columns collapse 4 → 3 → 2 with screen width. Muted text on the footer background is ≥ 7:1.
+
+  The footer uses a deeper tone (#1a1918) than the dark page sections, with a hairline, a fading brand-red line along the top edge and a soft upward shadow. A dark last section (the home page's “Birlikte başlayalım.” contact block) therefore stays visibly separate and does not read as part of the footer.
+- **Every page:** the public site gets the full footer. The sign-in pages and the learner portal get `CompactFooter` (strip + copyright + link home). The admin has no footer.
+- **Checks:**
+  - E2E: the strip and all five logos load on `/`, `/sepet` and `/giris`, desktop and mobile.
+  - axe: the footer is included in the WCAG scans of every public page.
+  - Lighthouse: an A/B run with and without the footer gave the same TBT, so the footer adds no main-thread cost.
+
+### ADR-047 Price plans, special-day pricing rules and lifelong course pages — ACCEPTED (2026-12-01 owner request)
+- **Price plan per programme / cohort** (Programlar → Fiyatlar → “Fiyat planı”):
+  - a normal price and the **normal price date**
+  - up to 6 **early-bird tiers**, each “N days before → price”, with ¼ ⅓ ½ ¾ shortcuts and a live sales timeline in the editor
+
+  A tier applies from (date − N days) until the next, closer tier starts. The earliest tier also covers every sale before it, and the normal price starts on the date (without tiers it applies at once). Example: 60 days before → X/4 and 30 days before → X/2 means X/4 until day −30, X/2 until the date, then X.
+
+  Saving deactivates the active prices of that scope and creates new rows (`prices.early_days` marks a tier; null = normal price). Prices stay immutable for orders.
+- **Pricing rules** (new page Yönetim → Satış → Fiyatlandırma, `pricing_rules`):
+  - special-day percentage discounts (1–90 %) with a start and an end, for every programme or selected ones
+  - presets for Yılbaşı, 8 Mart, 23 Nisan, 19 Mayıs, 30 Ağustos, 29 Ekim and 24 Kasım
+
+  Rules discount **normal prices only**; early-bird tiers are never discounted further. When several rules are live, the highest percentage wins. Coupons still apply on top in the cart.
+- **One price function** (`effectivePrice`, unit-tested) is used by both the catalogue and the cart, so the shown price, the cart line and the order snapshot always agree. The public price carries the label (“Erken kayıt (60 gün kala)”, “23 Nisan · %20 indirim”), the struck-through normal price and its end date.
+- **Lifelong courses:**
+  - listing cards show “Satın al” (adds to the cart and opens it) instead of a start date
+  - no start date on the course page facts or the price card
+- **New landing blocks:**
+  - `GIFT_SHOWCASE`: a dark, ribbon-wrapped band that stresses that the course is a **free gift** (“Ücretsiz hediye”, 0 TL, optional struck-through value). It shows one card per programme that gives it (live date and price, link to enrolment), from the new `giftedBy` list of the public programme endpoint.
+  - `CONTENT_UPDATES`: content refreshed every N months (default 3), the next four update months computed automatically, and what gets updated.
+
+  The seeded Figma landing page is upgraded once by `upgradeFigmaLanding`: its “Bu eğitim hediye” band becomes the gift showcase and a content-updates section goes before enrolment. The upgrade publishes a new revision and skips pages with editor changes.
+- **Known limit:** prices created before this change have no `early_days`, so a special-day rule treats them as normal prices even when they are labelled “Erken kayıt”. Saving a price plan for the programme replaces them.
+
+### ADR-048 Repository move and data-preserving deploys — ACCEPTED (2026-12-01 owner request)
+- **New repository:** the code moves to `github.com/kaghast/cozomiaV2`. The old `kaghast/cozomia` is no longer a remote of the working copy.
+- **Same Coolify resource:** the existing resource is pointed at the new repository instead of creating a new one. Its volumes (`<resource-uuid>_postgres-data`, `_media-data`, `_redis-data`) are kept.
+- **Volume keys and the postgres major version (17) are frozen,** and the compose file says so.
+- **Pre-deploy dump:** every deploy runs a `predeploy-backup` one-shot (`pg_dump`) before `migrate`. `migrate` depends on its success, so the schema is never changed without a fresh dump.
+- **Dump rotation:** two generations are kept (latest, previous), rotated by `mv`, so nothing is deleted by a script.
+- **Recovery:** procedures for a resource created by mistake (copy the volumes, or restore the dump) are in DEPLOYMENT.md §9.

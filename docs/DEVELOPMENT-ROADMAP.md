@@ -106,12 +106,17 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 - [x] Retention sweep (chats, CRM activities, notifications, content restore points, exports, auth leftovers)
 - [ ] Legal review handoff: retention periods, erasure scope, export contents (with the privacy policy)
 
-### Phase 6B
-- [ ] Performance budget (Lighthouse CI), query review, caching
-- [ ] Security review (OWASP ASVS checklist), dependency + image scanning, CSP nonces (D5)
-- [ ] WCAG 2.2 AA audit (axe + manual keyboard/screen reader)
-- [ ] Full E2E suite in CI, load test on payments/collect/chat
-- [ ] Backup restore drill, production deployment verification, runbooks
+### Phase 6B (first part ✅ 2026-11-30, ADR-045)
+- [x] Performance budget (Lighthouse CI) — LCP/TBT/CLS budgets, fixes for cookie-banner LCP and reveal reflow
+- [ ] Query review, caching
+- [x] Dependency scanning (audit in CI, vulnerable packages upgraded)
+- [ ] Security review (OWASP ASVS checklist), image scanning, CSP nonces (D5 — deferred, see ADR-045)
+- [x] WCAG 2.2 AA audit with axe on all public pages (desktop + mobile), keyboard checks
+- [ ] Authenticated pages (admin, portal) in the axe suite; manual screen-reader pass (NVDA/VoiceOver)
+- [x] E2E suite in CI (Playwright)
+- [ ] Load test on payments/collect/chat
+- [x] Backup restore drill (automated in CI), runbooks (docs/RUNBOOKS.md)
+- [ ] Production deployment verification (first Coolify deploy)
 
 ## Rough sizing
 

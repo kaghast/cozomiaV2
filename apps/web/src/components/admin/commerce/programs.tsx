@@ -8,7 +8,6 @@ import {
   PROGRAM_DELIVERIES,
   PROGRAM_KIND_LABELS,
   PROGRAM_KINDS,
-  priceUpsertSchema,
   programUpsertSchema,
 } from '@cozomia/validation';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, CardTitle, Checkbox, EmptyState, Field, Input, Label, Select, Spinner, Table, Td, Textarea, Th, type Tone } from '@cozomia/ui';
@@ -49,6 +48,7 @@ interface Price {
   validFrom: string | null;
   validTo: string | null;
   isActive: boolean;
+  earlyDays: number | null;
 }
 interface ProgramDto {
   id: string;
@@ -516,16 +516,24 @@ function PricesPanel({ program, canManage }: { program: ProgramDto; canManage: b
         <CardTitle>Fiyatlar</CardTitle>
         {canManage && !adding ? (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            Fiyat ekle
+            {prices.some((p) => p.isActive) ? 'Fiyat planını düzenle' : 'Fiyat planı oluştur'}
           </Button>
         ) : null}
       </CardHeader>
       {adding ? (
         <CardBody className="border-b border-line">
-          <PriceForm program={program} onDone={() => { setAdding(false); void refresh(); }} />
+          <PricePlanForm
+            program={program}
+            onDone={() => {
+              setAdding(false);
+              void refresh();
+            }}
+          />
         </CardBody>
       ) : null}
-      <CardBody className="text-sm text-muted">KDV dahil fiyatlar. Geçerli birden fazla fiyat varsa dönem fiyatı önce gelir, sonra en düşük fiyat uygulanır (ör. erken kayıt). Satılmış fiyatlar değiştirilmez; yenisini ekleyip eskisini pasifleştirin.</CardBody>
+      <CardBody className="text-sm text-muted">
+        KDV dahil fiyatlar. Plan kaydedilince aynı kapsamdaki etkin fiyatlar pasifleşir ve yenileri oluşur; satılmış fiyatlar siparişlerde aynen kalır. Özel gün indirimleri yalnızca normal fiyata uygulanır (Yönetim → <Link href="/yonetim/fiyatlandirma">Fiyatlandırma</Link>).
+      </CardBody>
       {toggle.error ? <Alert tone="danger">{errorMessage(toggle.error)}</Alert> : null}
       {prices.length ? (
         <Table>
@@ -543,9 +551,9 @@ function PricesPanel({ program, canManage }: { program: ProgramDto; canManage: b
             {prices.map((p) => (
               <tr key={p.id} className={p.isActive ? undefined : 'opacity-60'}>
                 <Td className="text-right font-medium tabular-nums">{formatTl(p.amountMinor)}</Td>
-                <Td>{p.label ?? '—'}</Td>
+                <Td>{p.earlyDays !== null ? <Badge tone="accent">{p.label ?? `${p.earlyDays} gün kala`}</Badge> : (p.label ?? 'Normal fiyat')}</Td>
                 <Td>{cohortName(p.cohortId)}</Td>
-                <Td className="text-sm text-muted">{p.validFrom || p.validTo ? `${fmt(p.validFrom)} – ${fmt(p.validTo)}` : 'Süresiz'}</Td>
+                <Td className="text-sm text-muted">{p.validFrom || p.validTo ? `${fmt(p.validFrom)} – ${fmt(p.validTo ? new Date(Date.parse(p.validTo) - 1).toISOString() : null)}` : 'Süresiz'}</Td>
                 <Td>{p.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Pasif</Badge>}</Td>
                 <Td className="text-right">
                   {canManage ? (
@@ -565,26 +573,113 @@ function PricesPanel({ program, canManage }: { program: ProgramDto; canManage: b
   );
 }
 
-function PriceForm({ program, onDone }: { program: ProgramDto; onDone: () => void }) {
-  const { form, formError, handle } = useApiForm(priceUpsertSchema, { defaultValues: { amount: undefined as never, cohortId: null, label: '', validFrom: '' as never, validTo: '' as never, isActive: true } });
-  const { errors, isSubmitting } = form.formState;
-  const toIso = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);
-  const onSubmit = handle(async (v) => {
-    await api(`/admin/programs/${program.id}/prices`, { method: 'POST', body: { ...v, amount: v.amount / 100, validFrom: toIso(v.validFrom), validTo: toIso(v.validTo) } });
-    onDone();
-  });
+const DAY = 86_400_000;
+const dateOnly = (iso: string | null) => (iso ? toLocal(iso).slice(0, 10) : '');
+/** "4.000,50" / "4000" / "4000.5" → 4000.5 */
+const parseTl = (v: string) => {
+  const t = String(v).replace(/\s/g, '');
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const tlInput = (minor: number) => String(minor / 100).replace('.', ',');
+const tl = (n: number) => formatTl(Math.round(n * 100));
+const FRACTIONS = [
+  ['¼', 0.25],
+  ['⅓', 1 / 3],
+  ['½', 0.5],
+  ['¾', 0.75],
+] as const;
+
+function scopeState(prices: Price[], cohortId: string | null, fallbackDate: string | null) {
+  const rows = prices.filter((p) => p.isActive && p.cohortId === cohortId);
+  const normal = rows.find((p) => p.earlyDays === null);
+  return {
+    amount: normal ? tlInput(normal.amountMinor) : '',
+    date: dateOnly(normal?.validFrom ?? fallbackDate),
+    tiers: rows
+      .filter((p) => p.earlyDays !== null)
+      .sort((a, b) => b.earlyDays! - a.earlyDays!)
+      .map((p) => ({ days: String(p.earlyDays), amount: tlInput(p.amountMinor) })),
+  };
+}
+
+/**
+ * Price plan (ADR-047): normal price + its date, and early-bird tiers "N days before". A tier
+ * applies from its day until the next tier (the earliest also before it); the normal price from
+ * the date. The editor shows the resulting sales timeline before saving.
+ */
+function PricePlanForm({ program, onDone }: { program: ProgramDto; onDone: () => void }) {
+  const prices = program.product?.prices ?? [];
+  const startOf = (id: string | null) => program.cohorts.find((c) => c.id === id)?.startsAt ?? program.cohorts[0]?.startsAt ?? null;
+  const [cohortId, setCohortId] = useState<string | null>(prices.find((p) => p.isActive)?.cohortId ?? null);
+  const initial = scopeState(prices, cohortId, startOf(cohortId));
+  const [amount, setAmount] = useState(initial.amount);
+  const [date, setDate] = useState(initial.date);
+  const [tiers, setTiers] = useState(initial.tiers);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const loadScope = (id: string | null) => {
+    const next = scopeState(prices, id, startOf(id));
+    setCohortId(id);
+    setAmount(next.amount);
+    setDate(next.date);
+    setTiers(next.tiers);
+  };
+
+  const normalTl = parseTl(amount);
+  const fraction = (f: number) => (normalTl ? String(Math.round(normalTl * f * 100) / 100).replace('.', ',') : '');
+  const setTier = (i: number, patch: Partial<{ days: string; amount: string }>) => setTiers((t) => t.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  // Sales timeline preview: earliest tier → … → normal price.
+  const base = date ? new Date(`${date}T00:00:00`) : null;
+  const sorted = tiers
+    .map((t) => ({ days: Number(t.days), amount: parseTl(t.amount) }))
+    .filter((t): t is { days: number; amount: number } => Number.isInteger(t.days) && t.days > 0 && t.amount !== null)
+    .sort((a, b) => b.days - a.days);
+  const dFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const timeline =
+    normalTl && (base || !sorted.length)
+      ? [
+          ...(base
+            ? sorted.map((t, i) => {
+                const next = sorted[i + 1];
+                const from = i === 0 ? null : new Date(base.getTime() - t.days * DAY);
+                const to = new Date(base.getTime() - (next ? next.days : 0) * DAY - 1);
+                return { when: `${from ? dFmt.format(from) : 'Şimdiden'} – ${dFmt.format(to)}`, what: `${tl(t.amount)} · ${t.days} gün kala`, pct: Math.round((1 - t.amount / normalTl) * 100) };
+              })
+            : []),
+          { when: sorted.length && base ? `${dFmt.format(base)} itibarıyla` : 'Hemen', what: `${tl(normalTl)} · normal fiyat`, pct: 0 },
+        ]
+      : [];
+
+  const save = async () => {
+    setError(null);
+    setSaving(true);
+    try {
+      await api(`/admin/programs/${program.id}/price-plan`, {
+        method: 'PUT',
+        body: {
+          cohortId,
+          amount: normalTl ?? 0,
+          regularFrom: base ? base.toISOString() : null,
+          tiers: tiers.map((t) => ({ days: Number(t.days), amount: parseTl(t.amount) ?? 0 })),
+        },
+      });
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4">
-      {formError ? <Alert tone="danger">{formError}</Alert> : null}
-      <div className="grid gap-4 md:grid-cols-5">
-        <Field id="pr-amount" label="Tutar (TL, KDV dahil)" error={errors.amount?.message}>
-          <Input inputMode="decimal" placeholder="2499,90" {...form.register('amount', { setValueAs: (v: string) => (v === '' ? undefined : Number(String(v).replace(/\./g, '').replace(',', '.'))) })} />
-        </Field>
-        <Field id="pr-label" label="Etiket" error={errors.label?.message}>
-          <Input placeholder="Erken kayıt" {...form.register('label')} />
-        </Field>
-        <Field id="pr-cohort" label="Dönem">
-          <Select {...form.register('cohortId', { setValueAs: (v) => v || null })}>
+    <div className="grid gap-5">
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Field id="pp-cohort" label="Kapsam">
+          <Select value={cohortId ?? ''} onChange={(e) => loadScope(e.target.value || null)}>
             <option value="">Tüm dönemler</option>
             {program.cohorts.map((c) => (
               <option key={c.id} value={c.id}>
@@ -593,22 +688,86 @@ function PriceForm({ program, onDone }: { program: ProgramDto; onDone: () => voi
             ))}
           </Select>
         </Field>
-        <Field id="pr-from" label="Başlangıç" error={errors.validFrom?.message}>
-          <Input type="datetime-local" {...form.register('validFrom')} />
+        <Field id="pp-amount" label="Normal fiyat (TL, KDV dahil)">
+          <Input inputMode="decimal" placeholder="4000" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field id="pr-to" label="Bitiş" error={errors.validTo?.message}>
-          <Input type="datetime-local" {...form.register('validTo')} />
+        <Field id="pp-date" label="Normal fiyat tarihi" hint={startOf(cohortId) ? `Dönem başlangıcı: ${fmt(startOf(cohortId))}` : 'Kademeler bu tarihe göre hesaplanır.'}>
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
+
+      <fieldset className="grid gap-3 rounded-md border border-line p-4">
+        <legend className="px-1 text-sm font-medium">Erken kayıt kademeleri</legend>
+        <p className="text-xs text-muted">
+          Normal fiyat tarihinden kaç gün önce hangi fiyatın geçerli olacağını girin. Örnek: 60 gün kala ¼, 30 gün kala ½ fiyat. En erken kademe, o günden önceki satışları da kapsar. Kademe fiyatlarına özel gün indirimi eklenmez.
+        </p>
+        {tiers.map((t, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-3">
+            <Field id={`pp-days-${i}`} label="Gün kala" className="w-28">
+              <Input inputMode="numeric" value={t.days} onChange={(e) => setTier(i, { days: e.target.value })} />
+            </Field>
+            <Field id={`pp-tier-${i}`} label="Fiyat (TL)" className="w-40">
+              <Input inputMode="decimal" value={t.amount} onChange={(e) => setTier(i, { amount: e.target.value })} />
+            </Field>
+            <div className="flex gap-1 pb-0.5" role="group" aria-label="Normal fiyatın oranı">
+              {FRACTIONS.map(([label, f]) => (
+                <Button key={label} type="button" size="sm" variant="outline" disabled={!normalTl} onClick={() => setTier(i, { amount: fraction(f) })} aria-label={`Normal fiyatın ${label} kadarı`}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <Button type="button" size="sm" variant="ghost" className="text-danger" onClick={() => setTiers((x) => x.filter((_, j) => j !== i))}>
+              Kaldır
+            </Button>
+          </div>
+        ))}
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={tiers.length >= 6}
+            onClick={() => {
+              const used = tiers.map((t) => Number(t.days));
+              const days = [60, 30, 90, 15, 120, 7].find((d) => !used.includes(d)) ?? 45;
+              setTiers((x) => [...x, { days: String(days), amount: fraction(days >= 60 ? 0.25 : 0.5) }]);
+            }}
+          >
+            Kademe ekle
+          </Button>
+        </div>
+      </fieldset>
+
+      {timeline.length ? (
+        <div className="rounded-md border border-line bg-sunken p-4">
+          <p className="mb-3 text-sm font-medium">Satış takvimi</p>
+          <ol className="grid gap-2">
+            {timeline.map((row) => (
+              <li key={row.when} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="text-muted">{row.when}</span>
+                <span className="font-medium tabular-nums">
+                  {row.what}
+                  {row.pct > 0 ? (
+                    <Badge tone="accent" className="ml-2">
+                      %{row.pct} indirim
+                    </Badge>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
       <div className="flex gap-2">
-        <Button type="submit" size="sm" loading={isSubmitting}>
-          Fiyat ekle
+        <Button type="button" size="sm" loading={saving} onClick={save}>
+          Planı kaydet
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
           Vazgeç
         </Button>
       </div>
-    </form>
+    </div>
   );
 }
 

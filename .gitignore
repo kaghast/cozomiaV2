@@ -11,3 +11,5 @@ coverage/
 .local/
 playwright-report/
 test-results/
+.lighthouseci/
+lhci-report/

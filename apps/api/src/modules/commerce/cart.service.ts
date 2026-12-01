@@ -4,7 +4,8 @@ import { type Coupon, Prisma } from '@cozomia/database';
 import { AppException } from '../../common/http/app-exception.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { randomToken, sha256 } from '../../common/security/crypto.js';
-import { cohortOpen, currentPrice, seatsTaken } from './catalog.service.js';
+import { cohortOpen, loadPricingRules, seatsTaken } from './catalog.service.js';
+import { effectivePrice } from './price-rules.js';
 import { CouponsService } from './coupons.service.js';
 import { type PricedCart, priceCart } from './pricing.js';
 
@@ -29,6 +30,9 @@ export interface EvaluatedLine {
   cohortName: string | null;
   startsAt: Date | null;
   unitMinor: number;
+  /** Normal price when a tier or special-day discount applies. */
+  regularMinor: number | null;
+  priceLabel: string | null;
   quantity: number;
   taxRateBp: number;
   /** Why the line cannot be bought now (null = fine). */
@@ -170,13 +174,16 @@ export class CartService {
   async evaluateItems(tx: Tx, items: CartItemRow[], userId: string | null, excludeOrderId?: string): Promise<EvaluatedLine[]> {
     const now = new Date();
     const taken = await seatsTaken(tx, items.flatMap((i) => (i.cohortId ? [i.cohortId] : [])), now, excludeOrderId);
+    const rules = items.length ? await loadPricingRules(tx, now) : [];
     const enrolled = userId
       ? await tx.enrollment.findMany({ where: { userId, status: { in: ['ACTIVE', 'COMPLETED'] }, programId: { in: items.flatMap((i) => (i.product.programId ? [i.product.programId] : [])) } }, select: { programId: true, cohortId: true } })
       : [];
     return items.map((i) => {
       const p = i.product;
       const program = p.program;
-      const price = currentPrice(p.prices, i.cohortId, now);
+      // Early-bird tier or normal price with the live special-day discount (ADR-047).
+      const effective = effectivePrice(p.prices, i.cohortId, rules, program?.id ?? null, now);
+      const price = effective?.row ?? null;
       let issue: string | null = null;
       if (!p.isActive || p.deletedAt || (program && (program.status !== 'PUBLISHED' || program.deletedAt))) issue = 'Bu ürün artık satışta değil.';
       else if (!price) issue = 'Bu ürün için geçerli bir fiyat yok.';
@@ -193,7 +200,9 @@ export class CartService {
         programSlug: program?.slug ?? null,
         cohortName: i.cohort?.name ?? null,
         startsAt: i.cohort?.startsAt ?? null,
-        unitMinor: price?.amountMinor ?? 0,
+        unitMinor: effective?.amountMinor ?? 0,
+        regularMinor: effective?.regularMinor ?? null,
+        priceLabel: effective?.label ?? null,
         quantity: i.quantity,
         taxRateBp: p.taxRateBp,
         issue,

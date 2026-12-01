@@ -7,8 +7,22 @@ export interface PublicCohort {
   endsAt: string | null;
   enrollmentClosesAt: string | null;
   seatsLeft: number | null;
-  price: { id: string; amountMinor: number; currency: string; label: string | null; validTo: string | null; regularMinor: number | null } | null;
+  price: PublicPrice | null;
   purchasable: boolean;
+}
+
+/** Live price (ADR-047): early-bird tier or normal price, with the special-day discount applied. */
+export interface PublicPrice {
+  id: string;
+  amountMinor: number;
+  currency: string;
+  label: string | null;
+  /** When this price ends (tier end or special-day end). */
+  validTo: string | null;
+  /** Normal price, shown struck through when something is discounted. */
+  regularMinor: number | null;
+  earlyBird?: boolean;
+  specialDay?: boolean;
 }
 
 export interface PublicProgram {
@@ -26,11 +40,13 @@ export interface PublicProgram {
   cover: MediaDto | null;
   productId: string | null;
   cohorts: PublicCohort[];
-  price: { id: string; amountMinor: number; currency: string; label: string | null } | null;
+  price: PublicPrice | null;
   fromMinor: number | null;
   purchasable: boolean;
   /** Programmes given with this one, lifetime access (ADR-041). */
   gifts?: { title: string; slug: string }[];
+  /** Detail endpoint only: published programmes that give this one for free (gift showcase). */
+  giftedBy?: Omit<PublicProgram, 'gifts' | 'giftedBy' | 'landing' | 'curriculum' | 'description'>[];
   /** Detail endpoint only: the linked CMS landing page's published blocks (ADR-040). */
   landing?: { blocks: { type: string; data: unknown; isVisible?: boolean }[]; media: Record<string, MediaDto> } | null;
   /** Detail endpoint only: published lesson outline. */

@@ -57,13 +57,16 @@ export function AddToCart({ program }: { program: PublicProgram }) {
       {price ? (
         <p className="cz-price">
           <span className="cz-num">{formatTl(price.amountMinor)}</span>
-          {'regularMinor' in price && typeof price.regularMinor === 'number' ? <s className="text-muted tabular-nums">{formatTl(price.regularMinor)}</s> : null}
+          {typeof price.regularMinor === 'number' ? <s className="text-muted tabular-nums">{formatTl(price.regularMinor)}</s> : null}
           {price.label ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs">{price.label}</span> : null}
         </p>
       ) : (
         <p className="text-muted">Fiyat bilgisi yakında.</p>
       )}
-      <p className="-mt-3 text-xs text-muted">KDV dahil.</p>
+      <p className="-mt-3 text-xs text-muted">
+        KDV dahil.
+        {price?.validTo && price.regularMinor ? ` Bu fiyat ${formatDate(new Date(Date.parse(price.validTo) - 1).toISOString())} sonuna kadar geçerli.` : ''}
+      </p>
       {program.gifts?.length ? (
         <p className="-mt-1 flex items-start gap-2 rounded-[12px] bg-accent-soft/60 px-3 py-2 text-sm">
           <Gift className="mt-0.5 size-4 flex-none text-accent" aria-hidden />
@@ -87,5 +90,47 @@ export function AddToCart({ program }: { program: PublicProgram }) {
         {busy ? 'Ekleniyor…' : canBuy ? 'Sepete ekle' : 'Şu anda kayıt alınmıyor'}
       </button>
     </div>
+  );
+}
+
+/**
+ * One-click purchase for listing cards (lifelong courses, ADR-047): adds the first purchasable
+ * option to the cart and opens it. Falls back to the programme page when it cannot be bought.
+ */
+export function BuyNowButton({ program, className = 'cz-btn cz-btn--red cz-btn--sm' }: { program: PublicProgram; className?: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cohort = program.cohorts.find((c) => c.purchasable) ?? null;
+  const canBuy = Boolean(program.productId) && program.purchasable;
+  if (!canBuy)
+    return (
+      <Link href={`/egitimler/${program.slug}`} className="cz-btn cz-btn--ghost cz-btn--sm" aria-label={`${program.title}: incele`}>
+        İncele
+      </Link>
+    );
+  const buy = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/cart/items', { method: 'POST', body: { productId: program.productId, cohortId: cohort?.id ?? null, quantity: 1 } });
+      window.dispatchEvent(new Event(CART_CHANGED_EVENT));
+      router.push('/sepet');
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="grid justify-items-start gap-1.5">
+      <button type="button" className={className} onClick={buy} disabled={busy} aria-busy={busy} aria-label={`${program.title}: satın al`} data-track="cta" data-track-label="Satın al">
+        {busy ? 'Ekleniyor…' : 'Satın al'}
+      </button>
+      {error ? (
+        <span role="alert" className="text-xs text-danger">
+          {error}
+        </span>
+      ) : null}
+    </span>
   );
 }

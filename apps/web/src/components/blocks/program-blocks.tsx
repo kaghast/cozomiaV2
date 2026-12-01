@@ -7,7 +7,7 @@ import { Accent } from '@/components/site/accent';
 import { Icon } from '@/components/site/icon';
 import { getForm } from '@/lib/cms';
 import { getProgram } from '@/lib/commerce';
-import { formatDate, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
+import { formatDate, formatTl, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
 
 /*
  * Programme landing-page sections (ADR-040), from the design files
@@ -128,7 +128,7 @@ export async function EnrollBody({ data, program }: { data: BlockData<'ENROLL'>;
               ))}
             </ul>
           ) : null}
-          {data.showMeta && p ? (
+          {data.showMeta && p && p.kind !== 'LIFELONG' ? (
             <div className="cz-meta">
               <div>
                 <p className="cz-label cz-muted">Başlangıç</p>
@@ -176,5 +176,167 @@ export async function EnrollBody({ data, program }: { data: BlockData<'ENROLL'>;
         )}
       </div>
     </div>
+  );
+}
+
+/* ───────────── lifelong courses (ADR-047) ───────────── */
+
+const MONTHS = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
+
+/**
+ * Gift showcase: the programmes that give this course for free, on a dark, ribbon-wrapped band
+ * with the gift's value struck through next to "0 TL", the perks and one card per giving
+ * programme (date, price, enrolment link).
+ */
+export function GiftShowcaseSection({ data, num, program }: { data: BlockData<'GIFT_SHOWCASE'>; num: string | null; program?: PublicProgram | null }) {
+  const givers = program?.giftedBy ?? [];
+  return (
+    <section id={data.anchor} className="cz-section cz-gift" aria-labelledby="cz-gift-title">
+      <div className="cz-gift__ribbon cz-gift__ribbon--v" aria-hidden="true" />
+      <div className="cz-gift__ribbon cz-gift__ribbon--h" aria-hidden="true" />
+      <div className="cz-container relative">
+        {num && data.eyebrow ? (
+          <div className="cz-sec-head">
+            <span className="cz-label">{num}</span>
+            <span className="cz-label">{data.eyebrow}</span>
+            <span className="cz-rule" />
+          </div>
+        ) : null}
+        <div className="cz-grid cz-grid--loose items-center">
+          <div className="lg:col-span-6">
+            <p className="cz-gift__tag" data-reveal>
+              <Icon name="gift" size="sm" /> {data.tag || 'Ücretsiz hediye'}
+            </p>
+            <h2 id="cz-gift-title" className="cz-h2 mt-6" data-reveal style={delay(1)}>
+              <Accent text={data.heading} />
+            </h2>
+            {data.text ? (
+              <p className="cz-lead mt-6" data-reveal style={delay(2)}>
+                {data.text}
+              </p>
+            ) : null}
+            <div className="cz-gift__value" data-reveal style={delay(3)}>
+              {data.value ? (
+                <s aria-label={`Normal değeri ${data.value}`} className="cz-gift__was">
+                  {data.value}
+                </s>
+              ) : null}
+              <span className="cz-gift__free">0 TL</span>
+              <span className="cz-gift__note">Ücretsiz · ömür boyu erişim</span>
+            </div>
+            {data.perks.length ? (
+              <ul className="cz-gift__perks" data-reveal style={delay(4)}>
+                {data.perks.map((perk, i) => (
+                  <li key={i}>
+                    <Icon name="tick" size="sm" />
+                    {perk.text}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <div className="grid gap-[var(--cz-gap)] lg:col-span-6">
+            {givers.length ? (
+              givers.map((g, i) => {
+                const next = g.cohorts.find((c) => c.purchasable) ?? g.cohorts[0];
+                const price = next?.price?.amountMinor ?? g.fromMinor;
+                return (
+                  <Link key={g.slug} href={`/egitimler/${g.slug}#kayit`} className="cz-gift__card" data-reveal style={delay(i + 1)}>
+                    <span className="cz-gift__bow" aria-hidden="true">
+                      <Icon name="gift" />
+                    </span>
+                    <span className="cz-label cz-accent">
+                      {KIND_LABEL[g.kind]} ile birlikte hediye
+                    </span>
+                    <span className="cz-h4 mt-2 block">{g.title}</span>
+                    {g.summary ? <span className="cz-muted mt-2 line-clamp-2 block text-sm">{g.summary}</span> : null}
+                    <span className="cz-gift__meta">
+                      <span>
+                        <span className="cz-label cz-muted block">Başlangıç</span>
+                        <span className="mt-1 block font-semibold">{next?.startsAt ? formatDate(next.startsAt) : 'Yakında'}</span>
+                      </span>
+                      <span>
+                        <span className="cz-label cz-muted block">Katılım</span>
+                        <span className="mt-1 block font-semibold tabular-nums">{price !== null && price !== undefined ? formatTl(price) : 'Yakında'}</span>
+                      </span>
+                      <span className="cz-gift__go">
+                        Katıl, hediyeyi al <Icon name="arrow" size="xs" />
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })
+            ) : (
+              <p className="cz-muted">Bu eğitimi hediye eden program yakında duyurulacak.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** First day of the next update month (updates on months 1, 1+n, 1+2n…), then the following ones. */
+function upcomingUpdates(everyMonths: number, count: number, now = new Date()) {
+  const out: Date[] = [];
+  let y = now.getFullYear();
+  let m = now.getMonth() + 1;
+  while (out.length < count) {
+    if ((m - 1) % everyMonths === 0) {
+      const d = new Date(y, m - 1, 1);
+      if (d > now) out.push(d);
+    }
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+/** "Content never gets old": refresh cadence, the next update dates and what changes. */
+export function ContentUpdatesBody({ data }: { data: BlockData<'CONTENT_UPDATES'> }) {
+  const every = Number(data.everyMonths);
+  const dates = upcomingUpdates(every, 4);
+  const cadence = every === 1 ? 'Her ay' : every === 12 ? 'Yılda bir' : `${every} ayda bir`;
+  return (
+    <>
+      <div className="cz-grid cz-grid--loose items-end">
+        <div className="lg:col-span-7">
+          <p className="cz-update__badge" data-reveal>
+            <Icon name="clock" size="sm" /> {cadence} güncellenir
+          </p>
+          <h2 className="cz-h2 mt-6" data-reveal style={delay(1)}>
+            <Accent text={data.heading} />
+          </h2>
+        </div>
+        {data.intro ? (
+          <p className="cz-lead lg:col-span-5" data-reveal style={delay(2)}>
+            {data.intro}
+          </p>
+        ) : null}
+      </div>
+      <ol className="cz-update__track" aria-label="Sıradaki güncellemeler">
+        {dates.map((d, i) => (
+          <li key={d.toISOString()} className={i === 0 ? 'is-next' : undefined} data-reveal style={delay(i, 0.06)}>
+            <span className="cz-update__dot" aria-hidden="true" />
+            <span className="cz-label cz-muted">{i === 0 ? 'Sıradaki güncelleme' : `${i + 1}. güncelleme`}</span>
+            <span className="mt-1.5 font-semibold capitalize">{MONTHS.format(d)}</span>
+          </li>
+        ))}
+      </ol>
+      {data.items.length ? (
+        <ul className="cz-grid mt-[clamp(2.5rem,2rem+2vw,4rem)]" role="list">
+          {data.items.map((it, i) => (
+            <li key={i} className="cz-card md:col-span-6 lg:col-span-4" data-reveal style={delay(i)}>
+              {it.icon ? <Icon name={it.icon} size="lg" /> : null}
+              <h3 className="cz-h4 mt-5">{it.title}</h3>
+              {it.text ? <p className="cz-muted mt-3">{it.text}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }
