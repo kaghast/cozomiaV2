@@ -10,6 +10,8 @@ export const COOKIES = {
   access: 'cz_at',
   refresh: 'cz_rt',
   csrf: 'cz_csrf',
+  /** Short-lived state of a "Sign in with Google" round trip (API host only). */
+  oauth: 'cz_oauth',
 } as const;
 
 export const CSRF_HEADER = 'x-csrf-token';

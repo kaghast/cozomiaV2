@@ -149,6 +149,17 @@ Requires İYS brand registration and API credentials (D-14, legal R-05). Set `IY
 
 Generate keys once (`pnpm --filter @cozomia/api vapid`) and set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (optionally `VAPID_SUBJECT`). Rotating the keys invalidates all browser subscriptions; users re-enable push on *Hesabım → Bildirimler*.
 
+## 7d-2. Sign in with Google (ADR-053)
+
+The "Google ile giriş yap / kayıt ol" buttons appear only when the API has both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → create (or pick) a project → **APIs & Services → OAuth consent screen**: user type *External*, app name *Cozomia*, support e-mail, logo, the domain `cozomia.com`, links to the privacy notice (`https://cozomia.com/kvkk-aydinlatma-metni`). Scopes: `openid`, `email`, `profile` only (no verification review needed). **Publish** the app (while it is in *Testing*, only listed test users can sign in).
+2. **Credentials → Create credentials → OAuth client ID** → *Web application*.
+   - Authorized JavaScript origins: `https://cozomia.com`
+   - Authorized redirect URIs: `https://api.cozomia.com/api/v1/auth/oauth/google/callback` (for local development add `http://localhost:4000/api/v1/auth/oauth/google/callback`)
+3. Put the client ID and secret into Coolify as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (runtime only — they are not build-time values) and redeploy. `API_PUBLIC_URL` must be the public API address: the redirect URI is built from it and must match Google's list exactly.
+4. Test: */giris → Google ile giriş yap* with a new Google account (lands on *Hesabım*, account created and verified), then with an address that already has a password account (linked; the password keeps working).
+
 ## 7e. Staff 2FA and KVKK operations (Phase 6A)
 
 - **2FA:** `STAFF_MFA_REQUIRED` is on by default in production and staging. After the first deploy, every staff member is sent to *Hesabım → Güvenlik* on their first visit to the admin and enrols with an authenticator app; ask them to store the recovery codes. Make sure `DATA_ENCRYPTION_KEY` is set before anyone enrols — the TOTP secrets are encrypted with it, and losing or changing the key without re-encryption means everyone must enrol again (an administrator resets a user's 2FA on the user page). Keep at least two super admins with 2FA so one can reset the other.

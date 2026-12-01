@@ -22,6 +22,7 @@ Last updated: 2026-11-30
 **PersonaLoop (ADR-050, 2026-12-01):** English Labs landing page /personaloop with custom mockups and an early-access list (form → CRM lead by use case); listed under LABS → Eğitim teknolojilerimiz.
 **Hakkımızda (ADR-051, 2026-12-01):** /hakkimizda designed from CMS blocks (method, three divisions, principles, contact form); published by the seed over the starter placeholder, never over an edited page.
 **Page export / import (ADR-052, 2026-12-01):** Yönetim → Sayfalar: “Dışa aktar” downloads a page with its images as one JSON file; “İçe aktar” brings it in as a draft (images re-uploaded or re-used, same-slug pages only after confirmation, replaced draft kept as a restore point).
+**Sign in with Google (ADR-053, 2026-12-01):** “Google ile giriş yap / kayıt ol” on /giris and /kayit (OIDC + PKCE through the API); new users are created active and verified, existing accounts with the same address are linked, two-step verification still applies. Off until GOOGLE_CLIENT_ID/SECRET are set (DEPLOYMENT.md §7d-2).
 Next: Phase 6B remainder — load test on payments/collect/chat, authenticated (admin/portal) accessibility scans and a manual screen-reader pass, OWASP ASVS checklist, image scanning, CSP nonces (D5, see ADR-045). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval. Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 
@@ -80,7 +81,7 @@ See [DEPLOYMENT.md §8](DEPLOYMENT.md#8-local-development-quickstart). On this m
 | D6 | E-mail templates in code | Phase 5 |
 | D7 | Turborepo fails on this Windows machine (broken global `pnpm.cmd` shim); `pnpm -r run …` works | machine-local |
 | D8 | API image keeps workspace layout | Phase 6 |
-| D10 | Google OAuth flow not implemented | when credentials exist |
+| ~~D10~~ | ~~Google OAuth flow not implemented~~ | **closed** (ADR-053; web only — the mobile app needs its own client and a native flow) |
 | ~~D11~~ | ~~Staff 2FA~~ | **closed in 6A** (ADR-036) |
 | ~~D12~~ | ~~Form marketing consent not tied to a person~~ | **closed in Phase 2** (consent record per contact on form sync) |
 | ~~D13~~ | ~~Block reordering via buttons only~~ | **closed in 1B** (drag handle + buttons) |

@@ -64,6 +64,9 @@ x-api-env: &api-env
   IYS_PASSWORD: ${IYS_PASSWORD:-}
   IYS_CODE: ${IYS_CODE:-}
   IYS_BRAND_CODE: ${IYS_BRAND_CODE:-}
+  # Sign in with Google (ADR-053) — off until both are set.
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   # Security & KVKK (ADR-036). Staff 2FA defaults to on in production/staging.
   STAFF_MFA_REQUIRED: ${STAFF_MFA_REQUIRED:-true}
   MFA_ISSUER: ${MFA_ISSUER:-Cozomia}

@@ -21,6 +21,7 @@ import { PrismaService, type Tx } from '../../common/prisma/prisma.service.js';
 import { randomToken, sha256 } from '../../common/security/crypto.js';
 import { AuditService, OutboxService } from '../system/index.js';
 import { AccessService } from './access.service.js';
+import { type GoogleProfile } from './google-oauth.service.js';
 import { type MfaFactor, MfaService } from './mfa.service.js';
 import { PasswordService } from './password.service.js';
 import { type ClientInfo, SessionService } from './session.service.js';
@@ -169,6 +170,115 @@ export class AuthService {
       return { mfaRequired: true, ...ch };
     }
     return this.startSession(user.id, info);
+  }
+
+  /**
+   * "Sign in with Google" (ADR-053): logs in the account linked to this Google identity, links it
+   * to the account with the same (Google-verified) e-mail, or creates a new account. Same result
+   * shape as `login`: two-step verification still applies.
+   */
+  async loginWithGoogle(
+    profile: GoogleProfile,
+    info: ClientInfo,
+  ): Promise<{ userId: string; tokens: IssuedTokens; created: boolean } | { mfaRequired: true; challengeToken: string; expiresAt: Date }> {
+    if (!profile.emailVerified) {
+      throw new AppException(ERROR_CODES.EMAIL_NOT_VERIFIED, 'Google hesabınızın e-posta adresi doğrulanmamış.', HttpStatus.FORBIDDEN);
+    }
+    const key = { provider_providerAccountId: { provider: 'google', providerAccountId: profile.subject } };
+    let created = false;
+    let user = (await this.prisma.oAuthAccount.findUnique({ where: key, include: { user: true } }))?.user ?? null;
+    if (user?.deletedAt) user = null;
+
+    if (!user) {
+      const existing = await this.prisma.user.findFirst({ where: { email: profile.email, deletedAt: null } });
+      if (existing) {
+        user = await this.linkGoogle(existing, profile);
+      } else {
+        try {
+          user = await this.createFromGoogle(profile);
+          created = true;
+        } catch (err) {
+          // A parallel round trip created it first: use that account.
+          if ((err as { code?: string }).code !== 'P2002') throw err;
+          user = (await this.prisma.oAuthAccount.findUnique({ where: key, include: { user: true } }))?.user ?? null;
+          if (!user) throw err;
+        }
+        await this.outbox.kick();
+      }
+    }
+
+    if (user.status === 'SUSPENDED') {
+      throw new AppException(ERROR_CODES.ACCOUNT_SUSPENDED, 'Hesabınız askıya alınmış. Lütfen bizimle iletişime geçin.', HttpStatus.FORBIDDEN);
+    }
+    if (await this.mfa.isEnabled(user.id)) {
+      const ch = await this.mfa.createChallenge(user.id, info.client);
+      return { mfaRequired: true, ...ch };
+    }
+    return { ...(await this.startSession(user.id, info)), created };
+  }
+
+  /**
+   * Links Google to an existing account with the same address. Google has verified the address,
+   * so an account still waiting for e-mail verification becomes active — and its password is
+   * dropped and its sessions ended, because whoever registered it never proved they own the
+   * address (pre-hijacking defence). They can set a new password with "Şifremi unuttum".
+   */
+  private async linkGoogle(existing: { id: string; emailVerifiedAt: Date | null; status: string }, profile: GoogleProfile) {
+    const unverified = !existing.emailVerifiedAt;
+    const user = await this.prisma.$transaction(async (tx) => {
+      await tx.oAuthAccount.create({ data: { userId: existing.id, provider: 'google', providerAccountId: profile.subject } });
+      const updated = unverified
+        ? await tx.user.update({
+            where: { id: existing.id },
+            data: { emailVerifiedAt: new Date(), passwordHash: null, status: existing.status === 'PENDING' ? 'ACTIVE' : undefined },
+          })
+        : await tx.user.findUniqueOrThrow({ where: { id: existing.id } });
+      if (unverified) {
+        await this.sessions.revokeAllForUser(existing.id, 'OAUTH_LINK_UNVERIFIED', undefined, tx);
+        await tx.verificationToken.updateMany({ where: { userId: existing.id, usedAt: null }, data: { usedAt: new Date() } });
+        await this.outbox.add(tx, { aggregateType: 'user', aggregateId: existing.id, type: 'identity.user.email_verified', payload: { userId: existing.id } });
+      }
+      await this.audit.record(
+        { actorUserId: existing.id, action: 'auth.oauth.link', entityType: 'user', entityId: existing.id, after: { provider: 'google', verifiedByProvider: unverified } },
+        tx,
+      );
+      return updated;
+    });
+    this.access.invalidateUser(user.id);
+    if (unverified) await this.outbox.kick();
+    return user;
+  }
+
+  /**
+   * New account from a Google identity: active and verified, no password. The sign-up page states
+   * that continuing with Google acknowledges the privacy notice; marketing e-mail stays off
+   * until the user opts in.
+   */
+  private async createFromGoogle(profile: GoogleProfile) {
+    const policyVersion = await this.policyVersion();
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: profile.email,
+          passwordHash: null,
+          status: 'ACTIVE',
+          emailVerifiedAt: new Date(),
+          profile: { create: { firstName: profile.firstName, lastName: profile.lastName } },
+          roles: { create: { role: { connect: { key: 'STUDENT' } } } },
+          oauthAccounts: { create: { provider: 'google', providerAccountId: profile.subject } },
+        },
+      });
+      await tx.consentRecord.createMany({
+        data: [
+          { userId: user.id, purpose: 'PRIVACY_NOTICE_ACK', granted: true, policyVersion, source: 'REGISTRATION' },
+          { userId: user.id, purpose: 'COMMUNICATION_EMAIL', granted: false, policyVersion, source: 'REGISTRATION' },
+        ],
+      });
+      await this.audit.record({ actorUserId: user.id, action: 'auth.oauth.register', entityType: 'user', entityId: user.id, after: { provider: 'google' } }, tx);
+      await this.outbox.add(tx, { aggregateType: 'user', aggregateId: user.id, type: 'identity.user.registered', payload: { userId: user.id, marketingEmailConsent: false } });
+      await this.outbox.add(tx, { aggregateType: 'user', aggregateId: user.id, type: 'identity.user.email_verified', payload: { userId: user.id } });
+      return user;
+    });
   }
 
   async completeMfaLogin(challengeToken: string, factor: MfaFactor, info: ClientInfo) {

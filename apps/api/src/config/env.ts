@@ -102,6 +102,9 @@ export const envSchema = z
 
     /** Staff accounts must use two-step verification (TOTP) to reach admin routes. Default: on in production/staging. */
     STAFF_MFA_REQUIRED: bool.optional(),
+    /** "Sign in with Google" (ADR-053). Off until both are set; redirect URI: API_PUBLIC_URL/api/v1/auth/oauth/google/callback. */
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
     /** Issuer shown in authenticator apps. */
     MFA_ISSUER: z.string().default('Cozomia'),
 
@@ -138,6 +141,8 @@ export const envSchema = z
     if (env.IYS_PROVIDER === 'iys')
       for (const k of ['IYS_USERNAME', 'IYS_PASSWORD', 'IYS_CODE', 'IYS_BRAND_CODE'] as const)
         if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when IYS_PROVIDER=iys' });
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET))
+      ctx.addIssue({ code: 'custom', path: ['GOOGLE_CLIENT_SECRET'], message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET or neither' });
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY))
       ctx.addIssue({ code: 'custom', path: ['VAPID_PRIVATE_KEY'], message: 'set both VAPID keys or neither' });
     if (env.STORAGE_DRIVER === 's3') {

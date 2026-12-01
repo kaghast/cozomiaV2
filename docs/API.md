@@ -26,7 +26,7 @@ Last updated: 2026-11-25
 
 | Area | Endpoints (abridged) | Permission |
 |---|---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/verify-email`, `/auth/password/forgot`, `/auth/password/reset`, `GET/DELETE /auth/sessions[/:id]`, `GET /auth/oauth/google` | public / self |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/verify-email`, `/auth/password/forgot`, `/auth/password/reset`, `GET/DELETE /auth/sessions[/:id]`, `GET /auth/oauth/providers`, `GET /auth/oauth/google` (+ `/callback`; browser redirects, ADR-053) | public / self |
 | Auth: 2FA | `POST /auth/login` → `{ mfaRequired, challengeToken }` when 2FA is on, `POST /auth/login/mfa` (code or recovery code); `GET /me/mfa`, `POST /me/mfa/setup`, `/me/mfa/enable`, `/me/mfa/disable`, `/me/mfa/recovery-codes`; admin `DELETE /admin/users/:id/mfa` | public / self / `users.manage` |
 | KVKK requests | `GET/POST /me/data-requests`, `GET /me/data-requests/:id/export`; staff `GET/POST /privacy/data-requests`, `GET/PATCH /privacy/data-requests/:id`, `POST /privacy/data-requests/:id/erase`, `GET/POST /privacy/data-requests/:id/export`, `POST /privacy/retention/run` | self / `privacy.manage` |
 | Me | `GET/PATCH /me`, `GET /me/enrollments`, `/me/calendar`, `/me/orders`, `/me/certificates`, `/me/notifications`, `/me/consents`, `POST /me/data-requests` | self |

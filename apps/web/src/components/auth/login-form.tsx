@@ -6,18 +6,28 @@ import { KeyRound, Lock, LogIn, Mail } from 'lucide-react';
 import { loginSchema } from '@cozomia/validation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { IconInput, PasswordInput } from '@/components/forms/icon-inputs';
 import { useApiForm } from './use-api-form';
 
-export function LoginForm({ next }: { next: string | null }) {
+/** `alternative` (e.g. the Google button) shows above the form, not during the two-step code step. */
+export function LoginForm({ next, alternative }: { next: string | null; alternative?: React.ReactNode }) {
   const t = useTranslations('auth');
   const { form, formError, handle } = useApiForm(loginSchema, { defaultValues: { email: '', password: '' } });
   const [unverified, setUnverified] = useState(false);
   const [challenge, setChallenge] = useState<string | null>(null);
   const { errors, isSubmitting } = form.formState;
+
+  // After "Sign in with Google" on an account with two-step verification, the API returns here
+  // with the challenge in the URL fragment (never sent to a server). Take it and clear the URL.
+  useEffect(() => {
+    const m = /(?:^#|&)mfa=([^&]+)/.exec(window.location.hash);
+    if (!m) return;
+    setChallenge(decodeURIComponent(m[1]!));
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, []);
 
   const onSubmit = handle(async (values) => {
     setUnverified(false);
@@ -39,6 +49,7 @@ export function LoginForm({ next }: { next: string | null }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
+      {alternative}
       {formError ? (
         <Alert tone="danger">
           {formError}
