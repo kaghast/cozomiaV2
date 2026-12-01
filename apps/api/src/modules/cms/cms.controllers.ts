@@ -5,11 +5,9 @@ import {
   navigationUpdateSchema,
   pageQuerySchema,
   pageUpsertSchema,
-  postUpsertSchema,
   publishSchema,
   redirectUpsertSchema,
   siteSettingsSchema,
-  taxonomyUpsertSchema,
 } from '@cozomia/validation';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -18,7 +16,6 @@ import { AppException } from '../../common/http/app-exception.js';
 import { ApiZodBody, ApiZodQuery, zodPipe } from '../../common/http/zod.js';
 import { type AuthUser, CurrentUser, RequirePermissions } from '../identity/index.js';
 import { PagesService } from './pages.service.js';
-import { PostsService } from './posts.service.js';
 import { RedirectsService } from './redirects.service.js';
 import { MENU_KEYS, SiteService } from './site.service.js';
 
@@ -104,119 +101,6 @@ export class PagesController {
   @RequirePermissions('content.delete')
   async remove(@Param('id', uuid) id: string, @CurrentUser() user: AuthUser) {
     await this.pages.remove(id, user.id);
-    return { data: { status: 'deleted' } };
-  }
-}
-
-@ApiTags('cms: posts')
-@Controller('cms/posts')
-export class PostsController {
-  constructor(private readonly posts: PostsService) {}
-
-  @Get()
-  @RequirePermissions('content.read')
-  @ApiZodQuery(contentListQuerySchema)
-  list(@Query(zodPipe(contentListQuerySchema)) q: Out<typeof contentListQuerySchema>) {
-    return this.posts.list(q);
-  }
-
-  @Post()
-  @RequirePermissions('content.create')
-  @ApiZodBody(postUpsertSchema)
-  async create(@Body(zodPipe(postUpsertSchema)) body: Out<typeof postUpsertSchema>, @CurrentUser() user: AuthUser) {
-    return { data: await this.posts.create(body, user.id) };
-  }
-
-  @Get(':id')
-  @RequirePermissions('content.read')
-  async get(@Param('id', uuid) id: string) {
-    return { data: await this.posts.get(id) };
-  }
-
-  @Get(':id/preview')
-  @RequirePermissions('content.read')
-  async preview(@Param('id', uuid) id: string) {
-    return { data: await this.posts.preview(id) };
-  }
-
-  @Put(':id')
-  @RequirePermissions('content.update')
-  @ApiZodBody(postUpsertSchema)
-  async update(@Param('id', uuid) id: string, @Body(zodPipe(postUpsertSchema)) body: Out<typeof postUpsertSchema>) {
-    return { data: await this.posts.update(id, body) };
-  }
-
-  @Post(':id/publish')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions('content.publish')
-  @ApiZodBody(publishSchema)
-  async publish(@Param('id', uuid) id: string, @Body(zodPipe(publishSchema)) body: Out<typeof publishSchema>, @CurrentUser() user: AuthUser) {
-    return { data: await this.posts.publish(id, body, user.id) };
-  }
-
-  @Post(':id/unschedule')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions('content.publish')
-  async unschedule(@Param('id', uuid) id: string, @CurrentUser() user: AuthUser) {
-    return { data: await this.posts.cancelSchedule(id, user.id) };
-  }
-
-  @Post(':id/unpublish')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions('content.publish')
-  async unpublish(@Param('id', uuid) id: string, @CurrentUser() user: AuthUser) {
-    return { data: await this.posts.unpublish(id, user.id) };
-  }
-
-  @Post(':id/revisions/:revisionId/restore')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions('content.update')
-  async restore(@Param('id', uuid) id: string, @Param('revisionId', uuid) revisionId: string, @CurrentUser() user: AuthUser) {
-    return { data: await this.posts.restore(id, revisionId, user.id) };
-  }
-
-  @Delete(':id')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions('content.delete')
-  async remove(@Param('id', uuid) id: string, @CurrentUser() user: AuthUser) {
-    await this.posts.remove(id, user.id);
-    return { data: { status: 'deleted' } };
-  }
-}
-
-const taxonomyQuery = z.object({ kind: z.enum(['CATEGORY', 'TAG']).optional() });
-
-@ApiTags('cms: taxonomies')
-@Controller('cms/taxonomies')
-export class TaxonomiesController {
-  constructor(private readonly posts: PostsService) {}
-
-  @Get()
-  @RequirePermissions('content.read')
-  @ApiZodQuery(taxonomyQuery)
-  async list(@Query(zodPipe(taxonomyQuery)) q: Out<typeof taxonomyQuery>) {
-    return { data: await this.posts.taxonomies(q.kind) };
-  }
-
-  @Post()
-  @RequirePermissions('content.update')
-  @ApiZodBody(taxonomyUpsertSchema)
-  async create(@Body(zodPipe(taxonomyUpsertSchema)) body: Out<typeof taxonomyUpsertSchema>) {
-    return { data: await this.posts.createTaxonomy(body) };
-  }
-
-  @Put(':id')
-  @RequirePermissions('content.update')
-  @ApiZodBody(taxonomyUpsertSchema)
-  async update(@Param('id', uuid) id: string, @Body(zodPipe(taxonomyUpsertSchema)) body: Out<typeof taxonomyUpsertSchema>) {
-    return { data: await this.posts.updateTaxonomy(id, body) };
-  }
-
-  @Delete(':id')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions('content.delete')
-  async remove(@Param('id', uuid) id: string) {
-    await this.posts.removeTaxonomy(id);
     return { data: { status: 'deleted' } };
   }
 }

@@ -8,7 +8,7 @@ import { richTextSchema, safeHrefSchema } from './rich-text.js';
  * `data`. The admin form is generated from COLLECTION_DESCRIPTORS (same renderer as blocks).
  */
 
-export const COLLECTION_KINDS = ['FAQ', 'TESTIMONIAL', 'EVENT', 'PROJECT', 'SERVICE'] as const;
+export const COLLECTION_KINDS = ['FAQ', 'TESTIMONIAL', 'EVENT', 'PROJECT', 'SERVICE', 'LABS_PROJECT'] as const;
 export type CollectionKind = (typeof COLLECTION_KINDS)[number];
 
 const text = (max: number, label: string) => z.string().trim().min(1, `${label} gerekli.`).max(max, `${label} en fazla ${max} karakter.`);
@@ -44,7 +44,22 @@ export const COLLECTION_SCHEMAS = {
     body: richTextSchema.default(emptyDoc as never),
     href: optHref,
   }),
+  /** Labs product or education technology (ADR-049). */
+  LABS_PROJECT: z.object({
+    category: z.enum(['PRODUCT', 'EDTECH'], { error: 'Grup seçin.' }),
+    href: optHref,
+    showInMenu: z.boolean().default(false),
+    menuDescription: optText(120),
+    badge: optText(30),
+  }),
 } as const;
+
+/** The two Labs groups, in display order (“Tüm Labs projeleri” page and the LABS mega menu). */
+export const LABS_CATEGORIES = [
+  { key: 'PRODUCT', label: 'Dijital ürünlerimiz' },
+  { key: 'EDTECH', label: 'Eğitim teknolojilerimiz' },
+] as const;
+export type LabsCategory = (typeof LABS_CATEGORIES)[number]['key'];
 
 const slug = z
   .string()
@@ -86,6 +101,8 @@ export interface CollectionDescriptor {
   hasPage: boolean;
   publicPath?: string;
   hasCover: boolean;
+  /** Shows the free “group” field (default true). */
+  hasGroup?: boolean;
   summaryLabel?: string;
   fields: FieldDescriptor[];
   defaults: Record<string, unknown>;
@@ -170,6 +187,32 @@ export const COLLECTION_DESCRIPTORS: Record<CollectionKind, CollectionDescriptor
       { name: 'href', label: 'Bağlantı (ör. ilgili sayfa)', kind: 'url' },
     ],
     defaults: { body: { type: 'doc', content: [] } },
+  },
+  LABS_PROJECT: {
+    label: 'Labs projesi',
+    plural: 'Labs projeleri',
+    titleLabel: 'Ürün adı',
+    hasPage: false,
+    hasCover: true,
+    hasGroup: false,
+    summaryLabel: 'Kısa açıklama (Tüm Labs projeleri sayfasında)',
+    fields: [
+      {
+        name: 'category',
+        label: 'Labs grubu',
+        kind: 'select',
+        required: true,
+        options: [
+          { value: 'PRODUCT', label: 'Dijital ürünlerimiz' },
+          { value: 'EDTECH', label: 'Eğitim teknolojilerimiz' },
+        ],
+      },
+      { name: 'href', label: 'Bağlantı (ürün sayfası)', kind: 'url', hint: 'ör. /dointeractive ya da https://…' },
+      { name: 'showInMenu', label: 'LABS mega menüsünde göster', kind: 'checkbox', hint: 'İşaretli ürünler menüde, sıralamadaki yerleriyle gösterilir. Hepsi “Tüm Labs projeleri” sayfasında listelenir.' },
+      { name: 'menuDescription', label: 'Menüdeki kısa açıklama', kind: 'text', hint: 'Boşsa açıklama gösterilmez.' },
+      { name: 'badge', label: 'Rozet', kind: 'text', hint: 'ör. Yeni, Beta, Yakında' },
+    ],
+    defaults: { category: 'PRODUCT', showInMenu: false },
   },
 };
 

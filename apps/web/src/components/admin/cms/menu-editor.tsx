@@ -155,6 +155,10 @@ export function MenuEditor({ menuKey, title, description, canEdit, allowColumns 
                             <p className="text-xs text-muted">Yayındaki programlardan başlangıcı en yakın olan dönem otomatik gösterilir. Buraya eklediğiniz bağlantılar kartın altında küçük bağlantı olarak çıkar.</p>
                           ) : col.style === 'CTA' ? (
                             <p className="text-xs text-muted">Bağlantılar buton olarak gösterilir (ilki kırmızı). İlk bağlantının açıklaması butonun üstünde yazar.</p>
+                          ) : col.style === 'LABS_PRODUCT' || col.style === 'LABS_EDTECH' ? (
+                            <p className="text-xs text-muted">
+                              Bu gruptaki Labs projelerinden “LABS mega menüsünde göster” işaretli olanlar otomatik listelenir (<a href="/yonetim/koleksiyonlar/labs_project">Koleksiyonlar → Labs projeleri</a>). Buraya eklediğiniz bağlantılar onların altına gelir. Menünün altında “Tüm Labs projeleri” bağlantısı çıkar.
+                            </p>
                           ) : null}
                           <TargetFields value={col} pages={pageList} optional onChange={(t) => setCol(i, c, t)} />
                           <ul className="grid gap-2">

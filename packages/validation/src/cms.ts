@@ -3,7 +3,7 @@ import { blockInputSchema } from './blocks.js';
 import { emailSchema } from './auth.js';
 import { mobilePhoneSchema, normalizePhone, personNameSchema } from './fields.js';
 import { pageQuerySchema } from './common.js';
-import { richTextSchema, safeHrefSchema } from './rich-text.js';
+import { safeHrefSchema } from './rich-text.js';
 
 /** URL-safe slug: lowercase ASCII, digits and hyphens (Turkish characters are transliterated). */
 export const slugSchema = z
@@ -57,29 +57,6 @@ export const contentListQuerySchema = pageQuerySchema.extend({
   status: z.enum(['DRAFT', 'PUBLISHED', 'SCHEDULED', 'ARCHIVED']).optional(),
 });
 
-/* ───────────── Posts ───────────── */
-
-export const postUpsertSchema = z.object({
-  title: z.string().trim().min(1, 'Başlık gerekli.').max(200),
-  slug: slugSchema,
-  excerpt: z.string().trim().max(500).optional().nullable(),
-  body: richTextSchema,
-  coverMediaId: z.uuid().optional().nullable(),
-  isFeatured: z.boolean().default(false),
-  categoryIds: z.array(z.uuid()).max(10).default([]),
-  tagIds: z.array(z.uuid()).max(30).default([]),
-  ...seoFields,
-});
-export type PostUpsertInput = z.input<typeof postUpsertSchema>;
-
-export const taxonomyUpsertSchema = z.object({
-  kind: z.enum(['CATEGORY', 'TAG']),
-  name: z.string().trim().min(1, 'Ad gerekli.').max(120),
-  slug: slugSchema,
-  description: z.string().trim().max(500).optional().nullable(),
-});
-export type TaxonomyUpsertInput = z.input<typeof taxonomyUpsertSchema>;
-
 /* ───────────── Media ───────────── */
 
 export const mediaUpdateSchema = z.object({
@@ -106,15 +83,21 @@ export type NavItemStyle = (typeof NAV_ITEM_STYLES)[number];
 /**
  * Mega-menu column types (ADR-039): LINKS = heading + links; NEXT_PROGRAM = the soonest upcoming
  * published cohort, filled automatically (its links are a fallback when nothing is scheduled);
- * CTA = links shown as buttons (the first one highlighted).
+ * CTA = links shown as buttons (the first one highlighted). LABS_PRODUCT / LABS_EDTECH = the Labs
+ * projects of that group marked “show in menu” (ADR-049), followed by the column's own links.
  */
-export const NAV_COLUMN_STYLES = ['LINKS', 'NEXT_PROGRAM', 'CTA'] as const;
+export const NAV_COLUMN_STYLES = ['LINKS', 'NEXT_PROGRAM', 'CTA', 'LABS_PRODUCT', 'LABS_EDTECH'] as const;
 export type NavColumnStyle = (typeof NAV_COLUMN_STYLES)[number];
 export const NAV_COLUMN_STYLE_LABELS: Record<NavColumnStyle, string> = {
   LINKS: 'Bağlantı listesi',
   NEXT_PROGRAM: 'En yakın tarihli eğitim (otomatik)',
   CTA: 'Buton(lar)',
+  LABS_PRODUCT: 'Labs: dijital ürünler (otomatik)',
+  LABS_EDTECH: 'Labs: eğitim teknolojileri (otomatik)',
 };
+
+/** The “all Labs projects” page; a mega menu with Labs columns links here instead of an overview. */
+export const LABS_PROJECTS_PATH = '/labs-projeleri';
 
 const navLinkFields = {
   label: z.string().trim().min(1, 'Etiket gerekli.').max(80),

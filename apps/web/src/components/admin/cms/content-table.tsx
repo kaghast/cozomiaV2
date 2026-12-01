@@ -20,13 +20,12 @@ interface Row {
   status: ContentStatus;
   hasUnpublishedChanges: boolean;
   isHome?: boolean;
-  author?: string | null;
   updatedAt: string;
   scheduledAt: string | null;
 }
 
-/** Shared list for pages (/cms/pages) and posts (/cms/posts). */
-export function ContentTable({ resource, editBase }: { resource: 'pages' | 'posts'; editBase: string }) {
+/** Admin list of CMS pages (/cms/pages). */
+export function ContentTable({ resource, editBase }: { resource: 'pages'; editBase: string }) {
   const format = useFormatter();
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState({ q: '', status: '', page: 1 });
@@ -72,7 +71,6 @@ export function ContentTable({ resource, editBase }: { resource: 'pages' | 'post
                 <Th>Başlık</Th>
                 <Th>Adres</Th>
                 <Th>Durum</Th>
-                {resource === 'posts' ? <Th>Yazar</Th> : null}
                 <Th>Güncellendi</Th>
               </tr>
             </thead>
@@ -92,7 +90,6 @@ export function ContentTable({ resource, editBase }: { resource: 'pages' | 'post
                       {r.hasUnpublishedChanges && r.status === 'PUBLISHED' ? <Badge tone="warning">Değişiklik var</Badge> : null}
                     </span>
                   </Td>
-                  {resource === 'posts' ? <Td className="text-muted">{r.author ?? '—'}</Td> : null}
                   <Td className="text-muted">{format.dateTime(new Date(r.updatedAt), { dateStyle: 'medium', timeStyle: 'short' })}</Td>
                 </tr>
               ))}

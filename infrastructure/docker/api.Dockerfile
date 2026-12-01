@@ -24,6 +24,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 # Every workspace manifest is copied so the frozen lockfile matches; only api's deps are installed.
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/e2e/package.json apps/e2e/
 COPY packages/database/package.json packages/database/
 COPY packages/shared/package.json packages/shared/
 COPY packages/validation/package.json packages/validation/

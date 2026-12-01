@@ -23,8 +23,8 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 ### Phase 1A ✅ implemented 2026-11-25
 - [x] Media library: upload through the API (content-sniffed; JPEG/PNG/WebP/AVIF/PDF; SVG refused), metadata (EXIF/GPS) stripped, WebP renditions sm/md/lg, alt text & caption, usage check before delete; storage drivers `local` and `s3`
 - [x] Pages + block builder: 12 block types defined once (Zod schema + editor descriptor), add/reorder (buttons)/hide/delete, draft working copy, publish now / schedule / unpublish, immutable revisions + restore, preview, home-page selection
-- [x] Navigation menus (header/footer, page links survive slug changes), redirects (manual + automatic 301 on slug change, loop protection), SEO fields, `sitemap.xml`, robots, canonical + Open Graph metadata, JSON-LD (Organization, BlogPosting, FAQPage)
-- [x] Blog: posts, categories, tags, author, reading time, rich text (TipTap, allow-listed), category listing + pagination
+- [x] Navigation menus (header/footer, page links survive slug changes), redirects (manual + automatic 301 on slug change, loop protection), SEO fields, `sitemap.xml`, robots, canonical + Open Graph metadata, JSON-LD (Organization, FAQPage)
+- [x] ~~Blog: posts, categories, tags, author, reading time, rich text, category listing + pagination~~ — removed 2026-12-01 (ADR-049)
 - [x] Public site rendered from the CMS with ISR + on-demand revalidation (API → web `/api/revalidate`); public pages no longer read cookies (debt D4 closed)
 - [x] Legal pages as CMS pages (KVKK notice published as marked draft; privacy/cookie/terms seeded as drafts)
 - [x] Contact & corporate-training forms → stored submissions (honeypot, rate limit, staff e-mail notification), admin follow-up screen (CRM permissions)
@@ -34,7 +34,7 @@ Every phase ends with: green type-check, lint, unit + integration tests, the pha
 ### Phase 1B ✅ implemented 2026-11-25
 - [x] Reusable collections (ADR-030): FAQ, testimonials (with publication-consent flag), events, projects, services — admin CRUD with manual drag-and-drop order, groups, draft/published; `COLLECTION_LIST` block; public `/projeler`, `/projeler/[slug]`, `/etkinlikler`, `/etkinlikler/[slug]` (Event JSON-LD); sitemap entries. Inline FAQ/testimonial blocks remain for one-off content
 - [x] Drag-and-drop block reordering (native HTML5 DnD on a handle; up/down buttons kept for keyboard and screen-reader users)
-- [x] Generated Open Graph cards (`/og/{sayfa|blog|egitim|proje|etkinlik}/[slug]`, text read from published content, never from the URL) for content without its own share image
+- [x] Generated Open Graph cards (`/og/{sayfa|egitim|proje|etkinlik}/[slug]`, text read from published content, never from the URL) for content without its own share image
 - [x] Media folders (create/rename/delete, filter, move), bulk upload with per-file progress and drag-and-drop onto the library, focal point (click or percent, crop previews; used as `object-position` on the site)
 - [x] Redirect hit counting (web proxy batches hits every 15 s to an internal-token endpoint; shown in the redirects table)
 - [x] Content-Security-Policy with pinned origins (no nonces — ADR-027 revised): no third-party scripts, frames only YouTube-nocookie/Vimeo, connections only to the API

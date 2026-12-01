@@ -2,6 +2,7 @@ import {
   type ConsentSubmitInput,
   type FormSubmissionInput,
   type NavigationUpdateInput,
+  LABS_PROJECTS_PATH,
   type NavColumnStyle,
   type NavItemStyle,
   siteSettingsSchema,
@@ -136,6 +137,16 @@ export class SiteService {
       include: { page: true },
     });
     const paths = new Map(live.map((t) => [t.pageId, pagePath(t.publishedSlug!, t.page.isHome)]));
+    // Labs projects marked “show in menu” fill the LABS_* columns (ADR-049), in their admin order.
+    const labs = menus.some((m) => m.items.some((i) => i.style.startsWith('LABS_')))
+      ? await this.prisma.collectionItem.findMany({ where: { kind: 'LABS_PROJECT', status: 'PUBLISHED', deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] })
+      : [];
+    const labsLinks = (category: string): PublicNavLink[] =>
+      labs.flatMap((p) => {
+        const d = p.data as { category?: string; href?: string; showInMenu?: boolean; menuDescription?: string };
+        if (d.category !== category || !d.showInMenu || !d.href) return [];
+        return [{ label: p.title, href: d.href, external: /^https?:/.test(d.href), openInNewTab: false, description: d.menuDescription ?? null, style: 'DEFAULT' as NavItemStyle }];
+      });
     const out: Record<string, PublicNavItem[]> = { HEADER: [], HEADER_CTA: [], EDUCATION: [], FOOTER: [] };
     for (const m of menus) {
       const hrefOf = (i: { pageId: string | null; url: string | null }) => (i.pageId ? (paths.get(i.pageId) ?? null) : i.url);
@@ -149,11 +160,14 @@ export class SiteService {
           });
           const ch = hrefOf(col);
           const style = (col.style === 'DEFAULT' ? 'LINKS' : col.style) as NavColumnStyle;
+          const items = style === 'LABS_PRODUCT' ? [...labsLinks('PRODUCT'), ...links] : style === 'LABS_EDTECH' ? [...labsLinks('EDTECH'), ...links] : links;
           // NEXT_PROGRAM is filled by the site from the catalogue, so it stays even without links.
-          return links.length || ch || style === 'NEXT_PROGRAM' ? [{ label: col.label, href: ch, style, items: links }] : [];
+          return items.length || ch || style === 'NEXT_PROGRAM' ? [{ label: col.label, href: ch, style, items }] : [];
         });
         if (!href && !columns.length) return [];
-        return [{ label: top.label, href: href ?? '', external: Boolean(href && /^https?:/.test(href)), openInNewTab: top.openInNewTab, ...(columns.length ? { columns } : {}) }];
+        // A Labs mega menu leads to the full project list instead of an overview page.
+        const topHref = columns.some((c) => c.style.startsWith('LABS_')) ? LABS_PROJECTS_PATH : (href ?? '');
+        return [{ label: top.label, href: topHref, external: /^https?:/.test(topHref), openInNewTab: top.openInNewTab, ...(columns.length ? { columns } : {}) }];
       });
     }
     return out;

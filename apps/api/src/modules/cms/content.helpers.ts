@@ -5,7 +5,6 @@ import { AppException } from '../../common/http/app-exception.js';
 /** First path segments owned by application routes; CMS pages may not use them as slugs. */
 export const RESERVED_SLUGS = new Set([
   'api',
-  'blog',
   'giris',
   'kayit',
   'hesabim',
@@ -26,6 +25,7 @@ export const RESERVED_SLUGS = new Set([
   'sepet',
   'odeme',
   'sertifika',
+  'labs-projeleri',
 ]);
 
 export function assertSlugAllowed(slug: string) {
@@ -59,4 +59,3 @@ export function deriveStatus(t: { publishedRevisionId: string | null; scheduledR
 }
 
 export const pagePath = (slug: string, isHome: boolean) => (isHome ? '/' : `/${slug}`);
-export const postPath = (slug: string) => `/blog/${slug}`;

@@ -168,7 +168,7 @@ export function SiteHeader({ links, ctas, education, nextProgram = null }: { lin
                 <ChevronDown className="size-5" aria-hidden />
               </summary>
               <div className="cz-mobile-group__body">
-                {l.href ? <NavA link={{ ...l, label: `${l.label} — genel bakış` }} onClick={() => setOpen(false)} /> : null}
+                {l.href ? <NavA link={{ ...l, label: overviewLabel(l) }} onClick={() => setOpen(false)} /> : null}
                 {l.columns.map((c) => (
                   <div key={c.label} className="mt-4">
                     <p className="cz-label cz-muted mb-1">{c.label}</p>
@@ -200,6 +200,11 @@ export function SiteHeader({ links, ctas, education, nextProgram = null }: { lin
   );
 }
 
+/** Link under a mega menu: “Tüm Labs projeleri” for the Labs menu (ADR-049), otherwise the item's overview. */
+function overviewLabel(item: NavLink) {
+  return item.columns?.some((c) => c.style === 'LABS_PRODUCT' || c.style === 'LABS_EDTECH') ? 'Tüm Labs projeleri' : `${item.label} — genel bakış`;
+}
+
 /** Mega menu panel: as wide as its columns, anchored under its menu item. */
 function MegaPanel({ id, item, open, nextProgram, onNavigate }: { id: string; item: NavLink; open: boolean; nextProgram: NextProgram | null; onNavigate: () => void }) {
   return (
@@ -222,7 +227,7 @@ function MegaPanel({ id, item, open, nextProgram, onNavigate }: { id: string; it
         {item.href ? (
           <div className="cz-mega__foot">
             <Link href={item.href} className="cz-mega__overview" onClick={onNavigate}>
-              {item.label} — genel bakış <ArrowRight className="size-4" aria-hidden />
+              {overviewLabel(item)} <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
         ) : null}

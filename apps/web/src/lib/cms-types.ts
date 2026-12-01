@@ -42,30 +42,6 @@ export interface PublicPage {
   programSlug?: string | null;
 }
 
-export interface PostSummary {
-  title: string;
-  slug: string;
-  path: string;
-  excerpt: string;
-  readingMinutes: number;
-  isFeatured: boolean;
-  author: { name: string } | null;
-  categories: { id: string; name: string; slug: string }[];
-  cover: MediaDto | null;
-  publishedAt: string;
-}
-
-export interface PublicPost extends Omit<PostSummary, 'cover'> {
-  body: unknown;
-  coverMediaId: string | null;
-  seoTitle: string | null;
-  seoDescription: string | null;
-  noindex: boolean;
-  tags: { id: string; name: string; slug: string }[];
-  updatedAt: string;
-  media: Record<string, MediaDto>;
-}
-
 export interface NavLink {
   label: string;
   /** '' for a mega-menu item without its own overview page. */
@@ -82,8 +58,11 @@ export interface NavLink {
 export interface NavColumn {
   label: string;
   href: string | null;
-  /** LINKS | NEXT_PROGRAM (soonest upcoming programme, filled by the site) | CTA (buttons). */
-  style?: 'LINKS' | 'NEXT_PROGRAM' | 'CTA';
+  /**
+   * LINKS | NEXT_PROGRAM (soonest upcoming programme, filled by the site) | CTA (buttons) |
+   * LABS_PRODUCT / LABS_EDTECH (Labs projects marked “show in menu”, filled by the API).
+   */
+  style?: 'LINKS' | 'NEXT_PROGRAM' | 'CTA' | 'LABS_PRODUCT' | 'LABS_EDTECH';
   items: NavLink[];
 }
 

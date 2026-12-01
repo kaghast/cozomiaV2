@@ -9,6 +9,7 @@ export const PUBLIC_PAGES = [
   { path: '/egitimler', name: 'Eğitimler' },
   { path: '/iletisim', name: 'İletişim' },
   { path: '/labs', name: 'Labs' },
+  { path: '/labs-projeleri', name: 'Tüm Labs projeleri' },
   { path: '/dointeractive', name: 'DoInteractive' },
   { path: '/beyaztahta', name: 'BeyazTahta' },
   { path: '/kurumsal-katalog', name: 'Kurumsal katalog' },

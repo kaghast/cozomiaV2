@@ -22,7 +22,7 @@ Individual (B2C) and corporate (B2B) customers are both first-class: corporate c
 
 ## 3. Product surfaces
 
-1. **Public website** — Home, About, Services, Programs, Workshops, Corporate training, Digital products, Projects, Blog, Events, Contact, FAQ, legal pages. All content is CMS-managed through a block-based page builder.
+1. **Public website** — Home, About, Services, Programs, Workshops, Corporate training, Digital products (Labs projects), Projects, Events, Contact, FAQ, legal pages. All content is CMS-managed through a block-based page builder.
 2. **Student portal** — courses, calendar, progress, assignments, assessments, certificates, payments, messages, profile, privacy self-service.
 3. **Instructor portal** — assigned programs, students, attendance, grading, results, announcements.
 4. **Admin panel** — Content, Business, Learning, CRM, Communication, Analytics, System (see §13 of the master prompt for the navigation tree).

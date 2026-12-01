@@ -44,9 +44,6 @@ export class SearchService {
         this.prisma.pageTranslation
           .findMany({ where: { page: { deletedAt: null }, OR: [{ title: like }, { slug: { contains: q.toLowerCase() } }] }, take: 4, select: { pageId: true, title: true, slug: true } })
           .then((rows) => rows.map((r) => ({ type: 'page' as const, id: r.pageId, title: r.title, subtitle: `/${r.slug}`, href: `/yonetim/sayfalar/${r.pageId}` }))),
-        this.prisma.postTranslation
-          .findMany({ where: { post: { deletedAt: null }, title: like }, take: 4, select: { postId: true, title: true, slug: true } })
-          .then((rows) => rows.map((r) => ({ type: 'post' as const, id: r.postId, title: r.title, subtitle: `/blog/${r.slug}`, href: `/yonetim/blog/${r.postId}` }))),
       );
     }
     if (can('users.read')) {

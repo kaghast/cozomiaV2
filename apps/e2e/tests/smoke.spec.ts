@@ -50,6 +50,19 @@ test('lifelong course page shows the free gift and the content updates', async (
   await expect(page.locator('#guncellemeler').getByText('Sıradaki güncelleme')).toBeVisible();
 });
 
+test('all Labs projects are listed in two groups and linked from the LABS menu', async ({ page }) => {
+  await open(page, '/labs-projeleri');
+  await expect(page.getByRole('heading', { name: 'Dijital ürünlerimiz' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Eğitim teknolojilerimiz' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'DoInteractive' })).toBeVisible();
+  await open(page, '/');
+  await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('button', { name: /LABS/ }).click();
+  const all = page.getByRole('link', { name: 'Tüm Labs projeleri' });
+  await expect(all).toBeVisible();
+  await expect(all).toHaveAttribute('href', '/labs-projeleri');
+  await expect(page.getByText('LABS — genel bakış')).toHaveCount(0);
+});
+
 test('empty cart shows the empty state', async ({ page }) => {
   await open(page, '/sepet');
   await expect(page.getByRole('heading', { name: /Sepetiniz.*boş/ })).toBeVisible();

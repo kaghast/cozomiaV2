@@ -8,14 +8,14 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 
 interface Hit {
-  type: 'contact' | 'company' | 'lead' | 'page' | 'post' | 'user';
+  type: 'contact' | 'company' | 'lead' | 'page' | 'user';
   id: string;
   title: string;
   subtitle: string | null;
   href: string;
 }
 
-const TYPE_LABEL: Record<Hit['type'], string> = { contact: 'Kişi', company: 'Kurum', lead: 'Fırsat', page: 'Sayfa', post: 'Yazı', user: 'Kullanıcı' };
+const TYPE_LABEL: Record<Hit['type'], string> = { contact: 'Kişi', company: 'Kurum', lead: 'Fırsat', page: 'Sayfa', user: 'Kullanıcı' };
 
 /** Admin global search (Ctrl/⌘+K). Results respect the user's permissions (API side). */
 export function GlobalSearch() {

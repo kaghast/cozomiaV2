@@ -193,9 +193,11 @@ function ItemForm({ kind, item, perms, onDone }: { kind: CollectionKind; item?: 
               </Field>
             ) : null}
             <div className="grid gap-5 md:grid-cols-2">
-              <Field id="ci-group" label="Grup (isteğe bağlı)" error={errors.group} hint="Bloklarda yalnızca bir grubu göstermek için (ör. SSS konusu).">
-                <Input value={v.group} onChange={(e) => setV((x) => ({ ...x, group: e.target.value }))} />
-              </Field>
+              {d.hasGroup === false ? null : (
+                <Field id="ci-group" label="Grup (isteğe bağlı)" error={errors.group} hint="Bloklarda yalnızca bir grubu göstermek için (ör. SSS konusu).">
+                  <Input value={v.group} onChange={(e) => setV((x) => ({ ...x, group: e.target.value }))} />
+                </Field>
+              )}
               <Field id="ci-status" label="Durum">
                 <Select value={v.status} disabled={!perms.publish} onChange={(e) => setV((x) => ({ ...x, status: e.target.value as 'DRAFT' }))}>
                   <option value="DRAFT">Taslak</option>

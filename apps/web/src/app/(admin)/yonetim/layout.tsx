@@ -37,8 +37,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const items: NavItem[] = [
     { href: '/yonetim', label: t('admin.nav.overview'), group: null, show: true },
     { href: '/yonetim/sayfalar', label: 'Sayfalar', group: 'İçerik', show: can(me, 'content.read') },
-    { href: '/yonetim/blog', label: 'Blog', group: 'İçerik', show: can(me, 'content.read') },
     { href: '/yonetim/koleksiyonlar', label: 'Koleksiyonlar', group: 'İçerik', show: can(me, 'content.read') },
+    { href: '/yonetim/koleksiyonlar/labs_project', label: 'Labs projeleri', group: 'İçerik', show: can(me, 'content.read') },
     { href: '/yonetim/medya', label: 'Medya', group: 'İçerik', show: can(me, 'content.read') },
     { href: '/yonetim/menuler', label: 'Menüler', group: 'İçerik', show: can(me, 'content.read') },
     { href: '/yonetim/yonlendirmeler', label: 'Yönlendirmeler', group: 'İçerik', show: can(me, 'seo.manage') },

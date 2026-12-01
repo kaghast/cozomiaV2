@@ -44,7 +44,7 @@ const PAGES: SeedPage[] = [
           lead: 'Veri analizi, görselleştirme, tasarım eğitimi ve kurumsal danışmanlık için yeni dijital platformumuz hazırlanıyor.',
           layout: 'text',
           primaryCta: { label: 'İletişime geçin', href: '/iletisim' },
-          secondaryCta: { label: 'Blog', href: '/blog' },
+          secondaryCta: { label: 'Eğitimler', href: '/egitimler' },
         },
       },
       {
@@ -120,7 +120,7 @@ const PAGES: SeedPage[] = [
   { title: 'Mesafeli satış sözleşmesi', slug: 'mesafeli-satis-sozlesmesi', template: 'LEGAL', publish: false, blocks: [{ type: 'RICH_TEXT', data: { body: placeholder('Mesafeli satış sözleşmesi (hukuk danışmanı hazırlayacak).') } }] },
 ];
 
-const HEADER = ['hakkimizda', 'hizmetler', 'kurumsal-egitim', '/blog', 'iletisim'];
+const HEADER = ['hakkimizda', 'hizmetler', 'kurumsal-egitim', 'iletisim'];
 const FOOTER = ['kvkk-aydinlatma-metni', 'gizlilik-politikasi', 'cerez-politikasi', 'kullanim-kosullari', 'sss'];
 
 export async function seedContent(db: DbClient): Promise<void> {
@@ -184,7 +184,6 @@ export async function seedContent(db: DbClient): Promise<void> {
     const menu = await db.navigationMenu.upsert({ where: { key }, create: { key }, update: {} });
     await db.navigationItem.createMany({
       data: entries.map((e, position) => {
-        if (e.startsWith('/')) return { menuId: menu.id, position, label: 'Blog', url: e };
         const sp = PAGES.find((x) => x.slug === e)!;
         return { menuId: menu.id, position, label: sp.title, pageId: ids.get(e)! };
       }),

@@ -295,3 +295,21 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
 - **Pre-deploy dump:** every deploy runs a `predeploy-backup` one-shot (`pg_dump`) before `migrate`. `migrate` depends on its success, so the schema is never changed without a fresh dump.
 - **Dump rotation:** two generations are kept (latest, previous), rotated by `mv`, so nothing is deleted by a script.
 - **Recovery:** procedures for a resource created by mistake (copy the volumes, or restore the dump) are in DEPLOYMENT.md §9.
+
+### ADR-049 Labs projects collection, “Tüm Labs projeleri” page, blog removed — ACCEPTED (2026-12-01 owner request)
+- **Labs projects** are a CMS collection kind `LABS_PROJECT`, edited under Yönetim → İçerik → Labs projeleri. Each project has:
+  - name, short description, cover and order (drag/arrows)
+  - **Labs grubu**: Dijital ürünlerimiz or Eğitim teknolojilerimiz
+  - a link to the product page
+  - **“LABS mega menüsünde göster”**, a menu line and a badge
+- **“Tüm Labs projeleri”** (`/labs-projeleri`) lists every published project in the two groups.
+- **The LABS mega menu is filled from the projects.** Its columns use the new automatic types `LABS_PRODUCT` / `LABS_EDTECH`: projects of that group marked for the menu, in admin order, then any hand-made links of the column.
+  - The menu's foot link “LABS — genel bakış” is replaced by **“Tüm Labs projeleri”**, and the top item's link points to `/labs-projeleri`.
+  - Navigation seed v4 copied the existing menu products (inkwell, PERDOS, DoInteractive, BeyazTahta) into the collection and switched the columns. It also removed the hand-made “Uygulama Vitrini” and “Tüm Labs projeleri” links.
+  - The `/labs` CMS page is untouched; it is simply no longer linked from the menu.
+- **Blog removed entirely:**
+  - API: admin posts and taxonomies, the public posts endpoints, the sitemap entries, global search hits, media usage
+  - web: `/blog`, `/yonetim/blog`, post preview, the “Son yazılar” block, the blog OG cards
+  - validation schemas, the seed and the tests
+
+  Migration `20261201120000_remove_blog_labs_projects` drops the post and taxonomy tables and deletes the POST revision history: the append-only trigger is paused only for that statement, and the `RevisionEntity` enum becomes `PAGE` only. It also deletes menu links to `/blog` and “Son yazılar” draft blocks. On a server the pre-deploy dump (ADR-048) holds the last copy of any posts.

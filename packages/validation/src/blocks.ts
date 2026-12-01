@@ -241,12 +241,6 @@ export const BLOCK_SCHEMAS = {
     /** Ask for the organisation (always on for the corporate training form). */
     showCompany: z.boolean().default(false),
   }),
-  POST_LIST: z.object({
-    ...section,
-    heading: optText(160),
-    limit: z.enum(['3', '6', '9']).default('3'),
-    categorySlug: optText(160),
-  }),
   /** Published entries of a CMS collection (ADR-030). */
   COLLECTION_LIST: z.object({
     ...section,
@@ -769,17 +763,6 @@ export const BLOCK_DESCRIPTORS: BlockDescriptor[] = [
       { name: 'showCompany', label: 'Kurum adını sor', kind: 'checkbox' },
     ],
     defaults: { formKey: 'contact', showCompany: false },
-  },
-  {
-    type: 'POST_LIST',
-    label: 'Son yazılar',
-    description: 'Blogdan en son yayınlanan yazılar.',
-    fields: [
-      heading,
-      { name: 'limit', label: 'Adet', kind: 'select', options: [{ value: '3', label: '3' }, { value: '6', label: '6' }, { value: '9', label: '9' }] },
-      { name: 'categorySlug', label: 'Kategori (kısa ad, isteğe bağlı)', kind: 'text' },
-    ],
-    defaults: { limit: '3' },
   },
   {
     type: 'COLLECTION_LIST',

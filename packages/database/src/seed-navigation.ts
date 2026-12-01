@@ -7,7 +7,7 @@
 import { type DbClient } from './index.js';
 
 const VERSION_KEY = 'navigation.version';
-const VERSION = 3;
+const VERSION = 4;
 
 type Node = Record<string, unknown>;
 const text = (t: string): Node => ({ type: 'text', text: t });
@@ -98,6 +98,7 @@ export async function seedNavigation(db: DbClient): Promise<void> {
   const current = typeof done?.value === 'number' ? done.value : 0;
   if (current < 2) await seedV2(db);
   if (current < 3) await seedV3(db);
+  if (current < 4) await seedV4(db);
   await db.setting.upsert({ where: { key: VERSION_KEY }, create: { key: VERSION_KEY, value: VERSION }, update: { value: VERSION } });
 }
 
@@ -128,6 +129,57 @@ async function seedV3(db: DbClient) {
     const corp = await col('Kurumsal', 2, 'CTA');
     await link(corp.id, 0, { label: 'Kurumsal katalog', pageId: catalogPage, description: 'Ekibinize özel eğitim programlarımızı inceleyin.' });
   });
+}
+
+/** Fallback menu lines for products whose menu link had none (fresh databases). */
+const LABS_DESCRIPTIONS: Record<string, string> = {
+  DoInteractive: 'QR ile katılım, anonim soru, canlı yoklama',
+  BeyazTahta: 'Çizerek anlatın, birlikte düşünün',
+};
+
+/**
+ * v4 (ADR-049): Labs products become a collection (Koleksiyonlar → Labs projeleri). The products
+ * linked in the two LABS columns are copied there (shown in the menu, same order), and the columns
+ * switch to the automatic LABS_PRODUCT / LABS_EDTECH types. Their hand-made links (incl. the
+ * “Uygulama Vitrini” and “Tüm Labs projeleri” shortcuts) are removed: the menu now ends with a
+ * “Tüm Labs projeleri” link to /labs-projeleri.
+ */
+async function seedV4(db: DbClient) {
+  const menu = await db.navigationMenu.findUnique({ where: { key: 'HEADER' }, include: { items: { orderBy: { position: 'asc' } } } });
+  if (!menu) return;
+  const top = menu.items.find((i) => !i.parentId && i.label.toLocaleUpperCase('tr-TR') === 'LABS');
+  if (!top) return;
+  const columns = menu.items.filter((i) => i.parentId === top.id);
+  const category = (label: string, index: number) => (/eğitim/i.test(label) ? 'EDTECH' : /ürün|apps/i.test(label) ? 'PRODUCT' : index === 0 ? 'PRODUCT' : 'EDTECH');
+  const pages = await db.pageTranslation.findMany({ where: { locale: 'tr', pageId: { in: menu.items.flatMap((i) => (i.pageId ? [i.pageId] : [])) } }, select: { pageId: true, slug: true } });
+  const pathOf = (i: { pageId: string | null; url: string | null }) => (i.pageId ? (pages.find((x) => x.pageId === i.pageId)?.slug ?? null) : i.url)?.replace(/^(?!\/|https?:)/, '/') ?? null;
+  let order = 0;
+  for (const [index, col] of columns.entries()) {
+    const kind = category(col.label, index);
+    const links = menu.items.filter((i) => i.parentId === col.id && i.style !== 'MUTED');
+    for (const l of links) {
+      const href = pathOf(l);
+      if (!href) continue;
+      const exists = await db.collectionItem.findFirst({ where: { kind: 'LABS_PROJECT', title: l.label, deletedAt: null }, select: { id: true } });
+      if (exists) continue;
+      const description = l.description ?? LABS_DESCRIPTIONS[l.label] ?? null;
+      await db.collectionItem.create({
+        data: {
+          kind: 'LABS_PROJECT',
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          title: l.label,
+          summary: description,
+          sortOrder: order++,
+          data: { category: kind, href, showInMenu: true, ...(description ? { menuDescription: description } : {}) },
+        },
+      });
+    }
+    await db.$transaction([
+      db.navigationItem.deleteMany({ where: { parentId: col.id } }),
+      db.navigationItem.update({ where: { id: col.id }, data: { style: kind === 'PRODUCT' ? 'LABS_PRODUCT' : 'LABS_EDTECH' } }),
+    ]);
+  }
 }
 
 async function seedV2(db: DbClient) {

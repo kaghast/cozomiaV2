@@ -236,10 +236,6 @@ export class MediaService {
            OR EXISTS (SELECT 1 FROM page_blocks b WHERE b.translation_id = pt.id AND b.data::text LIKE ${needle})
            OR EXISTS (SELECT 1 FROM content_revisions r WHERE r.id IN (pt.published_revision_id, pt.scheduled_revision_id) AND r.snapshot::text LIKE ${needle})
       UNION ALL
-      SELECT 'Yazı: ' || t.title FROM posts p JOIN post_translations t ON t.post_id = p.id
-        WHERE p.deleted_at IS NULL AND (p.cover_media_id = ${id}::uuid
-           OR EXISTS (SELECT 1 FROM content_revisions r WHERE r.id IN (t.published_revision_id, t.scheduled_revision_id) AND r.snapshot::text LIKE ${needle}))
-      UNION ALL
       SELECT 'Koleksiyon: ' || c.title FROM collection_items c WHERE c.deleted_at IS NULL AND (c.cover_media_id = ${id}::uuid OR c.data::text LIKE ${needle})
       UNION ALL
       SELECT 'Program: ' || pr.title FROM programs pr WHERE pr.deleted_at IS NULL AND pr.cover_media_id = ${id}::uuid

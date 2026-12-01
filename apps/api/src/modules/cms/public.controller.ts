@@ -9,17 +9,10 @@ import { clientIp } from '../../common/throttle/throttler.guard.js';
 import { type AuthedRequest, Public, SkipCsrf } from '../identity/index.js';
 import { CollectionsService } from './collections.service.js';
 import { PagesService } from './pages.service.js';
-import { PostsService } from './posts.service.js';
 import { RedirectsService } from './redirects.service.js';
 import { SiteService } from './site.service.js';
 
 const slugQuery = z.object({ slug: z.string().trim().max(160).regex(/^[a-z0-9-]*$/).default('') });
-const postsQuery = z.object({
-  page: z.coerce.number().int().min(1).max(500).default(1),
-  pageSize: z.coerce.number().int().min(1).max(30).default(9),
-  category: z.string().max(160).regex(/^[a-z0-9-]+$/).optional(),
-  tag: z.string().max(160).regex(/^[a-z0-9-]+$/).optional(),
-});
 
 /**
  * Read-only public content API (consumed by the web app's server with ISR caching, and by
@@ -31,7 +24,6 @@ const postsQuery = z.object({
 export class PublicContentController {
   constructor(
     private readonly pages: PagesService,
-    private readonly posts: PostsService,
     private readonly site: SiteService,
     private readonly redirects: RedirectsService,
     private readonly collections: CollectionsService,
@@ -43,26 +35,6 @@ export class PublicContentController {
     const page = await this.pages.publicBySlug(q.slug || null);
     if (!page) throw AppException.notFound('Sayfa bulunamadı.');
     return { data: page };
-  }
-
-  @Get('posts')
-  @ApiZodQuery(postsQuery)
-  posts_(@Query(zodPipe(postsQuery)) q: z.output<typeof postsQuery>) {
-    return this.posts.publicList(q);
-  }
-
-  @Get('posts/:slug')
-  async post(@Param('slug') slug: string) {
-    if (!/^[a-z0-9-]{1,160}$/.test(slug)) throw AppException.notFound('Yazı bulunamadı.');
-    const post = await this.posts.publicBySlug(slug);
-    if (!post) throw AppException.notFound('Yazı bulunamadı.');
-    return { data: post };
-  }
-
-  @Get('taxonomies')
-  async taxonomies() {
-    const all = await this.posts.taxonomies();
-    return { data: all.filter((t) => t.postCount > 0).map(({ id: _id, ...t }) => t) };
   }
 
   @Get('site')
@@ -78,9 +50,9 @@ export class PublicContentController {
 
   @Get('sitemap')
   async sitemap() {
-    const [pages, posts, items] = await Promise.all([this.pages.publishedIndex(), this.posts.publishedIndex(), this.collections.publishedIndex()]);
+    const [pages, items] = await Promise.all([this.pages.publishedIndex(), this.collections.publishedIndex()]);
     return {
-      data: [...pages, ...posts, ...items].filter((e) => !e.noindex).map((e) => ({ path: e.path, updatedAt: e.updatedAt })),
+      data: [...pages, ...items].filter((e) => !e.noindex).map((e) => ({ path: e.path, updatedAt: e.updatedAt })),
     };
   }
 

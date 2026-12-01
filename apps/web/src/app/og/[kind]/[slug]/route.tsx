@@ -1,12 +1,11 @@
 import { ImageResponse } from 'next/og';
-import { getCollectionEntry, getPage, getPost, getSite } from '@/lib/cms';
+import { getCollectionEntry, getPage, getSite } from '@/lib/cms';
 import { getProgram } from '@/lib/commerce';
 
 export const revalidate = 300;
 
 const KINDS: Record<string, { label: string; load: (slug: string) => Promise<{ title: string; summary?: string | null } | null> }> = {
   sayfa: { label: '', load: async (s) => (await getPage(s)) },
-  blog: { label: 'Blog', load: async (s) => (await getPost(s)) },
   egitim: { label: 'Eğitim', load: async (s) => (await getProgram(s)) },
   proje: { label: 'Proje', load: async (s) => (await getCollectionEntry('PROJECT', s)) },
   etkinlik: { label: 'Etkinlik', load: async (s) => (await getCollectionEntry('EVENT', s)) },

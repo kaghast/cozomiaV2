@@ -4,12 +4,11 @@ import Link from 'next/link';
 import { type CSSProperties, type ReactNode } from 'react';
 import { CmsImage } from '@/components/content/cms-image';
 import { ContactForm } from '@/components/content/contact-form';
-import { PostCard } from '@/components/content/post-card';
 import { RichText } from '@/components/content/rich-text';
 import { VideoEmbed } from '@/components/content/video-embed';
 import { Accent } from '@/components/site/accent';
 import { Icon } from '@/components/site/icon';
-import { type BlockDto, type CollectionEntry, getCollection, getForm, getPosts, type MediaDto } from '@/lib/cms';
+import { type BlockDto, type CollectionEntry, getCollection, getForm, type MediaDto } from '@/lib/cms';
 import { getProgram } from '@/lib/commerce';
 import { DELIVERY_LABEL, formatTl, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
 import { AgendaBody, ContentUpdatesBody, EnrollBody, GiftShowcaseSection, ModulesBody } from './program-blocks';
@@ -106,8 +105,6 @@ function BlockSwitch({ type, data, media, first, chrome, program }: { type: Bloc
       return <Video data={data as BlockData<'VIDEO'>} chrome={chrome} />;
     case 'CONTACT_FORM':
       return <ContactFormBlock data={data as BlockData<'CONTACT_FORM'>} chrome={chrome} />;
-    case 'POST_LIST':
-      return <PostList data={data as BlockData<'POST_LIST'>} chrome={chrome} />;
     case 'COLLECTION_LIST':
       return <CollectionList data={data as BlockData<'COLLECTION_LIST'>} chrome={chrome} />;
     case 'AGENDA':
@@ -758,23 +755,6 @@ function ListHead({ heading, intro, href, label }: { heading?: string; intro?: s
         {label} <Icon name="arrow" size="xs" />
       </Link>
     </div>
-  );
-}
-
-async function PostList({ data, chrome }: { data: BlockData<'POST_LIST'>; chrome: Chrome }) {
-  const posts = await getPosts({ pageSize: Number(data.limit), category: data.categorySlug });
-  if (!posts.data.length) return null;
-  return (
-    <Section data={data} chrome={chrome}>
-      <ListHead heading={data.heading ?? 'Yazılar'} href="/blog" label="Tüm yazılar" />
-      <div className="cz-grid gap-y-12">
-        {posts.data.map((p, i) => (
-          <div key={p.slug} className="md:col-span-6 lg:col-span-4" data-reveal style={delay(i % 3)}>
-            <PostCard post={p} />
-          </div>
-        ))}
-      </div>
-    </Section>
   );
 }
 

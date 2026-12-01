@@ -14,6 +14,7 @@ const HELP: Record<string, string> = {
   EVENT: 'Yaklaşan etkinlikler /etkinlikler sayfasında listelenir; her etkinliğin kendi sayfası olur.',
   PROJECT: 'Portfolyo: /projeler sayfası ve proje detay sayfaları.',
   SERVICE: 'Kurumsal hizmetler; Hizmetler sayfasına blokla eklenir.',
+  LABS_PROJECT: 'Dijital ürünler ve eğitim teknolojileri: “Tüm Labs projeleri” sayfası ve LABS mega menüsü.',
 };
 
 export default async function Page() {

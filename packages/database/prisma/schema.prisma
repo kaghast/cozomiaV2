@@ -42,7 +42,6 @@ model User {
   consentRecords         ConsentRecord[]
   auditLogs              AuditLog[]
   mediaUploaded          Media[]
-  postsAuthored          Post[]
   pagesAuthored          Page[]
   revisionsCreated       ContentRevision[]
   formSubmissionsHandled FormSubmission[]
@@ -418,7 +417,6 @@ model PageBlock {
 
 enum RevisionEntity {
   PAGE
-  POST
 }
 
 enum RevisionKind {
@@ -443,116 +441,6 @@ model ContentRevision {
 
   @@index([entityType, translationId, createdAt(sort: Desc)])
   @@map("content_revisions")
-}
-
-model Post {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  authorId     String?   @map("author_id") @db.Uuid
-  coverMediaId String?   @map("cover_media_id") @db.Uuid
-  isFeatured   Boolean   @default(false) @map("is_featured")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
-
-  author       User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  cover        Media?            @relation("PostCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
-  translations PostTranslation[]
-  categories   PostCategory[]
-  tags         PostTag[]
-
-  @@map("posts")
-}
-
-model PostTranslation {
-  id                    String        @id @default(uuid(7)) @db.Uuid
-  postId                String        @map("post_id") @db.Uuid
-  locale                String        @default("tr") @db.VarChar(10)
-  title                 String        @db.VarChar(200)
-  slug                  String        @db.VarChar(160)
-  excerpt               String?       @db.VarChar(500)
-  /// Rich text as a TipTap/ProseMirror JSON document (rendered through an allow-list).
-  body                  Json
-  readingMinutes        Int           @default(1) @map("reading_minutes")
-  seoTitle              String?       @map("seo_title") @db.VarChar(200)
-  seoDescription        String?       @map("seo_description") @db.VarChar(320)
-  noindex               Boolean       @default(false)
-  status                ContentStatus @default(DRAFT)
-  hasUnpublishedChanges Boolean       @default(true) @map("has_unpublished_changes")
-  publishedRevisionId   String?       @map("published_revision_id") @db.Uuid
-  publishedSlug         String?       @map("published_slug") @db.VarChar(160)
-  publishedAt           DateTime?     @map("published_at") @db.Timestamptz(3)
-  scheduledRevisionId   String?       @map("scheduled_revision_id") @db.Uuid
-  scheduledAt           DateTime?     @map("scheduled_at") @db.Timestamptz(3)
-  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@unique([postId, locale])
-  @@unique([locale, slug])
-  @@unique([locale, publishedSlug])
-  @@index([status, publishedAt(sort: Desc)])
-  @@map("post_translations")
-}
-
-enum TaxonomyKind {
-  CATEGORY
-  TAG
-}
-
-/// Blog categories and tags (same shape; `kind` separates them).
-model Taxonomy {
-  id        String       @id @default(uuid(7)) @db.Uuid
-  kind      TaxonomyKind
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  translations   TaxonomyTranslation[]
-  postCategories PostCategory[]
-  postTags       PostTag[]
-
-  @@index([kind])
-  @@map("taxonomies")
-}
-
-model TaxonomyTranslation {
-  id          String       @id @default(uuid(7)) @db.Uuid
-  taxonomyId  String       @map("taxonomy_id") @db.Uuid
-  kind        TaxonomyKind
-  locale      String       @default("tr") @db.VarChar(10)
-  name        String       @db.VarChar(120)
-  slug        String       @db.VarChar(160)
-  description String?      @db.VarChar(500)
-
-  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
-
-  @@unique([taxonomyId, locale])
-  @@unique([kind, locale, slug])
-  @@map("taxonomy_translations")
-}
-
-model PostCategory {
-  postId     String @map("post_id") @db.Uuid
-  taxonomyId String @map("taxonomy_id") @db.Uuid
-
-  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
-
-  @@id([postId, taxonomyId])
-  @@index([taxonomyId])
-  @@map("post_categories")
-}
-
-model PostTag {
-  postId     String @map("post_id") @db.Uuid
-  taxonomyId String @map("taxonomy_id") @db.Uuid
-
-  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
-
-  @@id([postId, taxonomyId])
-  @@index([taxonomyId])
-  @@map("post_tags")
 }
 
 enum MediaBucket {
@@ -602,7 +490,6 @@ model Media {
   uploadedBy       User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   variants         MediaVariant[]
   pageOg           PageTranslation[] @relation("PageOgImage")
-  postCovers       Post[]            @relation("PostCover")
   programCovers    Program[]         @relation("ProgramCover")
   collectionCovers CollectionItem[]  @relation("CollectionCover")
 
@@ -1691,6 +1578,8 @@ enum CollectionKind {
   EVENT
   PROJECT
   SERVICE
+  /// Labs products and education technologies (ADR-049): the “Tüm Labs projeleri” page and the LABS mega menu.
+  LABS_PROJECT
 }
 
 model CollectionItem {

@@ -217,32 +217,55 @@ describe('Media library', () => {
   });
 });
 
-describe('Blog', () => {
-  it('publishes posts and filters by category', async () => {
-    const cat = (await h.http().post('/api/v1/cms/taxonomies').set(auth(editor)).send({ kind: 'CATEGORY', name: 'Veri görselleştirme', slug: 'veri-gorsellestirme' }).expect(201)).body.data;
-    const post = (
-      await h
-        .http()
-        .post('/api/v1/cms/posts')
-        .set(auth(editor))
-        .send({ title: 'İlk yazı', slug: 'ilk-yazi', body: para('Merhaba dünya '.repeat(300)), categoryIds: [cat.id] })
-        .expect(201)
-    ).body.data;
-    await h.http().get('/api/v1/public/posts/ilk-yazi').expect(404);
-    await h.http().post(`/api/v1/cms/posts/${post.id}/publish`).set(auth(editor)).send({}).expect(200);
-
-    const one = await h.http().get('/api/v1/public/posts/ilk-yazi').expect(200);
-    expect(one.body.data.readingMinutes).toBeGreaterThanOrEqual(3);
-    expect(one.body.data.author.name).toBe('Test Kullanıcı');
-    const list = await h.http().get('/api/v1/public/posts?category=veri-gorsellestirme').expect(200);
-    expect(list.body.data.map((p: { slug: string }) => p.slug)).toEqual(['ilk-yazi']);
-    const none = await h.http().get('/api/v1/public/posts?category=baska').expect(200);
-    expect(none.body.meta.total).toBe(0);
-
+describe('Sitemap', () => {
+  it('lists published pages only', async () => {
     const sitemap = await h.http().get('/api/v1/public/sitemap').expect(200);
     const paths = sitemap.body.data.map((e: { path: string }) => e.path);
-    expect(paths).toEqual(expect.arrayContaining(['/', '/iletisim', '/blog/ilk-yazi']));
+    expect(paths).toEqual(expect.arrayContaining(['/', '/iletisim']));
     expect(paths).not.toContain('/hakkimizda'); // seeded as draft
+    expect(paths.some((x: string) => x.startsWith('/blog'))).toBe(false);
+  });
+});
+
+describe('Labs projects (ADR-049)', () => {
+  it('fills the LABS mega menu from projects marked “show in menu” and lists every project', async () => {
+    type Col = { label: string; style: string; items: { label: string; href: string; description?: string | null }[] };
+    const labsMenu = async () => {
+      const site = await h.http().get('/api/v1/public/site').expect(200);
+      return site.body.data.navigation.HEADER.find((i: { label: string }) => i.label === 'LABS') as { href: string; columns: Col[] };
+    };
+    const before = await labsMenu();
+    expect(before.href).toBe('/labs-projeleri');
+    expect(before.columns.map((c) => [c.label, c.style])).toEqual([
+      ['Dijital ürünlerimiz', 'LABS_PRODUCT'],
+      ['Eğitim teknolojilerimiz', 'LABS_EDTECH'],
+    ]);
+    expect(before.columns[1]!.items.map((x) => [x.label, x.href, x.description])).toEqual([
+      ['DoInteractive', '/dointeractive', 'QR ile katılım, anonim soru, canlı yoklama'],
+      ['BeyazTahta', '/beyaztahta', 'Çizerek anlatın, birlikte düşünün'],
+    ]);
+
+    // A new project that is not shown in the menu: listed on the page, not in the menu.
+    const created = await h
+      .http()
+      .post('/api/v1/cms/collections/labs_project')
+      .set(auth(editor))
+      .send({ kind: 'LABS_PROJECT', status: 'PUBLISHED', title: 'Quizler', summary: 'Sınıf içi hızlı testler', data: { category: 'EDTECH', href: '/quizler', showInMenu: false } })
+      .expect(201);
+    await h.http().post('/api/v1/cms/collections/labs_project').set(auth(editor)).send({ kind: 'LABS_PROJECT', title: 'Grupsuz', data: { href: '/x' } }).expect(422);
+    const list = await h.http().get('/api/v1/public/collections/labs_project').expect(200);
+    expect(list.body.data.map((x: { title: string }) => x.title)).toEqual(expect.arrayContaining(['inkwell', 'PERDOS', 'DoInteractive', 'BeyazTahta', 'Quizler']));
+    expect((await labsMenu()).columns[1]!.items.map((x) => x.label)).toEqual(['DoInteractive', 'BeyazTahta']);
+
+    // Marked for the menu: it appears in its group's column.
+    const id = created.body.data.id as string;
+    await h
+      .http()
+      .put(`/api/v1/cms/collection-items/${id}`)
+      .set(auth(editor))
+      .send({ kind: 'LABS_PROJECT', status: 'PUBLISHED', title: 'Quizler', data: { category: 'EDTECH', href: '/quizler', showInMenu: true } })
+      .expect(200);
+    expect((await labsMenu()).columns[1]!.items.map((x) => x.label)).toEqual(['DoInteractive', 'BeyazTahta', 'Quizler']);
   });
 });
 
@@ -253,13 +276,12 @@ describe('Navigation, forms and consent', () => {
     const header: Item[] = site.body.data.navigation.HEADER;
     // Hakkımızda is a draft → hidden; LABS and Eğitimler are mega menus (ADR-038).
     expect(header.map((i) => i.label)).toEqual(['Anasayfa', 'LABS', 'Eğitimler', 'İletişim']);
-    expect(header.map((i) => i.href)).toEqual(['/', '/labs', '/egitimler', '/iletisim']);
+    expect(header.map((i) => i.href)).toEqual(['/', '/labs-projeleri', '/egitimler', '/iletisim']);
     const labs = header.find((i) => i.label === 'LABS')!;
     expect(labs.columns!.map((c) => c.label)).toEqual(['Dijital ürünlerimiz', 'Eğitim teknolojilerimiz']);
     expect(labs.columns![0]!.items.map((x) => [x.label, x.href, x.style])).toEqual([
       ['inkwell', '/inkwell', 'DEFAULT'],
       ['PERDOS', '/perdos', 'DEFAULT'],
-      ['Uygulama Vitrini', '/labs', 'MUTED'],
     ]);
     // Eğitimler (ADR-039): soonest programme (automatic, kept without links), categories, corporate catalogue button.
     const edu = header.find((i) => i.label === 'Eğitimler')! as Item & { columns: { label: string; style: string; items: { label: string; href: string }[] }[] };
@@ -279,7 +301,7 @@ describe('Navigation, forms and consent', () => {
     const mega = {
       items: [
         { label: 'LABS', pageId: labs, columns: [{ label: 'Yaklaşan', style: 'NEXT_PROGRAM', items: [] }, { label: 'Uygulamalar', items: [{ label: 'inkwell', url: '/inkwell', description: 'Yazı aracı' }, { label: 'Tümü', url: '/labs', style: 'MUTED' }] }] },
-        { label: 'Blog', url: '/blog' },
+        { label: 'İletişim', url: '/iletisim' },
       ],
     };
     // A column link without a target and a plain item without a target are refused.
@@ -291,7 +313,7 @@ describe('Navigation, forms and consent', () => {
     expect(saved.body.data[1].columns).toEqual([]);
     const site = await h.http().get('/api/v1/public/site').expect(200);
     expect(site.body.data.navigation.HEADER[0]).toMatchObject({ label: 'LABS', href: '/labs', columns: [{ label: 'Yaklaşan', style: 'NEXT_PROGRAM', items: [] }, { label: 'Uygulamalar', href: null, style: 'LINKS' }] });
-    expect(site.body.data.navigation.HEADER[1]).toEqual({ label: 'Blog', href: '/blog', external: false, openInNewTab: false });
+    expect(site.body.data.navigation.HEADER[1]).toEqual({ label: 'İletişim', href: '/iletisim', external: false, openInNewTab: false });
   });
 
   it('stores submissions, flags honeypot spam silently and notifies staff', async () => {
