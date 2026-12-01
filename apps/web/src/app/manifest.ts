@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     background_color: '#f9f9f9',
     theme_color: '#f9f9f9',
-    // Provisional icons (neutral wordmark tiles) until the official logo is supplied.
+    // The Cozomia mark from the favicon (app/icon.svg) on the paper background; maskable keeps it in the safe zone.
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

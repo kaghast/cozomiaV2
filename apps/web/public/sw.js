@@ -3,7 +3,7 @@
  * Deliberately does NOT cache API responses or authenticated pages (private data must never
  * be served from a shared cache). Only the offline page and static icons are precached.
  */
-const VERSION = 'cz-v1';
+const VERSION = 'cz-v2';
 const PRECACHE = ['/offline.html', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
