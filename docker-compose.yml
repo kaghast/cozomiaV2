@@ -221,6 +221,8 @@ services:
 
   # Nightly encrypted backups. Optional until the backup bucket exists: without BACKUP_* the
   # container stays up, logs a warning every hour and reports unhealthy (DEPLOYMENT.md §6).
+  # Its health (first check only after 1 h) is left out of Coolify's resource status, so an
+  # unconfigured or still-starting backup does not mark the whole site "Degraded".
   backup:
     build:
       context: .
@@ -248,6 +250,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    exclude_from_hc: true
 
 # Persistent data. NEVER rename these keys: Coolify stores them as `<resource-uuid>_<key>`, so a
 # renamed key (or a NEW Coolify resource) starts with empty volumes. To change the Git repository,

@@ -53,7 +53,7 @@ The host needs only Coolify/Docker — no Node.js, PostgreSQL or Redis installat
    | `PAYMENT_PROVIDER` | `disabled` until the iyzico merchant account is approved, then `iyzico` with `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` (`IYZICO_BASE_URL` defaults to live) |
    | `SMTP_URL` | `smtps://user:pass@smtp.provider.com:465` |
    | `MAIL_FROM` | `Cozomia <no-reply@cozomia.com>` |
-   | `BACKUP_*` | see §6 — optional for the first deploy; without them the `backup` container stays up, logs a warning every hour and shows as unhealthy |
+   | `BACKUP_*` | see §6 — optional for the first deploy; without them the `backup` container stays up, logs a warning every hour and shows as unhealthy in `docker ps` (left out of Coolify's resource status, so the site is not shown as “Degraded”) |
    | `STORAGE_DRIVER` | `local` (default; uploads on the `media-data` volume) or `s3` with `S3_*` and `S3_PUBLIC_BASE_URL` |
 
    Required by the compose file (the deploy stops with “… is required” if one is missing): `WEB_ORIGIN`, `API_PUBLIC_URL`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `HASH_PEPPER`, `INTERNAL_API_TOKEN`, `DATA_ENCRYPTION_KEY`, `SMTP_URL`. Everything else has a safe default (WhatsApp, İYS, web push and payments start disabled; staff 2FA starts on).
@@ -98,7 +98,7 @@ Incident and maintenance procedures: [RUNBOOKS.md](RUNBOOKS.md).
 
 ## 6. Backups & restore
 
-Until `BACKUP_AGE_RECIPIENT`, `BACKUP_BUCKET` and `BACKUP_S3_*` are set, **no backups are taken**: the container only logs a warning and reports unhealthy. Configure it before real data goes in.
+Until `BACKUP_AGE_RECIPIENT`, `BACKUP_BUCKET` and `BACKUP_S3_*` are set, **no backups are taken**: the container only logs a warning and reports unhealthy (in `docker ps`; it is excluded from Coolify's resource status). Configure it before real data goes in.
 
 The `backup` service runs `pg_dump -Fc` daily at `BACKUP_HOUR` (Istanbul time), encrypts it with [age](https://age-encryption.org) to `BACKUP_AGE_RECIPIENT`, uploads to `BACKUP_BUCKET` via rclone, keeps `BACKUP_RETENTION_DAYS` daily and 12 monthly copies.
 
