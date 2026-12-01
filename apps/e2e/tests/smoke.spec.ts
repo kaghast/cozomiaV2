@@ -36,7 +36,7 @@ test('lifelong courses show a purchase action instead of a start date', async ({
   test.skip((await cards.count()) === 0, 'no published lifelong course');
   for (const card of await cards.all()) {
     await expect(card.getByText('Başlangıç', { exact: true })).toHaveCount(0);
-    await expect(card.getByRole('button', { name: /satın al$/ }).or(card.getByRole('link', { name: /incele$/ }))).toBeVisible();
+    await expect(card.getByRole('button', { name: /^Satın al/ }).or(card.getByRole('link', { name: /^İncele/ }))).toBeVisible();
   }
 });
 

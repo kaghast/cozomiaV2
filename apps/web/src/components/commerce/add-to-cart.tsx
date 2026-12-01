@@ -105,8 +105,8 @@ export function BuyNowButton({ program, className = 'cz-btn cz-btn--red cz-btn--
   const canBuy = Boolean(program.productId) && program.purchasable;
   if (!canBuy)
     return (
-      <Link href={`/egitimler/${program.slug}`} className="cz-btn cz-btn--ghost cz-btn--sm" aria-label={`${program.title}: incele`}>
-        İncele
+      <Link href={`/egitimler/${program.slug}`} className="cz-btn cz-btn--ghost cz-btn--sm">
+        İncele<span className="sr-only">: {program.title}</span>
       </Link>
     );
   const buy = async () => {
@@ -123,8 +123,9 @@ export function BuyNowButton({ program, className = 'cz-btn cz-btn--red cz-btn--
   };
   return (
     <span className="grid justify-items-start gap-1.5">
-      <button type="button" className={className} onClick={buy} disabled={busy} aria-busy={busy} aria-label={`${program.title}: satın al`} data-track="cta" data-track-label="Satın al">
+      <button type="button" className={className} onClick={buy} disabled={busy} aria-busy={busy} data-track="cta" data-track-label="Satın al">
         {busy ? 'Ekleniyor…' : 'Satın al'}
+        <span className="sr-only">: {program.title}</span>
       </button>
       {error ? (
         <span role="alert" className="text-xs text-danger">
