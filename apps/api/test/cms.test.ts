@@ -242,6 +242,7 @@ describe('Labs projects (ADR-049)', () => {
     expect(before.columns[1]!.items.map((x) => [x.label, x.href, x.description])).toEqual([
       ['DoInteractive', '/dointeractive', 'QR ile katılım, anonim soru, canlı yoklama'],
       ['BeyazTahta', '/beyaztahta', 'Çizerek anlatın, birlikte düşünün'],
+      ['PersonaLoop', '/personaloop', 'AI personas for roleplay and UX testing'],
     ]);
 
     // A new project that is not shown in the menu: listed on the page, not in the menu.
@@ -254,7 +255,7 @@ describe('Labs projects (ADR-049)', () => {
     await h.http().post('/api/v1/cms/collections/labs_project').set(auth(editor)).send({ kind: 'LABS_PROJECT', title: 'Grupsuz', data: { href: '/x' } }).expect(422);
     const list = await h.http().get('/api/v1/public/collections/labs_project').expect(200);
     expect(list.body.data.map((x: { title: string }) => x.title)).toEqual(expect.arrayContaining(['inkwell', 'PERDOS', 'DoInteractive', 'BeyazTahta', 'Quizler']));
-    expect((await labsMenu()).columns[1]!.items.map((x) => x.label)).toEqual(['DoInteractive', 'BeyazTahta']);
+    expect((await labsMenu()).columns[1]!.items.map((x) => x.label)).toEqual(['DoInteractive', 'BeyazTahta', 'PersonaLoop']);
 
     // Marked for the menu: it appears in its group's column.
     const id = created.body.data.id as string;
@@ -264,7 +265,7 @@ describe('Labs projects (ADR-049)', () => {
       .set(auth(editor))
       .send({ kind: 'LABS_PROJECT', status: 'PUBLISHED', title: 'Quizler', data: { category: 'EDTECH', href: '/quizler', showInMenu: true } })
       .expect(200);
-    expect((await labsMenu()).columns[1]!.items.map((x) => x.label)).toEqual(['DoInteractive', 'BeyazTahta', 'Quizler']);
+    expect((await labsMenu()).columns[1]!.items.map((x) => x.label)).toEqual(['DoInteractive', 'BeyazTahta', 'PersonaLoop', 'Quizler']);
   });
 });
 
@@ -338,6 +339,21 @@ describe('Navigation, forms and consent', () => {
     expect(spamList.body.meta.total).toBe(1);
     await h.http().post('/api/v1/public/forms/olmayan/submissions').send(body).expect(404);
     await h.http().post('/api/v1/public/forms/contact/submissions').send({ ...body, privacyAck: false }).expect(422);
+  });
+
+  it('stores early-access sign-ups without a phone, with the use case as the subject (ADR-050)', async () => {
+    const base = { name: 'Ada Lovelace', email: 'Ada@Example.com', privacyAck: true };
+    const bad = await h.http().post('/api/v1/public/forms/personaloop/early-access').send(base).expect(422);
+    expect(JSON.stringify(bad.body)).toContain('Please choose what you would mainly use it for.');
+    const ok = await h
+      .http()
+      .post('/api/v1/public/forms/personaloop/early-access')
+      .send({ ...base, useCase: 'Roleplay and Professional Training', role: 'L&D manager', company: 'Analytical Engines', marketingConsent: true, pagePath: '/personaloop' })
+      .expect(201);
+    expect(ok.body.data.message).toContain('early-access list'); // seeded with the Labs pages
+    const row = await h.prisma.formSubmission.findFirstOrThrow({ where: { form: { key: 'personaloop' } } });
+    expect(row).toMatchObject({ email: 'ada@example.com', phone: null, subject: 'Roleplay and Professional Training', company: 'Analytical Engines', marketingConsent: true });
+    expect(row.message).toContain('Role / background: L&D manager');
   });
 
   it('records cookie consent choices', async () => {

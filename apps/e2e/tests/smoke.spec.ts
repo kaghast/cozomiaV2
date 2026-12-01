@@ -63,6 +63,16 @@ test('all Labs projects are listed in two groups and linked from the LABS menu',
   await expect(page.getByText('LABS — genel bakış')).toHaveCount(0);
 });
 
+test('PersonaLoop early-access form validates in English and preselects the studio', async ({ page }) => {
+  await open(page, '/personaloop');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('people who don’t exist');
+  await page.getByRole('link', { name: /Get early access to Synthetic User Testing/ }).click();
+  await expect(page.getByLabel('What would you primarily use PersonaLoop for? *')).toHaveValue('UX Research and Usability Testing');
+  await page.getByRole('button', { name: 'Request Early Access' }).click();
+  await expect(page.getByText('Please enter your name.')).toBeVisible();
+  await expect(page.getByText('Please confirm that you have read the privacy notice.')).toBeVisible();
+});
+
 test('empty cart shows the empty state', async ({ page }) => {
   await open(page, '/sepet');
   await expect(page.getByRole('heading', { name: /Sepetiniz.*boş/ })).toBeVisible();

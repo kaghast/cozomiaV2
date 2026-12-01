@@ -10,6 +10,7 @@ export const PUBLIC_PAGES = [
   { path: '/iletisim', name: 'İletişim' },
   { path: '/labs', name: 'Labs' },
   { path: '/labs-projeleri', name: 'Tüm Labs projeleri' },
+  { path: '/personaloop', name: 'PersonaLoop' },
   { path: '/dointeractive', name: 'DoInteractive' },
   { path: '/beyaztahta', name: 'BeyazTahta' },
   { path: '/kurumsal-katalog', name: 'Kurumsal katalog' },

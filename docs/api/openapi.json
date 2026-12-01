@@ -2998,6 +2998,90 @@
         ]
       }
     },
+    "/api/v1/public/forms/{key}/early-access": {
+      "post": {
+        "operationId": "PublicContentController_earlyAccess",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "company": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "role": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "useCase": {
+                    "type": "string",
+                    "enum": [
+                      "UX Research and Usability Testing",
+                      "Product Design and Development",
+                      "Roleplay and Professional Training",
+                      "Education and Academic Research",
+                      "Customer Experience and Sales",
+                      "Other"
+                    ]
+                  },
+                  "privacyAck": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "marketingConsent": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "pagePath": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "website": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "useCase",
+                  "privacyAck"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public: content"
+        ]
+      }
+    },
     "/api/v1/public/consents": {
       "post": {
         "operationId": "PublicContentController_consent",

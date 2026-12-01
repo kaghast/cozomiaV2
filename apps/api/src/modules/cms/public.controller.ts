@@ -1,4 +1,4 @@
-import { consentSubmitSchema, formSubmissionSchema } from '@cozomia/validation';
+import { consentSubmitSchema, earlyAccessSchema, formSubmissionSchema } from '@cozomia/validation';
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -70,6 +70,26 @@ export class PublicContentController {
   @ApiZodBody(formSubmissionSchema)
   async submit(@Param('key') key: string, @Body(zodPipe(formSubmissionSchema)) body: z.output<typeof formSubmissionSchema>, @Req() req: AuthedRequest) {
     return { data: await this.site.submit(key, body, clientIp(req)) };
+  }
+
+  /**
+   * Early-access list of a product page (ADR-050). Stored as a normal form submission — the use
+   * case is the subject (CRM lead title), role and organization go into the message.
+   */
+  @SkipCsrf()
+  @Throttle({ default: { limit: () => Math.max(1, Math.round((5 * Number(process.env.AUTH_RATE_LIMIT ?? 10)) / 10)), ttl: 60_000 } })
+  @Post('forms/:key/early-access')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiZodBody(earlyAccessSchema)
+  async earlyAccess(@Param('key') key: string, @Body(zodPipe(earlyAccessSchema)) body: z.output<typeof earlyAccessSchema>, @Req() req: AuthedRequest) {
+    const message = [`Primary use: ${body.useCase}`, body.role ? `Role / background: ${body.role}` : null, body.company ? `Organization: ${body.company}` : null].filter(Boolean).join('\n');
+    return {
+      data: await this.site.submit(
+        key,
+        { name: body.name, email: body.email, phone: undefined as never, company: body.company, subject: body.useCase, message, privacyAck: true, marketingConsent: body.marketingConsent, pagePath: body.pagePath, website: body.website },
+        clientIp(req),
+      ),
+    };
   }
 
   @SkipCsrf()

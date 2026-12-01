@@ -401,7 +401,39 @@ async function seedLabsPage(db: DbClient, p: LabsPage): Promise<void> {
   });
 }
 
-/** DoInteractive and BeyazTahta landing pages with their demo / purchase request forms. */
+/**
+ * PersonaLoop (ADR-050): a coded landing page at /personaloop (not CMS blocks), its early-access
+ * form and its entry in the Labs projects (education technologies, shown in the LABS menu).
+ * Idempotent; never overwrites editor changes.
+ */
+async function seedPersonaLoop(db: DbClient): Promise<void> {
+  await db.formDefinition.upsert({
+    where: { key: 'personaloop' },
+    create: {
+      key: 'personaloop',
+      title: 'PersonaLoop early access',
+      successMessage: 'Thank you — you are on the PersonaLoop early-access list. We will write to you when the first studio opens for testing.',
+    },
+    update: {},
+  });
+  const exists = await db.collectionItem.findFirst({ where: { kind: 'LABS_PROJECT', title: 'PersonaLoop', deletedAt: null }, select: { id: true } });
+  if (exists) return;
+  const last = await db.collectionItem.aggregate({ where: { kind: 'LABS_PROJECT', deletedAt: null }, _max: { sortOrder: true } });
+  await db.collectionItem.create({
+    data: {
+      kind: 'LABS_PROJECT',
+      status: 'PUBLISHED',
+      publishedAt: new Date(),
+      title: 'PersonaLoop',
+      summary: 'AI personas for roleplay training and synthetic user testing, in one platform.',
+      sortOrder: (last._max.sortOrder ?? 0) + 10,
+      data: { category: 'EDTECH', href: '/personaloop', showInMenu: true, menuDescription: 'AI personas for roleplay and UX testing', badge: 'Early access' },
+    },
+  });
+}
+
+/** DoInteractive and BeyazTahta landing pages with their demo / purchase request forms; PersonaLoop's form and Labs entry. */
 export async function seedLabsPages(db: DbClient): Promise<void> {
   for (const p of LABS_PAGES) await seedLabsPage(db, p);
+  await seedPersonaLoop(db);
 }

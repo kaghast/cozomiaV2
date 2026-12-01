@@ -19,6 +19,7 @@ Last updated: 2026-11-30
 **UI touch-ups (2026-12-01):** `/egitimler` shows only the type filters (no education subnav, no divider above the filters); the learner portal now uses the site's primary navigation and footer (shared `getSiteChrome`), with its account menu in a left sidebar (a scrolling row on mobile); the certificate verification page uses the sign-in page's warm glass style.
 **Pricing (ADR-047, 2026-12-01):** price plans with early-bird tiers (N days before the normal price date); special-day discount rules under Yönetim → Fiyatlandırma; lifelong cards with “Satın al”; gift showcase and content-updates landing blocks.
 **Labs & blog (ADR-049, 2026-12-01):** Labs projects collection + “Tüm Labs projeleri” page (/labs-projeleri); LABS mega menu filled from projects marked for the menu; blog removed (code, tables, menu links).
+**PersonaLoop (ADR-050, 2026-12-01):** English Labs landing page /personaloop with custom mockups and an early-access list (form → CRM lead by use case); listed under LABS → Eğitim teknolojilerimiz.
 Next: Phase 6B remainder — load test on payments/collect/chat, authenticated (admin/portal) accessibility scans and a manual screen-reader pass, OWASP ASVS checklist, image scanning, CSP nonces (D5, see ADR-045). Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval. Payments go live only after the iyzico sandbox run (DEPLOYMENT.md §7a) and merchant approval.
 Still not done: first deploy to a real Coolify server.
 

@@ -313,3 +313,34 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
   - validation schemas, the seed and the tests
 
   Migration `20261201120000_remove_blog_labs_projects` drops the post and taxonomy tables and deletes the POST revision history: the append-only trigger is paused only for that statement, and the `RevisionEntity` enum becomes `PAGE` only. It also deletes menu links to `/blog` and “Son yazılar” draft blocks. On a server the pre-deploy dump (ADR-048) holds the last copy of any posts.
+
+### ADR-050 PersonaLoop landing page and early-access list — ACCEPTED (2026-12-01 owner request)
+- **What:** `/personaloop` is the first international (English, `lang="en"`) Labs product page. It validates demand for PersonaLoop, an AI roleplay + synthetic user research product, before it is built.
+- **Built in code, not CMS blocks:** the brief needs custom product mockups that blocks cannot express:
+  - the hero simulation diagram
+  - the Roleplay Studio and Synthetic User Testing screens
+  - the persona profile and the evaluation bars
+
+  It uses only the site's design system (charcoal, vermilion, paper; display and mono fonts; `cz-` components; `pl-` styles in `styles/personaloop.css`) and keeps the site header and footer. Copy changes are code changes.
+- **Positioning** (from a scan of Saltana, Woxa, Smart Role and Synthetic Users):
+  - one persona library shared by training and research
+  - findings and scores linked to the evidence they came from
+  - every simulated result labelled as simulated
+
+  No statistics, customer names or testimonials are invented, and every mockup is marked “Illustrative”.
+- **Early-access form:** a new `earlyAccessSchema` and `POST /public/forms/:key/early-access`. It takes name, e-mail, optional organization and role, a required primary use case (6 options), the privacy acknowledgement and an optional product-updates consent; there is no phone field.
+  - It is stored as a normal form submission of the new `personaloop` form: the use case is the subject and the role/organization go in the message.
+  - The usual `cms.form.submitted` sync creates a CRM contact and a lead **titled with the use case**, plus the e-mail consent record.
+  - Staff see entries in Yönetim → Form gönderimleri; notifications are set there.
+  - The studio links preselect the matching use case.
+- **Measurement** (first-party, consent-gated tracker):
+  - page views
+  - CTA clicks labelled `PersonaLoop · hero|interest|form · …`, which include interest per studio
+  - conversions `form_submit` labelled `personaloop: <use case>`
+  - submissions and CRM leads by use case for the real counts
+- **Other wiring:**
+  - Labs project entry (Eğitim teknolojileri, shown in the LABS menu)
+  - OG card `/og/labs/personaloop`
+  - sitemap entries for coded pages
+  - `personaloop` reserved as a CMS slug
+- **Open:** the privacy notice is Turkish-only, so the form says so. An English notice is needed before international promotion.

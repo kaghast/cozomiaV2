@@ -4,8 +4,14 @@ import { getProgram } from '@/lib/commerce';
 
 export const revalidate = 300;
 
+/** Product pages built in code (ADR-050). */
+const LABS_PAGES: Record<string, { title: string; summary: string }> = {
+  personaloop: { title: 'PersonaLoop', summary: 'Create personas. Simulate people. Understand behavior.' },
+};
+
 const KINDS: Record<string, { label: string; load: (slug: string) => Promise<{ title: string; summary?: string | null } | null> }> = {
   sayfa: { label: '', load: async (s) => (await getPage(s)) },
+  labs: { label: 'Cozomia Labs', load: async (s) => LABS_PAGES[s] ?? null },
   egitim: { label: 'Eğitim', load: async (s) => (await getProgram(s)) },
   proje: { label: 'Proje', load: async (s) => (await getCollectionEntry('PROJECT', s)) },
   etkinlik: { label: 'Etkinlik', load: async (s) => (await getCollectionEntry('EVENT', s)) },

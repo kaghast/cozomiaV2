@@ -197,6 +197,37 @@ export const formSubmissionSchema = z.object({
 });
 export type FormSubmissionInput = z.input<typeof formSubmissionSchema>;
 
+/**
+ * Early-access / waitlist form for international product pages (ADR-050, PersonaLoop): English
+ * messages, no phone, a required primary use case (stored as the submission subject and the CRM
+ * lead title, so interest per product area can be counted).
+ */
+export const EARLY_ACCESS_USE_CASES = [
+  'UX Research and Usability Testing',
+  'Product Design and Development',
+  'Roleplay and Professional Training',
+  'Education and Academic Research',
+  'Customer Experience and Sales',
+  'Other',
+] as const;
+export const earlyAccessSchema = z.object({
+  name: z.string().trim().min(2, 'Please enter your name.').max(160, 'Please use at most 160 characters.'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email('Please enter a valid email address.').max(254)),
+  company: z.string().trim().max(160, 'Please use at most 160 characters.').optional(),
+  role: z.string().trim().max(160, 'Please use at most 160 characters.').optional(),
+  useCase: z.enum(EARLY_ACCESS_USE_CASES, { error: 'Please choose what you would mainly use it for.' }),
+  privacyAck: z.literal(true, { error: 'Please confirm that you have read the privacy notice.' }),
+  marketingConsent: z.boolean().default(false),
+  pagePath: z.string().max(500).optional(),
+  /** Honeypot: real users never fill this hidden field. */
+  website: z.string().max(200).optional(),
+});
+export type EarlyAccessInput = z.input<typeof earlyAccessSchema>;
+
 export const formSubmissionStatusSchema = z.object({
   status: z.enum(['NEW', 'IN_PROGRESS', 'DONE', 'SPAM']),
   internalNote: z.string().trim().max(2000).optional().nullable(),

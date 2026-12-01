@@ -26,6 +26,7 @@ export const RESERVED_SLUGS = new Set([
   'odeme',
   'sertifika',
   'labs-projeleri',
+  'personaloop',
 ]);
 
 export function assertSlugAllowed(slug: string) {
