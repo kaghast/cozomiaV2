@@ -160,6 +160,14 @@ The "Google ile giriş yap / kayıt ol" buttons appear only when the API has bot
 3. Put the client ID and secret into Coolify as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (runtime only — they are not build-time values) and redeploy. `API_PUBLIC_URL` must be the public API address: the redirect URI is built from it and must match Google's list exactly.
 4. Test: */giris → Google ile giriş yap* with a new Google account (lands on *Hesabım*, account created and verified), then with an address that already has a password account (linked; the password keeps working).
 
+## 7d-3. Google Analytics 4 (ADR-054)
+
+1. In Google Analytics, open property **559459397** → *Admin → Data streams*. If there is no web stream yet, add one for `https://cozomia.com`. Copy its **Measurement ID** (`G-…`).
+2. In the same stream, open *Enhanced measurement* and turn **off** "Page changes based on browser history events". The site sends its own page view on every navigation; leaving it on would count page views twice.
+3. In Coolify, set `GA_MEASUREMENT_ID=G-…`. It is a **build-time** value (it is passed as a build argument), so redeploy afterwards.
+4. Check: open the site in a private window. Before you accept cookies, the browser's network tab shows no request to Google. After you accept analytics, *Reports → Realtime* in GA shows the visit.
+5. Update the cookie policy and the privacy notice in the CMS so they name Google Analytics, its cookies (`_ga`, `_ga_<id>`, up to 2 years) and that data goes abroad. Have counsel confirm the wording.
+
 ## 7e. Staff 2FA and KVKK operations (Phase 6A)
 
 - **2FA:** `STAFF_MFA_REQUIRED` is on by default in production and staging. After the first deploy, every staff member is sent to *Hesabım → Güvenlik* on their first visit to the admin and enrols with an authenticator app; ask them to store the recovery codes. Make sure `DATA_ENCRYPTION_KEY` is set before anyone enrols — the TOTP secrets are encrypted with it, and losing or changing the key without re-encryption means everyone must enrol again (an administrator resets a user's 2FA on the user page). Keep at least two super admins with 2FA so one can reset the other.

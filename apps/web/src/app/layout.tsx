@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Providers } from '@/components/providers';
+import { GoogleAnalytics } from '@/components/site/google-analytics';
 import { Tracker } from '@/components/site/tracker';
 import { SITE_URL } from '@/lib/env';
 
@@ -31,6 +32,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+/** GA4 web stream id (G-…), build time like the other NEXT_PUBLIC_ values; empty = GA off (ADR-054). */
+const GA_MEASUREMENT_ID = /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? '') ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID! : null;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const messages = await getMessages();
   const t = await getTranslations('common');
@@ -49,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {/* Consent-gated; inert until the visitor accepts analytics. */}
             <Suspense fallback={null}>
               <Tracker />
+              {GA_MEASUREMENT_ID ? <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} /> : null}
             </Suspense>
           </Providers>
         </NextIntlClientProvider>

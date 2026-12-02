@@ -38,6 +38,13 @@ function readConsent(): Consent | null {
   }
 }
 
+/** The visitor's current cookie choice, or null before they chose (or after a policy change). */
+export function consentChoice(): { analytics: boolean; marketing: boolean } | null {
+  if (typeof document === 'undefined') return null;
+  const c = readConsent();
+  return c ? { analytics: c.a === true, marketing: c.m === true } : null;
+}
+
 /** Current analytics consent (later phases load trackers only when this is true). */
 export function hasAnalyticsConsent(): boolean {
   return typeof document !== 'undefined' && readConsent()?.a === true;

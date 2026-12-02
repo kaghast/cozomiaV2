@@ -6,21 +6,25 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 /**
  * Content-Security-Policy without nonces (ADR-027): nonces would force dynamic rendering and
  * defeat ISR, so inline scripts stay allowed, but every *origin* is pinned — no third-party
- * scripts, frames only from the two video hosts, connections only to the API, no plugins,
+ * scripts (except Google Analytics when configured, ADR-054), frames only from the two video hosts, connections only to the API, no plugins,
  * no <base> hijacking, no framing by other sites.
  */
 function contentSecurityPolicy() {
   const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000');
   const ws = `${api.protocol === 'https:' ? 'wss' : 'ws'}://${api.host}`;
   const dev = process.env.NODE_ENV !== 'production';
+  // Google Analytics 4 (ADR-054): its hosts are allowed only when a measurement id is set.
+  const ga = /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? '');
+  const gaScript = ga ? ' https://www.googletagmanager.com' : '';
+  const gaConnect = ga ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}${gaScript}`,
     "style-src 'self' 'unsafe-inline'",
     // Media is served by the API (local driver) or an S3/CDN host (https).
     `img-src 'self' data: blob: ${api.origin} https:`,
     "font-src 'self'",
-    `connect-src 'self' ${api.origin} ${ws}`,
+    `connect-src 'self' ${api.origin} ${ws}${gaConnect}`,
     'frame-src https://www.youtube-nocookie.com https://player.vimeo.com',
     "media-src 'self' https:",
     "object-src 'none'",

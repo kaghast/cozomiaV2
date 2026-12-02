@@ -208,11 +208,14 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${API_PUBLIC_URL:?API_PUBLIC_URL is required}
         NEXT_PUBLIC_SITE_URL: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+        # Google Analytics 4 web stream id (G-…); empty = off (ADR-054).
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-production}
       NEXT_PUBLIC_API_URL: ${API_PUBLIC_URL}
       NEXT_PUBLIC_SITE_URL: ${WEB_ORIGIN}
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
       API_INTERNAL_URL: http://api:4000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
     expose:
