@@ -1,8 +1,8 @@
 /**
  * Effective price (ADR-047): the currently valid price row (cohort price first, then the lowest,
  * e.g. an early-bird tier) and, when that row is a normal price, the best active special-day
- * discount (e.g. 23 Nisan) for the programme. Early-bird tiers are never discounted further; while
- * one runs, the special-day price applies instead when it is cheaper (ADR-056).
+ * discount (e.g. 23 Nisan) for the programme. A live rule overrides the price plan: early-bird
+ * tiers pause and the rule's discount applies to the normal price (ADR-058).
  * Pure — covered by unit tests.
  */
 
@@ -62,17 +62,13 @@ export function effectivePrice<P extends PriceRow>(prices: P[], cohortId: string
   if (!row) return null;
   // Highest active price of the same scope = the normal price, shown struck through.
   const regular = prices.filter((p) => p.isActive && (p.cohortId === null || p.cohortId === cohortId)).reduce((m, p) => Math.max(m, p.amountMinor), 0);
-  const live = activeRule(rules, programId, now);
-  let rule = row.earlyDays === null ? live : null;
-  // ADR-056: discounts never stack, but the buyer gets the better one. While an early-bird tier
-  // runs, a live special-day discount on the normal price wins when it is cheaper.
-  if (live && row.earlyDays !== null) {
-    // The normal price usually starts on the event date, so its future start is ignored here.
+  const rule = activeRule(rules, programId, now);
+  // ADR-058: a live pricing rule overrides the programme's price plan. Early-bird tiers pause and
+  // the rule's discount applies to the normal price (its future start is ignored, since the normal
+  // price usually starts on the event date). Discounts never stack.
+  if (rule && row.earlyDays !== null) {
     const normal = currentPrice(prices.filter((p) => p.earlyDays === null).map((p) => ({ ...p, validFrom: null })), cohortId, now);
-    if (normal && discounted(normal.amountMinor, live.percent) < row.amountMinor) {
-      row = normal;
-      rule = live;
-    }
+    if (normal) row = normal;
   }
   const amountMinor = rule ? discounted(row.amountMinor, rule.percent) : row.amountMinor;
   const validTo = rule ? (row.validTo && row.validTo < rule.endsAt ? row.validTo : rule.endsAt) : row.validTo;

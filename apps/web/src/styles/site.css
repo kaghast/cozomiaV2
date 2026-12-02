@@ -2069,7 +2069,10 @@ html:has(.cz-promo-strip):has(.cz-subnav) {
     }
   }
 
+  /* ADR-058: half the usual section padding, plus breathing room (20 %) above and below. */
   .cz-promo {
+    padding-block: calc(var(--cz-section-y) * 0.5);
+    margin-block: calc(var(--cz-section-y) * 0.2);
     position: relative;
     overflow: hidden;
     isolation: isolate;
@@ -2171,7 +2174,7 @@ html:has(.cz-promo-strip):has(.cz-subnav) {
 
   /* Home showcase (ADR-056): big figure, countdown, large cards. */
   .cz-promo--feature {
-    padding-block: clamp(5rem, 4rem + 5vw, 9rem);
+    padding-block: clamp(2.5rem, 2rem + 2.5vw, 4.5rem);
     background:
       radial-gradient(60% 80% at 100% 0%, rgb(255 255 255 / 0.2), transparent 65%),
       radial-gradient(50% 70% at 0% 100%, rgb(0 0 0 / 0.22), transparent 70%),

@@ -42,19 +42,22 @@ describe('price plan tiers', () => {
 });
 
 describe('special-day rules', () => {
-  it('discount the normal price only', () => {
+  it('override the price plan: early-bird tiers pause and the normal price is discounted (ADR-058)', () => {
     expect(effectivePrice(plan, null, [rule()], 'prog', D)!.amountMinor).toBe(320_000);
-    expect(effectivePrice(plan, null, [rule()], 'prog', at(45))!.amountMinor).toBe(X / 4);
-  });
-
-  it('replace an early-bird tier only when the discounted normal price is cheaper', () => {
-    // 60 % off X = 160.000 < X/2 (30-day tier), but not < X/4 (60-day tier).
-    const big = rule({ percent: 60 });
-    const e = effectivePrice(plan, null, [big], 'prog', at(10))!;
-    expect(e.amountMinor).toBe(160_000);
+    // 20 % off X = 320.000, even though the 60-day tier (X/4) would be cheaper.
+    const e = effectivePrice(plan, null, [rule()], 'prog', at(45))!;
+    expect(e.amountMinor).toBe(320_000);
     expect(e.ruleId).toBe('r1');
     expect(e.row.earlyDays).toBeNull();
-    expect(effectivePrice(plan, null, [big], 'prog', at(45))!.ruleId).toBeNull();
+    expect(e.regularMinor).toBe(X);
+    expect(effectivePrice(plan, null, [rule({ percent: 60 })], 'prog', at(10))!.amountMinor).toBe(160_000);
+    // Once the rule ends (or for programmes outside it) the tiers apply again.
+    expect(effectivePrice(plan, null, [rule({ programIds: ['other'] })], 'prog', at(45))!.amountMinor).toBe(X / 4);
+  });
+
+  it('discount a lone early-bird row when there is no normal price', () => {
+    const only = plan.filter((p) => p.earlyDays !== null);
+    expect(effectivePrice(only, null, [rule()], 'prog', at(45))!.amountMinor).toBe(80_000);
   });
 
   it('label the price and end with the rule', () => {

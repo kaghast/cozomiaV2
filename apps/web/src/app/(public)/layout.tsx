@@ -5,6 +5,7 @@ import { ChatWidget } from '@/components/site/chat-widget';
 import { CONSENT_PRECHECK_SCRIPT, ConsentBanner } from '@/components/site/consent-banner';
 import { EducationSubNav, SiteEffects, SiteHeader } from '@/components/site/site-header';
 import { SiteFooter } from '@/components/site/site-footer';
+import { SiteStructuredData } from '@/components/site/structured-data';
 import { PromoStrip } from '@/components/site/promo-strip';
 import { TopBar } from '@/components/site/top-bar';
 import { getPromotions } from '@/lib/commerce';
@@ -37,6 +38,7 @@ export default async function PublicLayout({ children }: { children: React.React
         cookiePolicyHref={cookiePolicy?.path ?? null}
       />
       <SiteEffects />
+      <SiteStructuredData settings={settings} />
       <Suspense fallback={null}>
         <ChatWidget privacyHref={privacyNotice?.path ?? null} />
       </Suspense>

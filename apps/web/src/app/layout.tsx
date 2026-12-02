@@ -7,6 +7,7 @@ import { Suspense } from 'react';
 import { Providers } from '@/components/providers';
 import { GoogleAnalytics } from '@/components/site/google-analytics';
 import { Tracker } from '@/components/site/tracker';
+import { getSite } from '@/lib/cms';
 import { SITE_URL } from '@/lib/env';
 
 // Brand typefaces from the design files (self-hosted by next/font at build time — CSP font-src 'self').
@@ -16,8 +17,11 @@ const display = Catamaran({ subsets: ['latin', 'latin-ext'], variable: '--font-d
 const mono = JetBrains_Mono({ subsets: ['latin', 'latin-ext'], variable: '--font-mono', display: 'swap', weight: ['400', '500'] });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('common');
+  const [t, site] = await Promise.all([getTranslations('common'), getSite()]);
+  const google = site.settings.googleSiteVerification;
   return {
+    // Google Search Console ownership (Site ayarları → Google, ADR-058).
+    ...(google ? { verification: { google } } : {}),
     metadataBase: new URL(SITE_URL),
     title: { default: t('brand'), template: `%s · ${t('brand')}` },
     description: t('tagline'),

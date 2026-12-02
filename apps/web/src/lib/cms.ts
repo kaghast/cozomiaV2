@@ -35,6 +35,7 @@ const FALLBACK_SITE: SiteData = {
     contactPhone: '0532 682 07 17',
     address: '',
     social: { instagram: '', linkedin: '', youtube: '', x: '' },
+    googleSiteVerification: '',
     defaultOgImage: null,
   },
   navigation: { HEADER: [], HEADER_CTA: [], EDUCATION: [], FOOTER: [] },

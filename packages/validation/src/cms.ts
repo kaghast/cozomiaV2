@@ -209,6 +209,17 @@ export const siteSettingsSchema = z.object({
       x: z.union([z.url(), z.literal('')]).default(''),
     })
     .default({ instagram: '', linkedin: '', youtube: '', x: '' }),
+  /**
+   * Google Search Console ownership token (ADR-058), rendered as
+   * `<meta name="google-site-verification">`. The whole meta tag may be pasted; the token is kept.
+   */
+  googleSiteVerification: z
+    .string()
+    .trim()
+    .max(300)
+    .default('')
+    .transform((v) => /content=["']([^"']*)["']/.exec(v)?.[1]?.trim() ?? v)
+    .refine((v) => v === '' || /^[A-Za-z0-9_-]{10,100}$/.test(v), 'Search Console’un verdiği doğrulama kodunu ya da meta etiketinin tamamını yapıştırın.'),
 });
 export type SiteSettings = z.output<typeof siteSettingsSchema>;
 export type SiteSettingsInput = z.input<typeof siteSettingsSchema>;

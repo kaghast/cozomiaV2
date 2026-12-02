@@ -28,12 +28,12 @@ export function PromotionsSection({ promos, current = null, feature = false }: {
   const heading = own ? `Bu eğitimde *%${pctOff(own, promo.percent)} indirim*` : feature ? `${scope} *%${promo.percent}* indirim fırsatı` : `${scope} *%${promo.percent} indirim*`;
   // "23 Nisan" → "23 Nisan kampanyası"; a name that already says "kampanya" is used as it is.
   const campaign = /kampanya/i.test(promo.name) ? promo.name : `${promo.name} kampanyası`;
-  const earlyNote = 'Erken kayıt fiyatı daha avantajlıysa o fiyat geçerli olur.';
+  const earlyNote = 'Kampanya süresince erken kayıt fiyatları yerine kampanya fiyatı geçerlidir.';
   const lead = own
-    ? own.earlyBird
-      ? `${campaign} sürüyor; bu eğitimin erken kayıt fiyatı kampanyadan da avantajlı: ${own.regularMinor ? `${formatTl(own.regularMinor)} yerine ` : ''}${formatTl(own.amountMinor)}. Son gün: ${deadline}.`
-      : `${campaign} kapsamında kayıt ücreti ${own.regularMinor ? `${formatTl(own.regularMinor)} yerine ` : ''}${formatTl(own.amountMinor)}. Kampanyanın son günü: ${deadline}.`
+    ? `${campaign} kapsamında kayıt ücreti ${own.regularMinor ? `${formatTl(own.regularMinor)} yerine ` : ''}${formatTl(own.amountMinor)}. Kampanyanın son günü: ${deadline}.`
     : `${campaign} kapsamında normal fiyatlar %${promo.percent} indirimli. ${earlyNote} Son gün: ${deadline}.`;
+  // "Tüm eğitimler" sits under the cards (ADR-058); a programme page keeps its own sign-up button.
+  const allLink = !own && !feature;
 
   return (
     <section id="kampanya" className={`cz-section cz-promo${feature ? ' cz-promo--feature' : ''}`} aria-labelledby="cz-promo-title">
@@ -67,11 +67,11 @@ export function PromotionsSection({ promos, current = null, feature = false }: {
               <strong>{deadline}</strong>
             </p>
             <PromoCountdown endsAt={promo.endsAt} />
-            {feature ? null : (
-              <Link href={own ? '#kayit' : '/egitimler'} className="cz-btn cz-btn--light mt-5" data-track="cta" data-track-label={`Kampanya · ${promo.name}`}>
-                {own ? 'İndirimli kayıt ol' : 'Tüm eğitimler'} <Icon name="arrow" />
+            {own ? (
+              <Link href="#kayit" className="cz-btn cz-btn--light mt-5" data-track="cta" data-track-label={`Kampanya · ${promo.name}`}>
+                İndirimli kayıt ol <Icon name="arrow" />
               </Link>
-            )}
+            ) : null}
           </div>
         </div>
         {cards.length ? (
@@ -87,10 +87,7 @@ export function PromotionsSection({ promos, current = null, feature = false }: {
                       <span className="cz-promo__img cz-promo__img--empty" aria-hidden="true" />
                     )}
                     <span className="cz-promo__body">
-                      <span className="cz-label">
-                        {KIND_LABEL[c.kind as keyof typeof KIND_LABEL] ?? 'Eğitim'}
-                        {c.earlyBird ? ' · Erken kayıt fiyatı' : ''}
-                      </span>
+                      <span className="cz-label">{KIND_LABEL[c.kind as keyof typeof KIND_LABEL] ?? 'Eğitim'}</span>
                       <span className="cz-promo__title">{c.title}</span>
                       <span className="cz-promo__price">
                         {c.regularMinor ? <s aria-label={`Normal fiyat ${formatTl(c.regularMinor)}`}>{formatTl(c.regularMinor)}</s> : null}
@@ -110,6 +107,13 @@ export function PromotionsSection({ promos, current = null, feature = false }: {
               </p>
             ) : null}
           </>
+        ) : null}
+        {allLink ? (
+          <p className="mt-10 text-center">
+            <Link href="/egitimler" className="cz-btn cz-btn--light" data-track="cta" data-track-label={`Kampanya · ${promo.name}`}>
+              Tüm eğitimler <Icon name="arrow" />
+            </Link>
+          </p>
         ) : null}
       </div>
     </section>

@@ -1909,6 +1909,11 @@
                         ]
                       }
                     }
+                  },
+                  "googleSiteVerification": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
                   }
                 },
                 "required": [

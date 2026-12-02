@@ -239,6 +239,18 @@ export function SiteSettingsForm({ canEdit }: { canEdit: boolean }) {
               </Field>
             ))}
           </div>
+          <Field
+            id="googleSiteVerification"
+            label="Google Search Console doğrulama kodu"
+            hint="Search Console → Mülk ekle → URL öneki → HTML etiketi. Meta etiketinin tamamını ya da yalnızca content değerini yapıştırın. Site haritası: /sitemap.xml"
+            error={errors.googleSiteVerification}
+          >
+            <Input
+              placeholder='<meta name="google-site-verification" content="…" />'
+              value={s.googleSiteVerification}
+              onChange={(e) => setS({ ...s, googleSiteVerification: e.target.value })}
+            />
+          </Field>
           {canEdit ? (
             <Button className="justify-self-start" loading={save.isPending} onClick={() => save.mutate()}>
               Kaydet

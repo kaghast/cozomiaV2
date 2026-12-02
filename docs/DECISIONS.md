@@ -421,3 +421,12 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
   - **CRM:** the request lands on the customer's contact timeline. It is support, not sales, so it creates no lead and no marketing-consent record.
   - **API:** `GET/POST /me/requests`, `GET /me/requests/:id`, `POST /me/requests/:id/replies`, `POST /me/requests/:id/resolve`; staff use `POST /cms/form-submissions/:id/replies` and `PUT /cms/form-submissions/:id/request-status` (crm.update). The list filters by `requestStatus`.
   - **Data:** `form_submissions` gains `user_id`, `request_status`, `answered_at`, `resolved_at`, `rating` (1–5) and `rating_comment`; the new table `form_submission_replies` holds the thread. The migration also creates the form type.
+
+### ADR-058 Live pricing rules override price plans; Google Search Console — ACCEPTED (2026-12-02 owner request)
+- **Pricing:** while a pricing rule is live for a programme, it overrides the programme's price plan. Early-bird tiers pause and the rule's discount applies to the normal price, even when a tier would be cheaper. This replaces the ADR-056 "better of the two" choice. Cart, checkout and the public prices use the same `effectivePrice`, so they always agree. When the rule ends, the tiers apply again. Discounts still never stack.
+- **Campaign section:** half the usual section padding, plus 20 % of it as space above and below. On the programme list the "Tüm eğitimler" button moved under the programme cards.
+- **Google:**
+  - Site ayarları has a Search Console verification field. The whole `<meta name="google-site-verification">` tag or just its token can be pasted; the site renders the meta tag.
+  - `robots.txt` in production points to `/sitemap.xml`.
+  - Every public page carries Organization + WebSite JSON-LD (name, logo, contact channels, social profiles from Site ayarları).
+  - Google Analytics stays as in ADR-054. Site Kit itself is a WordPress plugin; these pieces are its equivalent here.
