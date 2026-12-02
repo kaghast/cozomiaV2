@@ -2168,4 +2168,73 @@ html:has(.cz-promo-strip):has(.cz-subnav) {
     background: var(--cz-accent-soft, #f6e1df);
     color: var(--cz-accent);
   }
+
+  /* Home showcase (ADR-056): big figure, countdown, large cards. */
+  .cz-promo--feature {
+    padding-block: clamp(5rem, 4rem + 5vw, 9rem);
+    background:
+      radial-gradient(60% 80% at 100% 0%, rgb(255 255 255 / 0.2), transparent 65%),
+      radial-gradient(50% 70% at 0% 100%, rgb(0 0 0 / 0.22), transparent 70%),
+      linear-gradient(150deg, #c0312a 0%, #8f201b 100%);
+  }
+  .cz-promo__figure {
+    display: inline-flex;
+    align-items: flex-start;
+    font-size: clamp(6rem, 4rem + 9vw, 13rem);
+    font-weight: 700;
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    margin-bottom: 1.5rem;
+  }
+  .cz-promo__figure span {
+    font-size: 0.4em;
+    margin-top: 0.15em;
+    margin-right: 0.05em;
+    opacity: 0.85;
+  }
+  .cz-promo__countdown {
+    display: inline-flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .cz-promo__countdown span {
+    display: grid;
+    justify-items: center;
+    min-width: 4.25rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 14px;
+    background: rgb(249 249 249 / 0.14);
+    font-size: 0.75rem;
+  }
+  .cz-promo__countdown strong {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  .cz-promo--feature .cz-promo__cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+  .cz-promo--feature .cz-promo__card {
+    grid-template-columns: 1fr;
+    align-items: start;
+    padding: 0;
+    overflow: hidden;
+  }
+  .cz-promo--feature .cz-promo__img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border-radius: 0;
+  }
+  .cz-promo--feature .cz-promo__body {
+    padding: 0.5rem 1.25rem 1.25rem;
+    gap: 0.5rem;
+  }
+  .cz-promo--feature .cz-promo__title {
+    font-size: 1.125rem;
+  }
+  .cz-promo--feature .cz-promo__price strong {
+    font-size: 1.375rem;
+  }
 }

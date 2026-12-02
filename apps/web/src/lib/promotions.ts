@@ -16,7 +16,9 @@ export interface Promotion {
     summary: string | null;
     cover: MediaDto | null;
     amountMinor: number;
-    regularMinor: number;
+    regularMinor: number | null;
+    /** The early-bird tier is cheaper than the campaign price and is what is sold (ADR-056). */
+    earlyBird: boolean;
   }[];
 }
 

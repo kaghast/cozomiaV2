@@ -19,6 +19,7 @@ import { randomToken, sha256 } from '../../common/security/crypto.js';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { ActivityService } from '../crm/activity.service.js';
 import { ContactsService } from '../crm/contacts.service.js';
+import { WelcomeService } from '../crm/welcome.service.js';
 import { type AuthUser } from '../identity/index.js';
 import { AuditService, pageMeta } from '../system/index.js';
 import { chatReplyMail } from './communication.mails.js';
@@ -63,6 +64,7 @@ export class ChatService {
     private readonly audit: AuditService,
     private readonly mail: MailJobs,
     private readonly jobs: JobsService,
+    private readonly welcome: WelcomeService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -178,7 +180,75 @@ export class ChatService {
     });
 
     await this.announceNew(conv.id, 'WEB_CHAT', input.name, input.message);
+    if (contactId) await this.welcome.send(contactId, { kind: 'chat' });
     return { conversation: await this.customerView(conv.id), token };
+  }
+
+  /**
+   * The visitor accepted an invitation (ADR-056): the conversation starts at once, opened by the
+   * invitation text and assigned to the agent who sent it, without the pre-chat form. Name and
+   * e-mail can be given later in the thread (`setCustomerContact`).
+   */
+  async startFromInvitation(input: { invitationId: string; visitorId: string; path?: string }, id: ChatIdentity) {
+    const settings = await this.settings();
+    if (!settings.enabled) throw AppException.badRequest('VALIDATION_FAILED', 'Canlı destek şu anda kapalı.');
+    const invitation = await this.prisma.chatInvitation.findFirst({ where: { id: input.invitationId, visitorId: input.visitorId, status: { in: ['SENT', 'ACCEPTED'] }, conversationId: null } });
+    if (!invitation) throw AppException.notFound('Davet bulunamadı ya da süresi doldu.');
+    const now = new Date();
+    const existing = await this.findForCustomer(id);
+    if (existing && existing.status !== 'CLOSED') {
+      await this.prisma.chatInvitation.update({ where: { id: invitation.id }, data: { status: 'ACCEPTED', respondedAt: invitation.respondedAt ?? now, conversationId: existing.id } });
+      return { conversation: await this.customerView(existing.id), token: null };
+    }
+
+    const user = id.user ? await this.prisma.user.findUnique({ where: { id: id.user.id }, include: { profile: true, crmContact: true } }) : null;
+    const name = user ? `${user.profile?.firstName ?? ''} ${user.profile?.lastName ?? ''}`.trim() || null : null;
+    const contactId = user?.crmContact?.id ?? null;
+    const token = user ? null : randomToken(32);
+    const conv = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.conversation.create({
+        data: {
+          channel: 'WEB_CHAT',
+          status: 'OPEN',
+          userId: user?.id ?? null,
+          contactId,
+          visitorId: input.visitorId,
+          tokenHash: token ? sha256(token) : null,
+          customerName: name,
+          customerEmail: user?.email ?? null,
+          startPath: input.path ?? invitation.path ?? null,
+          assigneeId: invitation.sentById,
+          lastMessageAt: now,
+        },
+      });
+      await tx.message.create({ data: { conversationId: c.id, direction: 'SYSTEM', senderUserId: invitation.sentById, body: invitation.message, meta: { public: true, invitation: invitation.id }, createdAt: now } });
+      await tx.chatInvitation.update({ where: { id: invitation.id }, data: { status: 'ACCEPTED', respondedAt: invitation.respondedAt ?? now, conversationId: c.id } });
+      if (contactId) await this.activity.record({ contactId, visitorId: input.visitorId, type: 'CHAT_STARTED', channel: 'CHAT', subjectType: 'conversation', subjectId: c.id, pageUrl: input.path, metadata: { invitation: invitation.id } }, tx);
+      return c;
+    });
+    await this.announceNew(conv.id, 'WEB_CHAT', name ?? 'Ziyaretçi', 'Sohbet davetinizi kabul etti.');
+    return { conversation: await this.customerView(conv.id), token };
+  }
+
+  /**
+   * The customer leaves (or corrects) their name and e-mail inside the thread (ADR-056): the
+   * conversation is linked to a CRM contact (created when new) and the contact gets the welcome.
+   */
+  async setCustomerContact(conversationId: string, input: { name?: string; email: string }) {
+    const c = await this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } });
+    const name = input.name?.trim() || c.customerName || null;
+    const [firstName, ...rest] = (name ?? input.email.split('@')[0]!).split(/\s+/);
+    const r = c.contactId ? { id: c.contactId, created: false } : await this.contacts.findOrCreateByEmail({ email: input.email, firstName: firstName!, lastName: rest.join(' '), userId: c.userId, leadSource: 'Canlı destek' });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({ where: { id: c.id }, data: { customerEmail: c.customerEmail ?? input.email, customerName: name, contactId: r.id } });
+      if (!c.contactId) {
+        if (r.created) await this.activity.record({ contactId: r.id, type: 'CONTACT_CREATED', channel: 'CHAT', subjectType: 'conversation', subjectId: c.id }, tx);
+        await this.activity.record({ contactId: r.id, visitorId: c.visitorId, type: 'CHAT_STARTED', channel: 'CHAT', subjectType: 'conversation', subjectId: c.id, occurredAt: c.createdAt }, tx);
+      }
+    });
+    await this.pushToAgents(c.id, 'conversation:update');
+    await this.welcome.send(r.id, { kind: 'chat' });
+    return this.customerView(c.id);
   }
 
   /** New thread: live upsert to the channel's agents + a CHAT_NEW notification for each. */
@@ -210,7 +280,7 @@ export class ChatService {
       take: 500,
       include: { sender: { select: { id: true, profile: { select: { firstName: true } } } } },
     });
-    return { id: c.id, status: c.status, name: c.customerName, agent: c.assignee?.profile?.firstName ?? null, messages: messages.map(customerMessage) };
+    return { id: c.id, status: c.status, name: c.customerName, hasEmail: Boolean(c.customerEmail), agent: c.assignee?.profile?.firstName ?? null, messages: messages.map(customerMessage) };
   }
 
   async customerRead(conversationId: string) {
@@ -363,6 +433,7 @@ export class ChatService {
       if (!c.customerEmail) throw AppException.badRequest('VALIDATION_FAILED', 'Kişi kaydı için e-posta adresi gerekli.');
       const [firstName, ...rest] = (c.customerName ?? c.customerEmail).split(/\s+/);
       contactId = (await this.contacts.findOrCreateByEmail({ email: c.customerEmail, firstName: firstName!, lastName: rest.join(' '), leadSource: 'Canlı destek' })).id;
+      await this.welcome.send(contactId, { kind: 'chat' });
     }
     await this.prisma.conversation.update({ where: { id }, data: { contactId } });
     const wa = c.channel === 'WHATSAPP';

@@ -185,8 +185,17 @@ describe('Scenario 16 — CRM activity timeline from platform events', () => {
     expect(contact.leads[0]?.pipeline.kind).toBe('CORPORATE');
     const consent = await h.prisma.consentRecord.findFirstOrThrow({ where: { contactId: contact.id } });
     expect(consent.granted).toBe(false);
-    const tl = (await h.http().get(`/api/v1/crm/contacts/${contact.id}/timeline`).set(auth(crm)).expect(200)).body.data.items;
-    expect(tl[0].type).toBe('FORM_SUBMITTED');
+    const tl = (await h.http().get(`/api/v1/crm/contacts/${contact.id}/timeline`).set(auth(crm)).expect(200)).body.data.items as { type: string }[];
+    expect(tl.map((x) => x.type)).toEqual(expect.arrayContaining(['FORM_SUBMITTED', 'WELCOME_EMAIL_SENT']));
+    // ADR-056: a welcome e-mail goes out once per contact, also on a second submission.
+    expect(h.mail.outbox.filter((m) => m.to === 'mert@kurum.com' && m.subject.includes('hoş geldiniz'))).toHaveLength(1);
+    await h
+      .http()
+      .post('/api/v1/public/forms/corporate-training/submissions')
+      .send({ name: 'Mert Demir', email: 'mert@kurum.com', company: 'Kurum Holding', message: 'Bir sorum daha var, dönüş bekliyorum.', privacyAck: true, marketingConsent: false, phone: '0533 111 22 33' })
+      .expect(201);
+    await settle();
+    expect(h.mail.outbox.filter((m) => m.to === 'mert@kurum.com' && m.subject.includes('hoş geldiniz'))).toHaveLength(1);
   });
 });
 

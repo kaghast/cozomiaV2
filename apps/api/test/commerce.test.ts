@@ -428,4 +428,21 @@ describe('Live promotions (ADR-055)', () => {
     for (const id of [strong, weak, future]) await h.http().delete(`/api/v1/admin/pricing-rules/${id}`).set(auth(admin)).expect(204);
     expect((await h.http().get('/api/v1/public/promotions').expect(200)).body.data).toEqual([]);
   });
+
+  it('announces a running rule even while a cheaper early-bird tier is on sale (ADR-056)', async () => {
+    const { programId } = await createProgram('erken-kampanya', { amount: 1000 });
+    const far = new Date(Date.now() + 200 * 86_400_000).toISOString().slice(0, 10);
+    // Normal 1.000 TL from a far date; 60-day tier 200 TL → cheaper than 20 % off (800 TL).
+    await h.http().put(`/api/v1/admin/programs/${programId}/price-plan`).set(auth(admin)).send({ amount: 1000, regularFrom: far, tiers: [{ days: 60, amount: 200 }] }).expect(200);
+    const now = Date.now();
+    const id = (await h.http().post('/api/v1/admin/pricing-rules').set(auth(admin)).send({ name: 'Kış', percent: 20, startsAt: new Date(now - 3600_000).toISOString(), endsAt: new Date(now + 86_400_000).toISOString(), programIds: [programId] }).expect(201)).body.data.id as string;
+    const promos = (await h.http().get('/api/v1/public/promotions').expect(200)).body.data as { id: string; programs: { slug: string; amountMinor: number; earlyBird: boolean }[] }[];
+    expect(promos.find((p) => p.id === id)?.programs).toEqual([expect.objectContaining({ slug: 'erken-kampanya', amountMinor: 20_000, earlyBird: true })]);
+
+    // A 90 % rule beats the 200 TL tier: the special-day price (100 TL) is sold instead.
+    await h.http().put(`/api/v1/admin/pricing-rules/${id}`).set(auth(admin)).send({ name: 'Kış', percent: 90, startsAt: new Date(now - 3600_000).toISOString(), endsAt: new Date(now + 86_400_000).toISOString(), programIds: [programId] }).expect(200);
+    const again = (await h.http().get('/api/v1/public/promotions').expect(200)).body.data as typeof promos;
+    expect(again.find((p) => p.id === id)?.programs).toEqual([expect.objectContaining({ amountMinor: 10_000, earlyBird: false })]);
+    await h.http().delete(`/api/v1/admin/pricing-rules/${id}`).set(auth(admin)).expect(204);
+  });
 });

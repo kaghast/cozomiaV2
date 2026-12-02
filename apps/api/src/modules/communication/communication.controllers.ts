@@ -8,6 +8,8 @@ import {
   conversationContactSchema,
   conversationListQuerySchema,
   conversationUpdateSchema,
+  chatContactSchema,
+  invitationAcceptSchema,
   invitationClaimSchema,
   invitationRespondSchema,
   invitationRuleSchema,
@@ -76,6 +78,25 @@ export class PublicChatController {
     await this.invitations.respond(invitationId, body.visitorId, body.action);
   }
 
+  /** Accepting an invitation starts the conversation at once, without the pre-chat form (ADR-056). */
+  @Post('invitations/:id/accept')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiZodBody(invitationAcceptSchema)
+  async accept(@Param('id', id) invitationId: string, @Body(zodPipe(invitationAcceptSchema)) body: z.output<typeof invitationAcceptSchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentUser() user?: AuthUser) {
+    const r = await this.chat.startFromInvitation({ invitationId, visitorId: body.visitorId, path: body.path }, { user, token: this.token(req) });
+    return { data: this.withToken(r, req, res) };
+  }
+
+  /** Name and e-mail given inside the thread: CRM contact + welcome e-mail (ADR-056). */
+  @Post('conversation/contact')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiZodBody(chatContactSchema)
+  async contact(@Body(zodPipe(chatContactSchema)) body: z.output<typeof chatContactSchema>, @Req() req: Request, @CurrentUser() user?: AuthUser) {
+    const conv = await this.chat.findForCustomer({ user, token: this.token(req) });
+    if (!conv) throw AppException.notFound('Görüşme bulunamadı.');
+    return { data: await this.chat.setCustomerContact(conv.id, body) };
+  }
+
   /** The customer's conversation (or null). Identified by login or the conversation cookie. */
   @Get('conversation')
   async current(@Req() req: Request, @CurrentUser() user?: AuthUser) {
@@ -88,6 +109,11 @@ export class PublicChatController {
   @ApiZodBody(chatStartSchema)
   async start(@Body(zodPipe(chatStartSchema)) body: z.output<typeof chatStartSchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentUser() user?: AuthUser) {
     const r = await this.chat.start(body, { user, token: this.token(req) });
+    return { data: this.withToken(r, req, res) };
+  }
+
+  /** Sets the conversation cookie for a new anonymous thread (native apps get the token instead). */
+  private withToken<C extends object>(r: { conversation: C; token: string | null }, req: Request, res: Response) {
     if (r.token) {
       res.cookie(CHAT_COOKIE, r.token, {
         httpOnly: true,
@@ -100,7 +126,7 @@ export class PublicChatController {
     }
     // Native apps can't rely on cookies: they keep the token themselves.
     const mobile = req.headers[CLIENT_HEADER] === 'mobile';
-    return { data: { ...r.conversation, ...(mobile && r.token ? { chatToken: r.token } : {}) } };
+    return { ...r.conversation, ...(mobile && r.token ? { chatToken: r.token } : {}) };
   }
 
   @Post('conversation/messages')

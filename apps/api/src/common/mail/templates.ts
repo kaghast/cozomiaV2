@@ -8,13 +8,15 @@ import { type MailMessage } from './mail.service.js';
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-function layout(title: string, bodyHtml: string): string {
+const ACCOUNT_FOOTER = 'Bu e-postayı Cozomia hesabınızla ilgili bir işlem nedeniyle aldınız.';
+
+function layout(title: string, bodyHtml: string, footer = ACCOUNT_FOOTER): string {
   return `<!doctype html><html lang="tr"><body style="margin:0;background:#f6f6f4;font-family:Arial,Helvetica,sans-serif;color:#1c1c1c">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:8px;padding:32px">
 <tr><td><p style="font-size:20px;font-weight:bold;margin:0 0 24px">Cozomia</p>
 <h1 style="font-size:22px;margin:0 0 16px">${escapeHtml(title)}</h1>${bodyHtml}
-<p style="font-size:12px;color:#777;margin-top:32px">Bu e-postayı Cozomia hesabınızla ilgili bir işlem nedeniyle aldınız.</p>
+<p style="font-size:12px;color:#777;margin-top:32px">${escapeHtml(footer)}</p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -95,5 +97,36 @@ export function dataRequestMail(to: string, title: string, body: string, link?: 
     subject: title,
     html: layout(title, `<p>${escapeHtml(body).replace(/\n/g, '<br>')}</p>${link ? button(link.href, link.label) : ''}`),
     text: `${body}${link ? `\n\n${link.label}: ${link.href}` : ''}`,
+  };
+}
+
+/**
+ * Welcome for someone who left their e-mail on a site form or in live chat (ADR-056). A reply to
+ * their own request: informational only, no offers, so it needs no marketing consent (İYS).
+ */
+export function welcomeMail(to: string, firstName: string, source: { kind: 'form'; title: string } | { kind: 'chat' }, links: { programs: string; site: string }): MailMessage {
+  const title = 'Cozomia’ya hoş geldiniz';
+  const got = source.kind === 'form' ? `“${source.title}” formuyla ilettiğiniz bilgiler bize ulaştı.` : 'Canlı destekte bizimle iletişime geçtiğiniz için teşekkür ederiz.';
+  const next = source.kind === 'form' ? 'Eğitim danışmanlarımız talebinizi inceleyip en kısa sürede size dönecek.' : 'Görüşmeniz kapandıktan sonra da sorularınızı bu adrese yanıt vererek iletebilirsiniz.';
+  const footer = 'Bu e-postayı Cozomia’da bir form ya da canlı destek üzerinden bize e-posta adresinizi ilettiğiniz için aldınız.';
+  return {
+    to,
+    subject: title,
+    html: layout(
+      title,
+      `<p>Merhaba${firstName ? ` ${escapeHtml(firstName)}` : ''},</p><p>${escapeHtml(got)} ${escapeHtml(next)}</p><p>Bu arada eğitim programlarımıza ve yaklaşan dönemlere göz atabilirsiniz.</p>${button(links.programs, 'Eğitimleri incele')}<p>Sevgiyle,<br>Cozomia ekibi</p>`,
+      footer,
+    ),
+    text: `Merhaba${firstName ? ` ${firstName}` : ''},
+
+${got} ${next}
+
+Eğitimlerimiz: ${links.programs}
+
+Sevgiyle,
+Cozomia ekibi
+${links.site}
+
+${footer}`,
   };
 }

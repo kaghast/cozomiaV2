@@ -233,6 +233,36 @@ describe('Proactive chat invitations', () => {
     expect(await got).toMatchObject({ message: 'Merhaba! Yardımcı olabilir miyim?', agent: 'Test' });
     await as(admin, h.http().post(api('/inbox/invitations'))).send({ visitorId: v, message: 'Tekrar' }).expect(409);
   });
+
+  it('accepting a personal invitation starts the chat at once, assigned to the inviting agent (ADR-056)', async () => {
+    const v = '0190a0a0-0000-7000-8000-000000000004';
+    await h.app.get(PresenceService).touch({ visitorId: v, sessionId: '0190a0a0-0000-7000-8000-0000000000ab', path: '/egitimler', device: 'DESKTOP', browser: 'Chrome', pageViews: 1, authenticated: false, at: Date.now() });
+    const inv = (await as(admin, h.http().post(api('/inbox/invitations'))).send({ visitorId: v, message: 'Programları birlikte inceleyelim mi?' }).expect(201)).body.data;
+    await h.http().post(api(`/chat/invitations/${inv.id}/accept`)).send({ visitorId: visitor2 }).expect(404); // someone else's invitation
+
+    const res = await h.http().post(api(`/chat/invitations/${inv.id}/accept`)).send({ visitorId: v, path: '/egitimler' }).expect(201);
+    expect(res.body.data).toMatchObject({ status: 'OPEN', name: null, hasEmail: false, agent: 'Test' });
+    expect(res.body.data.messages.map((m: { from: string; body: string }) => [m.from, m.body])).toEqual([['system', 'Programları birlikte inceleyelim mi?']]);
+    const conv = await h.prisma.conversation.findUniqueOrThrow({ where: { id: res.body.data.id } });
+    expect(conv.assigneeId).not.toBeNull();
+    expect(await h.prisma.chatInvitation.findUniqueOrThrow({ where: { id: inv.id } })).toMatchObject({ status: 'ACCEPTED', conversationId: conv.id });
+    await h.http().post(api(`/chat/invitations/${inv.id}/accept`)).send({ visitorId: v }).expect(404); // used
+
+    // The visitor writes, then leaves name and e-mail inside the thread → CRM contact + welcome.
+    const chatCookie = (res.headers['set-cookie'] as unknown as string[]).map((c) => c.split(';')[0]).join('; ');
+    await h.http().post(api('/chat/conversation/messages')).set('cookie', chatCookie).send({ body: 'Merhaba, UX eğitimi için bilgi alabilir miyim?' }).expect(201);
+    h.mail.outbox.length = 0;
+    await h.http().post(api('/chat/conversation/contact')).send({ name: 'Selin Kaya', email: 'selin@example.com' }).expect(404); // no thread without the cookie
+    const saved = await h.http().post(api('/chat/conversation/contact')).set('cookie', chatCookie).send({ name: 'Selin Kaya', email: 'selin@example.com' }).expect(201);
+    expect(saved.body.data).toMatchObject({ name: 'Selin Kaya', hasEmail: true });
+    const contact = await h.prisma.contact.findFirstOrThrow({ where: { email: 'selin@example.com' } });
+    expect(contact).toMatchObject({ firstName: 'Selin', lastName: 'Kaya' });
+    expect((await h.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).contactId).toBe(contact.id);
+    await h.jobs.drain();
+    const welcome = h.mail.outbox.filter((m) => m.to === 'selin@example.com');
+    expect(welcome).toHaveLength(1);
+    expect(welcome[0]!.text).toContain('Merhaba Selin');
+  });
 });
 
 describe('Web push', () => {

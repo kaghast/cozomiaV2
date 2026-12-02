@@ -38,6 +38,8 @@ interface Conversation {
   id: string;
   status: 'OPEN' | 'PENDING' | 'CLOSED';
   name: string | null;
+  /** The customer left an e-mail (else the thread offers a small contact form, ADR-056). */
+  hasEmail?: boolean;
   agent: string | null;
   messages: ChatMessage[];
 }
@@ -85,6 +87,15 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [answered, setAnswered] = useState<Invitation | null>(null);
   const [pageViews, setPageViews] = useState(0);
+  const [contact, setContact] = useState({ name: '', email: '' });
+  const [contactState, setContactState] = useState<'idle' | 'saved' | 'hidden'>('idle');
+  const acceptRef = useRef<HTMLButtonElement>(null);
+
+  const loadStatus = useCallback(() => {
+    api<{ data: Status }>('/chat/status', { noRefresh: true })
+      .then((r) => setStatus(r.data))
+      .catch(() => undefined);
+  }, []);
 
   const loadConversation = useCallback(async () => {
     const r = await api<{ data: Conversation | null }>('/chat/conversation', { noRefresh: true }).catch(() => ({ data: null }));
@@ -94,12 +105,10 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
   }, []);
 
   useEffect(() => {
-    api<{ data: Status }>('/chat/status', { noRefresh: true })
-      .then((r) => setStatus(r.data))
-      .catch(() => setStatus(null));
+    loadStatus();
     // A returning visitor (cookie) or a signed-in user may already have a thread.
     void loadConversation();
-  }, [loadConversation]);
+  }, [loadConversation, loadStatus]);
 
   // Visitor id appears once analytics is accepted (the tracker sets the cookie on its first send).
   useEffect(() => {
@@ -125,8 +134,11 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
     }
   }, [pathname, visitorId]);
 
-  // Visitors with a closed (finished) conversation may be invited again.
-  const canInvite = Boolean(visitorId && status?.enabled && status.online && loaded && (!conv || conv.status === 'CLOSED') && !pathname.startsWith('/odeme'));
+  // Visitors with a closed (finished) conversation may be invited again. Personal invitations are
+  // listened for whenever chat is enabled: the page may have loaded before an agent came online
+  // (the agent on the live visitors screen is online by definition). Rule timers need an agent.
+  const invitable = Boolean(visitorId && status?.enabled && loaded && (!conv || conv.status === 'CLOSED') && !pathname.startsWith('/odeme'));
+  const canInvite = invitable && Boolean(status?.online);
 
   // Rule-based invitation: first matching rule's timer; the server decides (frequency limits).
   useEffect(() => {
@@ -144,16 +156,39 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
   }, [canInvite, open, invitation, answered, status, pathname, pageViews, visitorId]);
 
   // Personal invitations from an agent watching the live visitors screen.
-  useRealtime('/visitor', { invitation: (inv: Invitation) => !openRef.current && setInvitation(inv) }, canInvite, visitorId ? { visitorId } : undefined);
+  useRealtime(
+    '/visitor',
+    {
+      invitation: (inv: Invitation) => {
+        if (openRef.current) return;
+        setInvitation(inv);
+        loadStatus(); // the agent is online now
+      },
+    },
+    invitable,
+    visitorId ? { visitorId } : undefined,
+  );
 
   const respond = (inv: Invitation, action: 'ACCEPTED' | 'DISMISSED') =>
     void api(`/chat/invitations/${inv.id}/respond`, { method: 'POST', noRefresh: true, body: { visitorId, action } }).catch(() => undefined);
-  const acceptInvitation = () => {
-    if (!invitation) return;
-    respond(invitation, 'ACCEPTED');
-    setAnswered(invitation);
-    setInvitation(null);
-    setOpen(true);
+  // Accepting starts the conversation at once (ADR-056); if that fails, the pre-chat form opens.
+  const acceptInvitation = async () => {
+    if (!invitation || busy) return;
+    const inv = invitation;
+    setBusy(true);
+    try {
+      const r = await api<{ data: Conversation }>(`/chat/invitations/${inv.id}/accept`, { method: 'POST', noRefresh: true, body: { visitorId, path: pathname } });
+      setConv(r.data);
+      setAnswered(null);
+      setContactState('idle');
+    } catch {
+      respond(inv, 'ACCEPTED');
+      setAnswered(inv);
+    } finally {
+      setBusy(false);
+      setInvitation(null);
+      setOpen(true);
+    }
   };
   const dismissInvitation = () => {
     if (!invitation) return;
@@ -161,6 +196,23 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
     setInvitation(null);
     setAnswered({ ...invitation, id: '' }); // no further invitations on this page view
   };
+
+  // The invitation dialog takes focus; Escape answers "not now".
+  const inviteOpen = Boolean(invitation && !open);
+  const dismissRef = useRef(dismissInvitation);
+  dismissRef.current = dismissInvitation;
+  useEffect(() => {
+    if (!inviteOpen) return;
+    const t = setTimeout(() => acceptRef.current?.focus(), 50);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismissRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [inviteOpen]);
 
   // Opened from a reply e-mail ("?sohbet=1").
   useEffect(() => {
@@ -249,6 +301,21 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
     }
   };
 
+  const saveContact = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ data: Conversation }>('/chat/conversation/contact', { method: 'POST', noRefresh: true, body: { name: contact.name, email: contact.email } });
+      setConv(r.data);
+      setContactState('saved');
+    } catch (err) {
+      setError(err instanceof ApiError ? (Object.values(err.fieldErrors)[0] ?? err.message) : errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const body = text.trim();
@@ -269,15 +336,31 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
   return (
     <>
       {invitation && !open ? (
-        <div role="status" aria-live="polite" className="fixed right-5 bottom-24 z-[65] w-[min(20rem,calc(100vw-2.5rem))] rounded-[18px] border border-[var(--cz-line-soft)] bg-surface p-4 text-ink shadow-[0_30px_60px_-30px_rgb(44_44_44/0.45)]">
-          <button type="button" onClick={dismissInvitation} aria-label="Daveti kapat" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full text-muted hover:bg-sunken">
-            <X className="size-4" aria-hidden />
-          </button>
-          {invitation.agent ? <p className="font-mono text-[11px] tracking-[0.12em] text-muted">{invitation.agent}</p> : null}
-          <p className="mt-1 pr-6 text-sm">{invitation.message}</p>
-          <button type="button" onClick={acceptInvitation} className="cz-btn cz-btn--red mt-3 w-full justify-center">
-            Yanıtla <Icon name="arrow" />
-          </button>
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-[rgb(28_28_28/0.45)] p-5 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && dismissInvitation()}>
+          <div role="dialog" aria-modal="true" aria-labelledby="cz-invite-title" aria-describedby="cz-invite-msg" className="relative w-[min(26rem,100%)] rounded-[24px] bg-surface p-7 text-ink shadow-[0_40px_80px_-30px_rgb(44_44_44/0.6)]">
+            <button type="button" onClick={dismissInvitation} aria-label="Daveti kapat" className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-muted hover:bg-sunken">
+              <X className="size-4" aria-hidden />
+            </button>
+            <span aria-hidden className="relative grid size-14 place-items-center rounded-full bg-accent text-accent-contrast">
+              <MessageCircle className="size-6" />
+              <span className="absolute right-0.5 bottom-0.5 size-3.5 rounded-full border-2 border-surface bg-success" />
+            </span>
+            <p className="mt-5 font-mono text-[11px] tracking-[0.12em] text-muted">{invitation.agent ? `${invitation.agent} · Eğitim danışmanı` : 'Eğitim danışmanı'}</p>
+            <h2 id="cz-invite-title" className="mt-1 font-display text-2xl leading-tight font-light tracking-tight">
+              Eğitim danışmanı sizinle konuşmak istiyor
+            </h2>
+            <p id="cz-invite-msg" className="mt-3 text-sm leading-relaxed text-muted">
+              {invitation.message}
+            </p>
+            <div className="mt-6 grid gap-2">
+              <button ref={acceptRef} type="button" onClick={() => void acceptInvitation()} disabled={busy} className="cz-btn cz-btn--red cz-btn--block justify-center disabled:opacity-60">
+                {busy ? 'Bağlanıyor…' : 'Sohbeti başlat'} <Icon name="arrow" />
+              </button>
+              <button type="button" onClick={dismissInvitation} className="h-11 rounded-full text-sm font-medium text-muted hover:bg-sunken">
+                Şimdi değil
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
       <button
@@ -327,6 +410,37 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
                 )}
                 {agentTyping ? <p className="text-xs text-muted italic">{agentTyping} yazıyor…</p> : null}
               </div>
+              {!thread.hasEmail && contactState === 'idle' ? (
+                <form onSubmit={saveContact} className="grid gap-2 border-t border-line bg-sunken/60 px-3 py-3" aria-label="İletişim bilgileriniz">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs leading-relaxed text-muted">Size e-postayla da dönebilmemiz için iletişim bilgilerinizi bırakın.</p>
+                    <button type="button" onClick={() => setContactState('hidden')} aria-label="İletişim formunu kapat" className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken">
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    {thread.name ? null : (
+                      <>
+                        <label htmlFor="cz-chat-cname" className="sr-only">
+                          Adınız
+                        </label>
+                        <input id="cz-chat-cname" placeholder="Adınız" maxLength={120} autoComplete="name" value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} className="h-9 min-w-0 flex-1 rounded-[10px] border border-line bg-paper px-2.5 text-sm outline-none focus:border-accent" />
+                      </>
+                    )}
+                    <label htmlFor="cz-chat-cemail" className="sr-only">
+                      E-posta
+                    </label>
+                    <input id="cz-chat-cemail" type="email" required placeholder="E-posta" maxLength={254} autoComplete="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} className="h-9 min-w-0 flex-[1.4] rounded-[10px] border border-line bg-paper px-2.5 text-sm outline-none focus:border-accent" />
+                    <button type="submit" disabled={busy} className="h-9 shrink-0 rounded-full bg-ink px-3.5 text-xs font-semibold text-paper disabled:opacity-60">
+                      Kaydet
+                    </button>
+                  </div>
+                </form>
+              ) : contactState === 'saved' ? (
+                <p role="status" className="border-t border-line bg-sunken/60 px-4 py-2 text-xs text-muted">
+                  Teşekkürler, bilgileriniz kaydedildi.
+                </p>
+              ) : null}
               <form onSubmit={send} className="border-t border-line p-3">
                 {error ? (
                   <p role="alert" className="mb-2 text-xs text-danger">

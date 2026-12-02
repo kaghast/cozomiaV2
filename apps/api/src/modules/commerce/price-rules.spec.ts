@@ -47,6 +47,16 @@ describe('special-day rules', () => {
     expect(effectivePrice(plan, null, [rule()], 'prog', at(45))!.amountMinor).toBe(X / 4);
   });
 
+  it('replace an early-bird tier only when the discounted normal price is cheaper', () => {
+    // 60 % off X = 160.000 < X/2 (30-day tier), but not < X/4 (60-day tier).
+    const big = rule({ percent: 60 });
+    const e = effectivePrice(plan, null, [big], 'prog', at(10))!;
+    expect(e.amountMinor).toBe(160_000);
+    expect(e.ruleId).toBe('r1');
+    expect(e.row.earlyDays).toBeNull();
+    expect(effectivePrice(plan, null, [big], 'prog', at(45))!.ruleId).toBeNull();
+  });
+
   it('label the price and end with the rule', () => {
     const r = rule({ endsAt: new Date(D.getTime() + 2 * DAY) });
     const e = effectivePrice(plan, null, [r], 'prog', D)!;

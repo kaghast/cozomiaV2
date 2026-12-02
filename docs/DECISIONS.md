@@ -391,3 +391,20 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
   - Pages pick up a rule within a minute of it starting or ending (catalogue cache); editing a rule revalidates at once.
 - **Deleting prices** (Programlar → Fiyatlar): a price that was never sold can be deleted (`DELETE /admin/prices/:id`), and "Pasif fiyatları temizle" deletes all unsold inactive prices of the programme (`DELETE /admin/programs/:id/prices/inactive`). A sold price is refused with 409 and can only be deactivated: order lines keep the price they were bought at. Audited (`catalog.price.delete`, `catalog.price.purge`).
 - **Page builder:** sections are folded to one line (type, number, heading) and only one is open at a time; a "Bölümler" outline in the side column jumps to a section and reorders by drag; sections can be copied and inserted below any section from a searchable, grouped picker; layout fields (background, anchor, tone, layout…) sit under "Görünüm ve bağlantı"; list items (cards, steps, questions) fold to one line each; a failed save opens the section with the error.
+
+### ADR-056 Campaigns during early-bird sales, direct chat from invitations, welcome e-mail — ACCEPTED (2026-12-02 owner request)
+- **Campaigns are always announced:** a running special-day rule (ADR-047) now shows in the strip and the campaign section even while programmes are in an early-bird tier. Before, early-bird prices were never touched by a rule, so a live rule matched no price and `GET /public/promotions` returned nothing (production on 2026-12-02: every programme was in early bird).
+  - **Pricing: the buyer gets the better price, never both.** While an early-bird tier runs, the special-day discount on the normal price replaces it when that is cheaper. Otherwise the early-bird price stays and the campaign card shows it, marked "Erken kayıt fiyatı". Discounts still never stack.
+  - `GET /public/promotions` lists every published programme the rule is the strongest live discount for, at its current best price, with `earlyBird` when the tier is what is sold.
+  - **Home page showcase:** a large discount figure, a live countdown (client-side only, so cached pages never show a stale count) and up to six large programme cards. On programme pages the heading shows the programme's real saving.
+- **Live chat invitations:**
+  - **Delivery fix:** personal invitations from Canlı ziyaretçiler never reached the visitor. The widget opened its `/visitor` socket only when an agent was on the inbox page at page load, and the agent sending the invitation is usually on the live visitors screen. The socket now opens whenever chat is enabled and the visitor accepted analytics; rule timers still need an online agent.
+  - **Pop-up:** the invitation shows as a centred dialog, "Eğitim danışmanı sizinle konuşmak istiyor", with the agent's name and message, "Sohbeti başlat" and "Şimdi değil".
+  - **Direct start:** accepting creates the conversation at once (`POST /chat/invitations/:id/accept`). It opens with the invitation text, is assigned to the inviting agent and needs no pre-chat form.
+  - **Contact details inside the thread:** a thread without an e-mail offers a small name and e-mail form (`POST /chat/conversation/contact`). Sending it links the conversation to a CRM contact, creating one if needed.
+- **Welcome e-mail:** anyone who leaves an e-mail on any site form gets a welcome, sent from the CRM sync after the contact is created or matched. The same goes for live chat: the pre-chat form, the in-thread form, and an agent creating the contact.
+  - Sent once per contact; the timeline entry `WELCOME_EMAIL_SENT` is the marker.
+  - Not sent to contacts with an account, who already received the sign-up mails.
+  - A reply to the person's own request: informational, no offers, so it needs no marketing consent (İYS).
+  - Text in `welcomeMail` (mail templates). A failure is logged and never fails the form or the chat.
+- The test harness now truncates `pricing_rules` between tests.

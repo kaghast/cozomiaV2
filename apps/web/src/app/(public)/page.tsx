@@ -24,5 +24,5 @@ export default async function HomePage() {
   const [page, site, promos] = await Promise.all([getPage(''), getSite(), getPromotions()]);
   if (!page) notFound();
   // Live discounts appear right after the hero (ADR-055).
-  return <CmsPage page={page} site={site} afterFirst={promos.length ? <PromotionsSection promos={promos} /> : null} />;
+  return <CmsPage page={page} site={site} afterFirst={promos.length ? <PromotionsSection promos={promos} feature /> : null} />;
 }

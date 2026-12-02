@@ -6,6 +6,7 @@ import { OutboxService } from '../system/index.js';
 import { ActivityService } from './activity.service.js';
 import { ContactsService } from './contacts.service.js';
 import { LeadsService } from './leads.service.js';
+import { WelcomeService } from './welcome.service.js';
 
 type Payload = Record<string, unknown>;
 
@@ -21,6 +22,7 @@ export class CrmSyncService implements OnModuleInit {
     private readonly contacts: ContactsService,
     private readonly leads: LeadsService,
     private readonly activity: ActivityService,
+    private readonly welcome: WelcomeService,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -73,7 +75,7 @@ export class CrmSyncService implements OnModuleInit {
 
     const corporate = submission.form.key === 'corporate-training' || Boolean(submission.company);
     const [firstName, ...rest] = submission.name.trim().split(/\s+/);
-    await this.prisma.$transaction(async (tx) => {
+    const contactId = await this.prisma.$transaction(async (tx) => {
       const { id: contactId } = await this.contacts.findOrCreateByEmail(
         { email: submission.email, firstName: firstName ?? submission.name, lastName: rest.join(' '), phone: submission.phone, leadSource: `form:${submission.form.key}`, type: corporate ? 'CORPORATE' : 'INDIVIDUAL' },
         tx,
@@ -107,7 +109,10 @@ export class CrmSyncService implements OnModuleInit {
       await tx.consentRecord.create({
         data: { contactId, purpose: 'COMMUNICATION_EMAIL', granted: submission.marketingConsent, policyVersion: submission.policyVersion, source: 'FORM', evidence: { formSubmissionId: submission.id } },
       });
+      return contactId;
     });
+    // ADR-056: anyone who leaves an e-mail on a form gets a welcome (once per contact).
+    await this.welcome.send(contactId, { kind: 'form', title: submission.form.title });
     this.logger.info({ submissionId: submission.id }, 'Form submission synced to CRM');
   }
 }

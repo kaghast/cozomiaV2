@@ -1,7 +1,8 @@
 /**
  * Effective price (ADR-047): the currently valid price row (cohort price first, then the lowest,
  * e.g. an early-bird tier) and, when that row is a normal price, the best active special-day
- * discount (e.g. 23 Nisan) for the programme. Early-bird tiers are never discounted further.
+ * discount (e.g. 23 Nisan) for the programme. Early-bird tiers are never discounted further; while
+ * one runs, the special-day price applies instead when it is cheaper (ADR-056).
  * Pure — covered by unit tests.
  */
 
@@ -57,11 +58,22 @@ export function discounted(amountMinor: number, percent: number): number {
 }
 
 export function effectivePrice<P extends PriceRow>(prices: P[], cohortId: string | null, rules: RuleRow[], programId: string | null, now = new Date()): EffectivePrice<P> | null {
-  const row = currentPrice(prices, cohortId, now);
+  let row = currentPrice(prices, cohortId, now);
   if (!row) return null;
   // Highest active price of the same scope = the normal price, shown struck through.
   const regular = prices.filter((p) => p.isActive && (p.cohortId === null || p.cohortId === cohortId)).reduce((m, p) => Math.max(m, p.amountMinor), 0);
-  const rule = row.earlyDays === null ? activeRule(rules, programId, now) : null;
+  const live = activeRule(rules, programId, now);
+  let rule = row.earlyDays === null ? live : null;
+  // ADR-056: discounts never stack, but the buyer gets the better one. While an early-bird tier
+  // runs, a live special-day discount on the normal price wins when it is cheaper.
+  if (live && row.earlyDays !== null) {
+    // The normal price usually starts on the event date, so its future start is ignored here.
+    const normal = currentPrice(prices.filter((p) => p.earlyDays === null).map((p) => ({ ...p, validFrom: null })), cohortId, now);
+    if (normal && discounted(normal.amountMinor, live.percent) < row.amountMinor) {
+      row = normal;
+      rule = live;
+    }
+  }
   const amountMinor = rule ? discounted(row.amountMinor, rule.percent) : row.amountMinor;
   const validTo = rule ? (row.validTo && row.validTo < rule.endsAt ? row.validTo : rule.endsAt) : row.validTo;
   return {

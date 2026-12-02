@@ -160,6 +160,10 @@ export const invitationClaimSchema = z.object({
   pageViews: z.coerce.number().int().min(0).max(10_000).default(1),
 });
 export const invitationRespondSchema = z.object({ visitorId: uuidSchema, action: z.enum(['ACCEPTED', 'DISMISSED']) });
+/** The visitor accepted an invitation: the conversation starts at once (ADR-056). */
+export const invitationAcceptSchema = z.object({ visitorId: uuidSchema, path: z.string().trim().max(500).startsWith('/').optional() });
+/** Name and e-mail left inside a running chat (ADR-056). */
+export const chatContactSchema = z.object({ name: personNameSchema('Adınız', 120).optional().or(z.literal('').transform(() => undefined)), email: emailSchema });
 /** An agent invites a visitor from the live visitors screen. */
 export const manualInvitationSchema = z.object({ visitorId: uuidSchema, message: z.string().trim().min(1).max(300) });
 

@@ -7,7 +7,7 @@ import { type MediaDto, MediaService } from '../cms/media.service.js';
 import { PagesService } from '../cms/pages.service.js';
 import { RevalidateService } from '../cms/revalidate.service.js';
 import { AuditService, pageMeta } from '../system/index.js';
-import { effectivePrice, type RuleRow } from './price-rules.js';
+import { activeRule, effectivePrice, type RuleRow } from './price-rules.js';
 
 type Tx = Prisma.TransactionClient | PrismaService;
 
@@ -257,9 +257,12 @@ export class CatalogService {
         startsAt: r.startsAt,
         endsAt: r.endsAt,
         allPrograms: r.programIds.length === 0,
+        // Programmes the rule is the strongest live discount for. Where an early-bird tier is still
+        // cheaper than the special-day price, the card shows that (lower) price instead (ADR-056).
         programs: cards.flatMap((c) => {
-          const hit = prices(c).filter((x) => x.ruleId === r.id).sort((a, b) => a.amountMinor - b.amountMinor)[0];
-          return hit ? [{ id: c.id, title: c.title, slug: c.slug, kind: c.kind, summary: c.summary, cover: c.cover, amountMinor: hit.amountMinor, regularMinor: hit.regularMinor }] : [];
+          if (activeRule(live, c.id, now)?.id !== r.id) return [];
+          const hit = prices(c).sort((a, b) => a.amountMinor - b.amountMinor)[0];
+          return hit ? [{ id: c.id, title: c.title, slug: c.slug, kind: c.kind, summary: c.summary, cover: c.cover, amountMinor: hit.amountMinor, regularMinor: hit.regularMinor, earlyBird: hit.ruleId === null && hit.earlyBird }] : [];
         }),
       }))
       .filter((r) => r.programs.length);
