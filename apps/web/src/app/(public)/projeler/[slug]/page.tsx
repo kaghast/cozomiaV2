@@ -35,13 +35,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
             <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 text-sm">
               {p.data.client ? (
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.14em] text-muted">Müşteri</dt>
+                  <dt className="text-xs tracking-[0.14em] text-muted">Müşteri</dt>
                   <dd className="mt-1 font-medium">{String(p.data.client)}</dd>
                 </div>
               ) : null}
               {p.data.year ? (
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.14em] text-muted">Yıl</dt>
+                  <dt className="text-xs tracking-[0.14em] text-muted">Yıl</dt>
                   <dd className="mt-1 font-medium">{String(p.data.year)}</dd>
                 </div>
               ) : null}

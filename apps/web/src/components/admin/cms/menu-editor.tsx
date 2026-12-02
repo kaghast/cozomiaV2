@@ -134,7 +134,7 @@ export function MenuEditor({ menuKey, title, description, canEdit, allowColumns 
                 </div>
                 {isMega ? (
                   <div className="grid gap-3 rounded-md bg-sunken/60 p-3">
-                    <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-subtle">
+                    <p className="flex items-center gap-2 text-xs font-medium tracking-[0.12em] text-subtle">
                       <LayoutPanelTop className="size-4" aria-hidden /> Mega menü — üst bağlantı “Genel bakış” olarak gösterilir
                     </p>
                     <div className="grid gap-3 lg:grid-cols-2">

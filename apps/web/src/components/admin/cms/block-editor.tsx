@@ -317,7 +317,7 @@ export function FieldInput({
           {items.map((item, j) => (
             <div key={j} className="grid gap-3 rounded-md border border-line bg-paper p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted">
+                <span className="text-xs font-medium tracking-wide text-muted">
                   {field.itemLabel} {j + 1}
                 </span>
                 <div className="flex gap-0.5">

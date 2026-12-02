@@ -287,7 +287,6 @@
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.14em;
-    text-transform: uppercase;
   }
   .pl-list {
     display: grid;
@@ -361,7 +360,6 @@
     font-family: var(--cz-font-mono);
     font-size: 0.625rem;
     letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--cz-ink-muted);
   }
   .pl-win__body {
@@ -372,7 +370,6 @@
     font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.12em;
-    text-transform: uppercase;
     color: var(--cz-ink-muted);
   }
 
@@ -459,7 +456,6 @@
     font-family: var(--cz-font-mono);
     font-size: 0.625rem;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
     opacity: 0.75;
   }
   .pl-msg--them {
@@ -616,7 +612,6 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-align: center;
-    text-transform: uppercase;
   }
   .pl-sev--high {
     background: var(--cz-accent);
@@ -657,7 +652,6 @@
     font-family: var(--cz-font-mono);
     font-size: 0.75rem;
     letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: #f0a39d;
   }
   .pl-attrs dd {
@@ -804,7 +798,6 @@
     font-family: var(--cz-font-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--cz-ink-muted);
   }
   .pl-persona__actions {

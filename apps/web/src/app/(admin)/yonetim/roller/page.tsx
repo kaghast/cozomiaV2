@@ -53,7 +53,7 @@ function ModuleRows({ module, permissions, roles }: { module: string; permission
   return (
     <>
       <tr>
-        <Td colSpan={roles.length + 1} className="bg-sunken py-1.5 font-mono text-xs uppercase tracking-wide text-muted">
+        <Td colSpan={roles.length + 1} className="bg-sunken py-1.5 font-mono text-xs tracking-wide text-muted">
           {module}
         </Td>
       </tr>

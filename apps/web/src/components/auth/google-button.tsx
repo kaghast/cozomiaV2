@@ -38,7 +38,7 @@ export function GoogleButton({ next, label }: { next?: string | null; label: str
 /** "veya" divider between the Google button and the e-mail form. */
 export function OrDivider() {
   return (
-    <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted" role="separator">
+    <div className="flex items-center gap-3 text-xs tracking-wide text-muted" role="separator">
       <span className="h-px flex-1 bg-line" />
       veya
       <span className="h-px flex-1 bg-line" />

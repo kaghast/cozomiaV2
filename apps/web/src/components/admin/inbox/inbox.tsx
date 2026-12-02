@@ -610,7 +610,7 @@ function CustomerPanel({ detail, canLinkContact, onLinked }: { detail: Detail; c
   };
   return (
     <aside aria-label="Müşteri" className="hidden min-h-0 overflow-y-auto border-l border-line p-4 text-sm xl:block">
-      <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Müşteri</h3>
+      <h3 className="text-xs font-semibold tracking-wide text-muted">Müşteri</h3>
       <dl className="mt-3 grid gap-3">
         <div>
           <dt className="text-xs text-muted">Ad</dt>
@@ -643,7 +643,7 @@ function CustomerPanel({ detail, canLinkContact, onLinked }: { detail: Detail; c
           <dd>{new Date(detail.createdAt).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })}</dd>
         </div>
       </dl>
-      <h3 className="mt-6 text-xs font-semibold tracking-wide text-muted uppercase">CRM</h3>
+      <h3 className="mt-6 text-xs font-semibold tracking-wide text-muted">CRM</h3>
       {detail.contact ? (
         <div className="mt-3 rounded-md border border-line p-3">
           <p className="font-medium">{detail.contact.name}</p>

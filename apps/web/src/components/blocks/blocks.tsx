@@ -297,13 +297,13 @@ export function OrbitVisual({ labels }: { labels: string[] }) {
         </g>
         <g fontSize="11" letterSpacing="1.6" fill="var(--cz-ink-muted)" style={mono}>
           <text x="66" y="110">
-            {a.toLocaleUpperCase('tr')}
+            {a}
           </text>
           <text x="282" y="110">
-            {b.toLocaleUpperCase('tr')}
+            {b}
           </text>
           <text x="200" y="345" textAnchor="middle">
-            {c.toLocaleUpperCase('tr')}
+            {c}
           </text>
         </g>
       </svg>

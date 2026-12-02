@@ -273,7 +273,7 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
           <button type="button" onClick={dismissInvitation} aria-label="Daveti kapat" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full text-muted hover:bg-sunken">
             <X className="size-4" aria-hidden />
           </button>
-          {invitation.agent ? <p className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">{invitation.agent}</p> : null}
+          {invitation.agent ? <p className="font-mono text-[11px] tracking-[0.12em] text-muted">{invitation.agent}</p> : null}
           <p className="mt-1 pr-6 text-sm">{invitation.message}</p>
           <button type="button" onClick={acceptInvitation} className="cz-btn cz-btn--red mt-3 w-full justify-center">
             Yanıtla <Icon name="arrow" />
@@ -306,7 +306,7 @@ export function ChatWidget({ privacyHref }: { privacyHref: string | null }) {
             <p id="cz-chat-title" className="font-display text-xl font-light tracking-tight">
               {status?.title ?? 'Bize yazın'}
             </p>
-            <p className="mt-1 flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] uppercase opacity-80">
+            <p className="mt-1 flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] opacity-80">
               <span aria-hidden className={`size-2 rounded-full ${status?.online ? 'bg-success' : 'bg-line-strong'}`} />
               {status?.online ? (thread?.agent ? `${thread.agent} yanıtlıyor` : 'Çevrim içi') : 'Çevrim dışı · e-postayla döneriz'}
             </p>

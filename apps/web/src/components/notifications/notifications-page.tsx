@@ -120,7 +120,7 @@ export function NotificationPreferences() {
       {prefs ? (
         <table className="w-full overflow-hidden rounded-lg border border-line bg-surface text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-xs text-muted uppercase">
+            <tr className="border-b border-line text-left text-xs text-muted">
               <th scope="col" className="px-4 py-2.5 font-medium">
                 Konu
               </th>

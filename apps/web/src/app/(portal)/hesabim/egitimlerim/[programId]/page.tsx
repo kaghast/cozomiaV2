@@ -99,7 +99,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ progra
         {p.modules.map((m, i) => (
           <li key={m.id} className="rounded-lg border border-line bg-surface">
             <div className="border-b border-line px-5 py-4">
-              <p className="text-xs uppercase tracking-[0.14em] text-muted">Modül {i + 1}</p>
+              <p className="text-xs tracking-[0.14em] text-muted">Modül {i + 1}</p>
               <h2 className="text-lg font-semibold">{m.title}</h2>
               {m.summary ? <p className="mt-1 text-sm text-muted">{m.summary}</p> : null}
             </div>

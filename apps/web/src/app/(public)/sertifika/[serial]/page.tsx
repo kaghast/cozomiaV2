@@ -66,18 +66,18 @@ export default async function VerifyPage({ params }: { params: Promise<{ serial:
             </div>
 
             <div className="mt-8 grid gap-1.5 border-t border-line pt-8">
-              <p className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted">
+              <p className="flex items-center gap-2 text-xs tracking-[0.14em] text-muted">
                 <UserRound className="size-3.5" aria-hidden /> Sertifika sahibi
               </p>
               <p className="font-display text-2xl font-medium sm:text-3xl">{c.recipientName}</p>
-              <p className="mt-3 text-xs uppercase tracking-[0.14em] text-muted">Program</p>
+              <p className="mt-3 text-xs tracking-[0.14em] text-muted">Program</p>
               <p className="text-lg font-semibold">{c.programTitle}</p>
             </div>
 
             <dl className="mt-8 grid gap-3 sm:grid-cols-3">
               {details.map(({ Icon, label, value, mono }) => (
                 <div key={label} className="rounded-xl border border-white/80 bg-white/70 p-4 shadow-sm">
-                  <dt className="flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-muted">
+                  <dt className="flex items-center gap-1.5 text-xs tracking-[0.12em] text-muted">
                     <Icon className="size-3.5 text-accent" aria-hidden /> {label}
                   </dt>
                   <dd className={`mt-1.5 font-semibold ${mono ? 'font-mono text-sm tracking-wide' : ''}`}>{value}</dd>

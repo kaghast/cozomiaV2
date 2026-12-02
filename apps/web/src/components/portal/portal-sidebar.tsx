@@ -37,7 +37,7 @@ export function PortalSidebar({ name, adminLabel }: { name: string; adminLabel: 
     }`;
   return (
     <aside className="min-w-0 lg:sticky lg:top-[calc(var(--cz-header-h)+1.5rem)] lg:self-start">
-      <p className="mb-3 hidden px-3 text-xs uppercase tracking-[0.14em] text-muted lg:block">{name}</p>
+      <p className="mb-3 hidden px-3 text-xs tracking-[0.14em] text-muted lg:block">{name}</p>
       <nav aria-label="Hesap menüsü">
         <ul ref={listRef} className="-mx-6 flex gap-1.5 overflow-x-auto scroll-px-6 px-6 pb-1 after:w-px after:flex-none after:content-[''] [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
           {ITEMS.map(({ href, label, Icon, exact }) => {

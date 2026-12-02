@@ -85,7 +85,7 @@ export function TemplateComposer({ templates, onSend, submitLabel = 'Şablonu g�
         : null}
       {t ? (
         <div className="rounded-md bg-sunken p-3 text-sm whitespace-pre-wrap">
-          <span className="mb-1 block text-[11px] font-semibold text-muted uppercase">Önizleme</span>
+          <span className="mb-1 block text-[11px] font-semibold text-muted">Önizleme</span>
           {preview}
           {t.category === 'MARKETING' ? <span className="mt-2 block text-xs text-warning">Pazarlama şablonu: yalnızca WhatsApp izni olan kişilere gönderilebilir.</span> : null}
         </div>

@@ -90,7 +90,7 @@ export function AdminNav({ items }: { items: NavItem[] }) {
     <nav aria-label="Yönetim" className="grid gap-6 px-3 pb-6">
       {[...groups].map(([group, list]) => (
         <div key={group ?? 'root'}>
-          {group ? <p className="px-2 pb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">{group}</p> : null}
+          {group ? <p className="px-2 pb-2 text-xs font-medium tracking-[0.14em] text-subtle">{group}</p> : null}
           <ul className="grid gap-0.5">
             {list.map((item) => {
               // Exact match wins over a parent prefix (Gelen kutusu vs İletişim ayarları).
