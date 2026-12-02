@@ -134,6 +134,12 @@ export async function seedContent(db: DbClient): Promise<void> {
     create: { key: 'corporate-training', title: 'Kurumsal eğitim talebi', successMessage: 'Talebiniz alındı. Ekibimiz ihtiyaçlarınızı görüşmek için sizinle iletişime geçecek.' },
     update: {},
   });
+  // Customer requests from Hesabım → Taleplerim (ADR-057).
+  await db.formDefinition.upsert({
+    where: { key: 'support-request' },
+    create: { key: 'support-request', title: 'Müşteri talebi', successMessage: 'Talebiniz alındı. Yanıtımızı Hesabım → Taleplerim sayfasından takip edebilirsiniz.' },
+    update: {},
+  });
   await db.setting.upsert({
     where: { key: 'site' },
     create: { key: 'site', value: { siteName: 'Cozomia', tagline: 'Veri, tasarım ve görselleştirme üzerine eğitim ve danışmanlık', topBarText: 'Anlamak. Tasarlamak. Üretmek.', contactEmail: 'bilgi@cozomia.com', contactPhone: '0532 682 07 17', defaultSeoDescription: 'Veri analizi, görselleştirme, tasarım eğitimi ve kurumsal danışmanlık.' } },

@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, CalendarDays, GraduationCap, LayoutDashboard, Lock, Package, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, GraduationCap, LayoutDashboard, LifeBuoy, Lock, Package, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: '/hesabim/egitimlerim', label: 'Eğitimlerim', Icon: GraduationCap },
   { href: '/hesabim/takvim', label: 'Takvim', Icon: CalendarDays },
   { href: '/hesabim/siparisler', label: 'Siparişlerim', Icon: Package },
+  { href: '/hesabim/taleplerim', label: 'Taleplerim', Icon: LifeBuoy },
   { href: '/hesabim/bildirimler', label: 'Bildirimler', Icon: Bell },
   { href: '/hesabim/guvenlik', label: 'Güvenlik', Icon: ShieldCheck },
   { href: '/hesabim/gizlilik', label: 'Gizlilik', Icon: Lock },

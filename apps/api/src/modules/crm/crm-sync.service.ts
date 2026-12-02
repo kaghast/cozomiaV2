@@ -1,3 +1,4 @@
+import { REQUEST_FORM_KEY } from '@cozomia/validation';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type Logger } from 'pino';
 import { LOGGER } from '../../common/logging/logger.js';
@@ -86,11 +87,16 @@ export class CrmSyncService implements OnModuleInit {
         companyId = existing?.id ?? (await tx.company.create({ data: { name: submission.company } })).id;
         await tx.contact.updateMany({ where: { id: contactId, companyId: null }, data: { companyId } });
       }
-      const entry = await this.leads.defaultEntry(corporate ? 'CORPORATE' : 'INDIVIDUAL', tx);
-      const lead = await tx.lead.create({
-        data: { title: submission.subject || submission.form.title, contactId, companyId, pipelineId: entry.pipelineId, stageId: entry.stageId, source: `form:${submission.form.key}` },
-      });
-      await tx.leadStageHistory.create({ data: { leadId: lead.id, toStageId: entry.stageId } });
+      // A customer request (Taleplerim, ADR-057) is support, not a sales opportunity: no lead.
+      const request = submission.form.key === REQUEST_FORM_KEY;
+      let lead: { id: string } | null = null;
+      if (!request) {
+        const entry = await this.leads.defaultEntry(corporate ? 'CORPORATE' : 'INDIVIDUAL', tx);
+        lead = await tx.lead.create({
+          data: { title: submission.subject || submission.form.title, contactId, companyId, pipelineId: entry.pipelineId, stageId: entry.stageId, source: `form:${submission.form.key}` },
+        });
+        await tx.leadStageHistory.create({ data: { leadId: lead.id, toStageId: entry.stageId } });
+      }
       await this.activity.record(
         {
           contactId,
@@ -99,14 +105,15 @@ export class CrmSyncService implements OnModuleInit {
           subjectType: 'form_submission',
           subjectId: submission.id,
           pageUrl: submission.pagePath ?? undefined,
-          metadata: { form: submission.form.title, leadId: lead.id },
+          metadata: { form: submission.form.title, ...(lead ? { leadId: lead.id } : {}), ...(submission.subject ? { subject: submission.subject } : {}) },
           sourceEventId: eventId,
           occurredAt: at,
         },
         tx,
       );
-      // Evidence of the e-mail marketing choice made on the form (closes debt D12).
-      await tx.consentRecord.create({
+      // Evidence of the e-mail marketing choice made on the form (closes debt D12); a request asks none.
+      if (!request)
+        await tx.consentRecord.create({
         data: { contactId, purpose: 'COMMUNICATION_EMAIL', granted: submission.marketingConsent, policyVersion: submission.policyVersion, source: 'FORM', evidence: { formSubmissionId: submission.id } },
       });
       return contactId;

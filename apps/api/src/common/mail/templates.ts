@@ -1,3 +1,4 @@
+import { mailShell } from './layout.js';
 import { type MailMessage } from './mail.service.js';
 
 /**
@@ -11,13 +12,7 @@ const escapeHtml = (s: string) =>
 const ACCOUNT_FOOTER = 'Bu e-postayı Cozomia hesabınızla ilgili bir işlem nedeniyle aldınız.';
 
 function layout(title: string, bodyHtml: string, footer = ACCOUNT_FOOTER): string {
-  return `<!doctype html><html lang="tr"><body style="margin:0;background:#f6f6f4;font-family:Arial,Helvetica,sans-serif;color:#1c1c1c">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:8px;padding:32px">
-<tr><td><p style="font-size:20px;font-weight:bold;margin:0 0 24px">Cozomia</p>
-<h1 style="font-size:22px;margin:0 0 16px">${escapeHtml(title)}</h1>${bodyHtml}
-<p style="font-size:12px;color:#777;margin-top:32px">${escapeHtml(footer)}</p>
-</td></tr></table></td></tr></table></body></html>`;
+  return mailShell(title, bodyHtml, footer);
 }
 
 function button(href: string, label: string): string {

@@ -12,6 +12,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../config/env.js';
 import { AppException } from '../../common/http/app-exception.js';
+import { mailShell } from '../../common/mail/layout.js';
 import { MailJobs } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { pepperedHash } from '../../common/security/crypto.js';
@@ -232,16 +233,21 @@ export class SiteService {
         to: form.notifyEmail,
         subject: `Yeni form gönderimi: ${form.title}`,
         text: `${form.title} formundan yeni bir gönderim var.\n\nAd: ${input.name}\nE-posta: ${input.email}\n\nGörüntülemek için: ${adminUrl}`,
-        html: `<p><strong>${escapeHtml(form.title)}</strong> formundan yeni bir gönderim var.</p><p>Ad: ${escapeHtml(input.name)}<br>E-posta: ${escapeHtml(input.email)}</p><p><a href="${escapeHtml(adminUrl)}">Yönetim panelinde görüntüle</a></p>`,
+        html: mailShell(
+          'Yeni form gönderimi',
+          `<p><strong>${escapeHtml(form.title)}</strong> formundan yeni bir gönderim var.</p><p>Ad: ${escapeHtml(input.name)}<br>E-posta: ${escapeHtml(input.email)}</p><p><a href="${escapeHtml(adminUrl)}">Yönetim panelinde görüntüle</a></p>`,
+          'Bu e-postayı form bildirimlerinin alıcısı olduğunuz için aldınız.',
+        ),
       });
     }
     return { message: form.successMessage };
   }
 
-  async submissions(q: { page: number; pageSize: number; q?: string; status?: string; formKey?: string }) {
+  async submissions(q: { page: number; pageSize: number; q?: string; status?: string; formKey?: string; requestStatus?: 'AWAITING_REPLY' | 'ANSWERED' | 'RESOLVED' }) {
     const where = {
       ...(q.status ? { status: q.status as 'NEW' } : { status: { not: 'SPAM' as const } }),
       ...(q.formKey ? { form: { key: q.formKey } } : {}),
+      ...(q.requestStatus ? { requestStatus: q.requestStatus } : {}),
       ...(q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' as const } }, { email: { contains: q.q, mode: 'insensitive' as const } }] } : {}),
     };
     const [total, rows] = await this.prisma.$transaction([
@@ -251,7 +257,7 @@ export class SiteService {
         orderBy: { createdAt: 'desc' },
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
-        select: { id: true, status: true, name: true, email: true, subject: true, createdAt: true, form: { select: { key: true, title: true } } },
+        select: { id: true, status: true, requestStatus: true, name: true, email: true, subject: true, createdAt: true, form: { select: { key: true, title: true } } },
       }),
     ]);
     return { data: rows, meta: pageMeta(q, total) };

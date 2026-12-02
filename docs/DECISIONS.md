@@ -408,3 +408,16 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
   - A reply to the person's own request: informational, no offers, so it needs no marketing consent (İYS).
   - Text in `welcomeMail` (mail templates). A failure is logged and never fails the form or the chat.
 - The test harness now truncates `pricing_rules` between tests.
+
+### ADR-057 Branded e-mails and customer requests (Taleplerim) — ACCEPTED (2026-12-02 owner request)
+- **One e-mail frame:** every e-mail is built with `mailShell` (`common/mail/layout.ts`): account, order, chat, programme, welcome, form and request mails.
+  - The frame leaves two markers. MailService fills them at delivery: the Cozomia logo in the header, and in the footer the contact channels from Site ayarları (e-mail, phone, address, website, social links). The same block is appended to the text part.
+  - Settings are cached for five minutes, so a change in Site ayarları shows in new e-mails without a deploy.
+  - The logo is a PNG made from the official SVG (`apps/web/public/brand/cozomia-logo-email.png`, served from the site), because e-mail clients do not show SVG.
+- **Customer requests (Hesabım → Taleplerim):** a request is a form submission of the new `support-request` form ("Müşteri talebi"). It appears in Yönetim → Formlar like every form, with a request status and a message thread.
+  - **Statuses:** Cevap bekliyor (on creation, and again when the customer writes a follow-up), Cevaplandı (when staff reply, or mark it answered for example after a phone call), Çözüldü.
+  - **Resolving:** only the customer resolves a request, and only after an answer, by rating the answer 1–5 with an optional comment. A resolved request is closed to further messages; the customer opens a new one.
+  - **Notifications:** a staff reply e-mails the customer with a link to the request. New requests and follow-ups e-mail the form's notification address (Formlar → form settings).
+  - **CRM:** the request lands on the customer's contact timeline. It is support, not sales, so it creates no lead and no marketing-consent record.
+  - **API:** `GET/POST /me/requests`, `GET /me/requests/:id`, `POST /me/requests/:id/replies`, `POST /me/requests/:id/resolve`; staff use `POST /cms/form-submissions/:id/replies` and `PUT /cms/form-submissions/:id/request-status` (crm.update). The list filters by `requestStatus`.
+  - **Data:** `form_submissions` gains `user_id`, `request_status`, `answered_at`, `resolved_at`, `rating` (1–5) and `rating_comment`; the new table `form_submission_replies` holds the thread. The migration also creates the form type.

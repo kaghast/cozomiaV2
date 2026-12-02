@@ -9,6 +9,7 @@ import {
   redirectUpsertSchema,
   siteSettingsSchema,
 } from '@cozomia/validation';
+import { REQUEST_STATUSES, requestReplySchema, requestStatusSchema } from '@cozomia/validation';
 import { PAGE_TRANSFER_MAX_MB } from '@cozomia/validation';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -21,6 +22,7 @@ import { type AuthUser, CurrentUser, RequirePermissions } from '../identity/inde
 import { PageTransferService } from './page-transfer.service.js';
 import { PagesService } from './pages.service.js';
 import { RedirectsService } from './redirects.service.js';
+import { RequestsService } from './requests.service.js';
 import { MENU_KEYS, SiteService } from './site.service.js';
 
 const uuid = new ParseUUIDPipe();
@@ -212,13 +214,18 @@ export class SiteAdminController {
 const submissionsQuery = pageQuerySchema.extend({
   status: z.enum(['NEW', 'IN_PROGRESS', 'DONE', 'SPAM']).optional(),
   formKey: z.string().max(64).optional(),
+  /** Customer requests only, by request status (ADR-057). */
+  requestStatus: z.enum(REQUEST_STATUSES).optional(),
 });
 
 /** Form submissions are personal data of prospects → CRM permissions, not content permissions. */
 @ApiTags('cms: form submissions')
 @Controller('cms/form-submissions')
 export class SubmissionsController {
-  constructor(private readonly site: SiteService) {}
+  constructor(
+    private readonly site: SiteService,
+    private readonly requests: RequestsService,
+  ) {}
 
   @Get()
   @RequirePermissions('crm.read')
@@ -230,7 +237,24 @@ export class SubmissionsController {
   @Get(':id')
   @RequirePermissions('crm.read')
   async get(@Param('id', uuid) id: string) {
-    return { data: await this.site.submission(id) };
+    return { data: { ...(await this.site.submission(id)), request: await this.requests.staffThread(id) } };
+  }
+
+  /** Answer a customer request: added to the thread, status Cevaplandı, the customer is e-mailed (ADR-057). */
+  @Post(':id/replies')
+  @RequirePermissions('crm.update')
+  @ApiZodBody(requestReplySchema)
+  async reply(@Param('id', uuid) id: string, @Body(zodPipe(requestReplySchema)) body: Out<typeof requestReplySchema>, @CurrentUser() user: AuthUser) {
+    await this.requests.staffReply(id, body.body, user);
+    return { data: { ...(await this.site.submission(id)), request: await this.requests.staffThread(id) } };
+  }
+
+  @Put(':id/request-status')
+  @RequirePermissions('crm.update')
+  @ApiZodBody(requestStatusSchema)
+  async requestStatus(@Param('id', uuid) id: string, @Body(zodPipe(requestStatusSchema)) body: Out<typeof requestStatusSchema>, @CurrentUser() user: AuthUser) {
+    await this.requests.staffSetStatus(id, body.status, user);
+    return { data: { ...(await this.site.submission(id)), request: await this.requests.staffThread(id) } };
   }
 
   @Put(':id')

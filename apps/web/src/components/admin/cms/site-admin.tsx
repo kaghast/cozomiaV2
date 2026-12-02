@@ -1,7 +1,7 @@
 'use client';
 
 import { type PageMeta } from '@cozomia/shared';
-import { type SiteSettings } from '@cozomia/validation';
+import { REQUEST_FORM_KEY, REQUEST_STATUS_LABELS, type RequestStatus, type SiteSettings } from '@cozomia/validation';
 import {
   Alert,
   Badge,
@@ -324,10 +324,13 @@ function FormDefCard({ form, canEdit }: { form: FormDef; canEdit: boolean }) {
 
 const SUB_STATUS = { NEW: { label: 'Yeni', tone: 'accent' }, IN_PROGRESS: { label: 'İşlemde', tone: 'info' }, DONE: { label: 'Tamamlandı', tone: 'success' }, SPAM: { label: 'Spam', tone: 'neutral' } } as const;
 type SubStatus = keyof typeof SUB_STATUS;
+/** Customer requests (Taleplerim, ADR-057) show their request status instead. */
+const REQ_TONE: Record<RequestStatus, 'warning' | 'info' | 'success'> = { AWAITING_REPLY: 'warning', ANSWERED: 'info', RESOLVED: 'success' };
 
 interface SubmissionRow {
   id: string;
   status: SubStatus;
+  requestStatus: RequestStatus | null;
   name: string;
   email: string;
   subject: string | null;
@@ -337,14 +340,25 @@ interface SubmissionRow {
 
 export function SubmissionsTable() {
   const format = useFormatter();
-  const [filters, setFilters] = useState({ status: '', page: 1 });
+  const [filters, setFilters] = useState({ status: '', request: '', page: 1 });
   const params = new URLSearchParams({ page: String(filters.page), pageSize: '25' });
   if (filters.status) params.set('status', filters.status);
+  if (filters.request) params.set('formKey', REQUEST_FORM_KEY);
+  if (filters.request && filters.request !== 'ALL') params.set('requestStatus', filters.request);
   const list = useQuery({ queryKey: ['admin', 'submissions', filters], queryFn: () => api<{ data: SubmissionRow[]; meta: PageMeta }>(`/cms/form-submissions?${params}`), placeholderData: keepPreviousData });
   return (
     <Card>
-      <div className="border-b border-line p-4">
-        <Select aria-label="Durum" className="w-56" value={filters.status} onChange={(e) => setFilters({ status: e.target.value, page: 1 })}>
+      <div className="flex flex-wrap gap-3 border-b border-line p-4">
+        <Select aria-label="Talepler" className="w-56" value={filters.request} onChange={(e) => setFilters((f) => ({ ...f, request: e.target.value, page: 1 }))}>
+          <option value="">Tüm formlar</option>
+          <option value="ALL">Müşteri talepleri</option>
+          {(Object.keys(REQUEST_STATUS_LABELS) as RequestStatus[]).map((k) => (
+            <option key={k} value={k}>
+              Talep · {REQUEST_STATUS_LABELS[k]}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Durum" className="w-56" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value, page: 1 }))}>
           <option value="">Spam hariç tümü</option>
           {(Object.keys(SUB_STATUS) as SubStatus[]).map((k) => (
             <option key={k} value={k}>
@@ -380,7 +394,7 @@ export function SubmissionsTable() {
                   <Td className="text-muted">{r.form.title}</Td>
                   <Td className="text-muted">{r.subject ?? '—'}</Td>
                   <Td>
-                    <Badge tone={SUB_STATUS[r.status].tone}>{SUB_STATUS[r.status].label}</Badge>
+                    {r.requestStatus ? <Badge tone={REQ_TONE[r.requestStatus]}>{REQUEST_STATUS_LABELS[r.requestStatus]}</Badge> : <Badge tone={SUB_STATUS[r.status].tone}>{SUB_STATUS[r.status].label}</Badge>}
                   </Td>
                   <Td className="whitespace-nowrap text-muted">{format.dateTime(new Date(r.createdAt), { dateStyle: 'medium', timeStyle: 'short' })}</Td>
                 </tr>
@@ -403,6 +417,97 @@ interface SubmissionDetailDto extends SubmissionRow {
   policyVersion: string;
   internalNote: string | null;
   handledBy: { email: string } | null;
+  request: RequestThread | null;
+}
+
+interface RequestThread {
+  id: string;
+  subject: string | null;
+  status: RequestStatus;
+  rating: number | null;
+  ratingComment: string | null;
+  resolvedAt: string | null;
+  messages: { id: string; fromStaff: boolean; author: string | null; body: string; createdAt: string }[];
+}
+
+/** Thread, answer box and status of a customer request (ADR-057). */
+function RequestPanel({ id, thread, canUpdate }: { id: string; thread: RequestThread; canUpdate: boolean }) {
+  const qc = useQueryClient();
+  const format = useFormatter();
+  const [reply, setReply] = useState('');
+  const [notice, setNotice] = useState<Notice>(null);
+  const done = (text: string) => {
+    setNotice({ tone: 'success', text });
+    void qc.invalidateQueries({ queryKey: ['admin', 'submissions'] });
+  };
+  const send = useMutation({
+    mutationFn: () => api(`/cms/form-submissions/${id}/replies`, { method: 'POST', body: { body: reply } }),
+    onSuccess: () => {
+      setReply('');
+      done('Yanıt gönderildi; müşteriye e-posta ile bildirildi.');
+    },
+    onError: (e) => setNotice({ tone: 'danger', text: errorMessage(e) }),
+  });
+  const mark = useMutation({
+    mutationFn: (status: 'AWAITING_REPLY' | 'ANSWERED') => api(`/cms/form-submissions/${id}/request-status`, { method: 'PUT', body: { status } }),
+    onSuccess: () => done('Durum güncellendi.'),
+    onError: (e) => setNotice({ tone: 'danger', text: errorMessage(e) }),
+  });
+  const resolved = thread.status === 'RESOLVED';
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle>Talep yazışması</CardTitle>
+          <Badge tone={REQ_TONE[thread.status]}>{REQUEST_STATUS_LABELS[thread.status]}</Badge>
+        </div>
+        {resolved && thread.rating ? (
+          <CardDescription>
+            Müşteri çözüldü olarak işaretledi · Yanıt puanı{' '}
+            <span className="font-semibold text-ink" aria-label={`5 üzerinden ${thread.rating}`}>
+              {'★'.repeat(thread.rating)}
+              <span className="text-line-strong">{'★'.repeat(5 - thread.rating)}</span>
+            </span>
+            {thread.ratingComment ? <> · “{thread.ratingComment}”</> : null}
+          </CardDescription>
+        ) : null}
+      </CardHeader>
+      <CardBody className="grid gap-4">
+        <ol className="grid gap-3">
+          {thread.messages.map((m) => (
+            <li key={m.id} className={`max-w-[85%] rounded-xl p-4 text-sm ${m.fromStaff ? 'justify-self-end bg-ink text-paper' : 'bg-sunken'}`}>
+              <p className={`mb-1 text-xs ${m.fromStaff ? 'text-paper/70' : 'text-muted'}`}>
+                {m.author ?? (m.fromStaff ? 'Ekip' : 'Müşteri')} · {format.dateTime(new Date(m.createdAt), { dateStyle: 'medium', timeStyle: 'short' })}
+              </p>
+              <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
+            </li>
+          ))}
+        </ol>
+        {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+        {canUpdate && !resolved ? (
+          <div className="grid gap-3 border-t border-line pt-4">
+            <Field id="req-reply" label="Yanıtınız">
+              <Textarea rows={5} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Müşteriye yanıtınızı yazın. Gönderince talep “Cevaplandı” olur ve müşteriye e-posta gider." />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button loading={send.isPending} disabled={!reply.trim()} onClick={() => send.mutate()}>
+                Yanıtla
+              </Button>
+              {thread.status === 'AWAITING_REPLY' ? (
+                <Button variant="outline" loading={mark.isPending} onClick={() => mark.mutate('ANSWERED')}>
+                  Cevaplandı olarak işaretle
+                </Button>
+              ) : (
+                <Button variant="ghost" loading={mark.isPending} onClick={() => mark.mutate('AWAITING_REPLY')}>
+                  Cevap bekliyor’a geri al
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
 }
 
 export function SubmissionDetail({ id, canUpdate }: { id: string; canUpdate: boolean }) {
@@ -499,6 +604,7 @@ export function SubmissionDetail({ id, canUpdate }: { id: string; canUpdate: boo
           </fieldset>
         </CardBody>
       </Card>
+      {s.request ? <RequestPanel id={id} thread={s.request} canUpdate={canUpdate} /> : null}
     </div>
   );
 }

@@ -44,7 +44,9 @@ model User {
   mediaUploaded          Media[]
   pagesAuthored          Page[]
   revisionsCreated       ContentRevision[]
-  formSubmissionsHandled FormSubmission[]
+  formSubmissionsHandled FormSubmission[]         @relation("FormSubmissionHandledBy")
+  formSubmissions        FormSubmission[]         @relation("FormSubmissionUser")
+  formSubmissionReplies  FormSubmissionReply[]
   crmContact             Contact?                 @relation("ContactUser")
   contactsOwned          Contact[]                @relation("ContactOwner")
   companiesOwned         Company[]                @relation("CompanyOwner")
@@ -588,31 +590,66 @@ enum FormSubmissionStatus {
   SPAM
 }
 
-model FormSubmission {
-  id               String               @id @default(uuid(7)) @db.Uuid
-  formId           String               @map("form_id") @db.Uuid
-  status           FormSubmissionStatus @default(NEW)
-  name             String               @db.VarChar(160)
-  email            String               @db.VarChar(254)
-  phone            String?              @db.VarChar(20)
-  company          String?              @db.VarChar(160)
-  subject          String?              @db.VarChar(200)
-  message          String
-  pagePath         String?              @map("page_path") @db.VarChar(500)
-  marketingConsent Boolean              @default(false) @map("marketing_consent")
-  policyVersion    String               @map("policy_version") @db.VarChar(32)
-  ipHash           String?              @map("ip_hash") @db.VarChar(64)
-  handledById      String?              @map("handled_by_id") @db.Uuid
-  internalNote     String?              @map("internal_note")
-  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+/// Customer requests (Hesabım → Taleplerim, ADR-057).
+enum SupportRequestStatus {
+  AWAITING_REPLY
+  ANSWERED
+  RESOLVED
+}
 
-  form      FormDefinition @relation(fields: [formId], references: [id], onDelete: Restrict)
-  handledBy User?          @relation(fields: [handledById], references: [id], onDelete: SetNull)
+model FormSubmission {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  formId           String                @map("form_id") @db.Uuid
+  status           FormSubmissionStatus  @default(NEW)
+  name             String                @db.VarChar(160)
+  email            String                @db.VarChar(254)
+  phone            String?               @db.VarChar(20)
+  company          String?               @db.VarChar(160)
+  subject          String?               @db.VarChar(200)
+  message          String
+  pagePath         String?               @map("page_path") @db.VarChar(500)
+  marketingConsent Boolean               @default(false) @map("marketing_consent")
+  policyVersion    String                @map("policy_version") @db.VarChar(32)
+  ipHash           String?               @map("ip_hash") @db.VarChar(64)
+  handledById      String?               @map("handled_by_id") @db.Uuid
+  internalNote     String?               @map("internal_note")
+  /// Customer requests (ADR-057): the signed-in customer who opened it, its status and rating.
+  userId           String?               @map("user_id") @db.Uuid
+  requestStatus    SupportRequestStatus? @map("request_status")
+  answeredAt       DateTime?             @map("answered_at") @db.Timestamptz(3)
+  resolvedAt       DateTime?             @map("resolved_at") @db.Timestamptz(3)
+  /// 1–5, given by the customer when marking the request resolved.
+  rating           Int?
+  ratingComment    String?               @map("rating_comment") @db.VarChar(1000)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  form      FormDefinition        @relation(fields: [formId], references: [id], onDelete: Restrict)
+  handledBy User?                 @relation("FormSubmissionHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+  user      User?                 @relation("FormSubmissionUser", fields: [userId], references: [id], onDelete: SetNull)
+  replies   FormSubmissionReply[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([email])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([requestStatus])
   @@map("form_submissions")
+}
+
+/// A message in a customer request thread, from the customer or from staff (ADR-057).
+model FormSubmissionReply {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  authorId     String?  @map("author_id") @db.Uuid
+  fromStaff    Boolean  @map("from_staff")
+  body         String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission FormSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  author     User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId, createdAt])
+  @@map("form_submission_replies")
 }
 
 // ───────────────────────────── CRM (Phase 2) ─────────────────────────────
