@@ -213,6 +213,17 @@ export const siteSettingsSchema = z.object({
    * Google Search Console ownership token (ADR-058), rendered as
    * `<meta name="google-site-verification">`. The whole meta tag may be pasted; the token is kept.
    */
+  /**
+   * Google Tag Manager container (ADR-059), e.g. GTM-TWZJSBWS. The whole snippet Google gives may
+   * be pasted; the id is kept. Loaded only after cookie consent.
+   */
+  googleTagManagerId: z
+    .string()
+    .trim()
+    .max(2000)
+    .default('')
+    .transform((v) => (v === '' ? '' : (/GTM-[A-Z0-9]{4,12}/i.exec(v)?.[0]?.toUpperCase() ?? v)))
+    .refine((v) => v === '' || /^GTM-[A-Z0-9]{4,12}$/.test(v), 'Google Tag Manager kimliğini (GTM-XXXXXXX) ya da Google’ın verdiği kodun tamamını yapıştırın.'),
   googleSiteVerification: z
     .string()
     .trim()

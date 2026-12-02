@@ -61,6 +61,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/yonetim/gelir', label: 'Gelir raporu', group: 'Satış', show: can(me, 'payments.read') },
     { href: '/yonetim/canli', label: 'Canlı ziyaretçiler', group: 'Analitik', show: can(me, 'analytics.read') },
     { href: '/yonetim/analitik', label: 'Web analitiği', group: 'Analitik', show: can(me, 'analytics.read') },
+    { href: '/yonetim/reklam-trafigi', label: 'Reklam trafiği', group: 'Analitik', show: can(me, 'analytics.read') },
     { href: '/yonetim/kullanicilar', label: t('admin.nav.users'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/roller', label: t('admin.nav.roles'), group: t('admin.nav.groupSystem'), show: can(me, 'users.read') },
     { href: '/yonetim/kvkk', label: 'KVKK başvuruları', group: t('admin.nav.groupSystem'), show: can(me, 'privacy.manage') },

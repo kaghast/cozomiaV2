@@ -12,6 +12,24 @@ export const INGEST_JOB = 'analytics.ingest';
 
 type CollectEvent = CollectInput['events'][number] & { ts: Date };
 
+/** utm_medium values that mean a paid click (lower-cased). */
+const PAID_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch', 'paid_search', 'paid-search', 'display', 'cpm', 'cpv', 'paid_social', 'paidsocial', 'paid-social'];
+
+/**
+ * UTM tags of a landing page view. A Google Ads click (auto-tagging adds only `gclid`) without
+ * UTM tags counts as google / cpc, so it is never lost as "direct" (ADR-059).
+ */
+export function landingUtm(e: Pick<CollectEvent, 'utm' | 'click'>) {
+  const u = e.utm ?? {};
+  return {
+    source: u.source ?? (e.click ? 'google' : null),
+    medium: u.medium ?? (e.click ? 'cpc' : null),
+    campaign: u.campaign ?? null,
+    term: u.term ?? null,
+    content: u.content ?? null,
+  };
+}
+
 export interface IngestPayload {
   visitorId: string;
   sessionId: string;
@@ -68,7 +86,7 @@ export class AnalyticsService implements OnModuleInit {
           title: at.type === 'page_view' ? (at.title?.slice(0, 200) ?? null) : undefined,
           device: ua.device,
           browser: ua.browser,
-          source: firstView ? (firstView.utm?.source ?? referrerHost(firstView.referrer, this.ownHosts)) : undefined,
+          source: firstView ? (landingUtm(firstView).source ?? referrerHost(firstView.referrer, this.ownHosts)) : undefined,
           pageViews: views.length,
           authenticated: Boolean(userId),
           at: Date.now(),
@@ -101,6 +119,7 @@ export class AnalyticsService implements OnModuleInit {
       if (existing && existing.visitorId !== p.visitorId) return; // session id reused by another visitor: drop
       if (!existing) {
         const entry = views[0] ?? first;
+        const utm = landingUtm(entry);
         await tx.visitorSession.create({
           data: {
             id: p.sessionId,
@@ -109,9 +128,13 @@ export class AnalyticsService implements OnModuleInit {
             lastSeenAt: last.ts,
             entryPath: entry.path,
             referrerHost: referrerHost(entry.referrer, this.ownHosts),
-            utmSource: entry.utm?.source ?? null,
-            utmMedium: entry.utm?.medium ?? null,
-            utmCampaign: entry.utm?.campaign ?? null,
+            utmSource: utm.source,
+            utmMedium: utm.medium,
+            utmCampaign: utm.campaign,
+            utmTerm: utm.term,
+            utmContent: utm.content,
+            adClickType: entry.click?.type ?? null,
+            adClickId: entry.click?.id ?? null,
             device: p.ua.device,
             browser: p.ua.browser,
             os: p.ua.os,
@@ -253,6 +276,90 @@ export class AnalyticsService implements OnModuleInit {
       devices: devices.map((d) => ({ device: d.device, sessions: n(d.sessions) })),
       browsers: browsers.map((b) => ({ browser: b.browser, sessions: n(b.sessions) })),
       ctas: ctas.map((c) => ({ label: c.label, path: c.path, clicks: n(c.clicks) })),
+    };
+  }
+
+  /**
+   * Ad traffic (ADR-059): sessions that came from a paid click (Google Ads click id or a paid
+   * utm_medium), or with `scope: 'all'` from any tagged campaign, started in [from, to].
+   * Forms and sign-ups count in the ad session itself. A paid order is credited to the visitor's
+   * last such session in the 30 days before payment (last click), even when paid in a later visit.
+   */
+  async ads(q: { from: Date; to: Date; scope: 'paid' | 'all' }) {
+    const paid = Prisma.sql`(s.ad_click_id IS NOT NULL OR lower(coalesce(s.utm_medium, '')) IN (${Prisma.join(PAID_MEDIUMS)}))`;
+    const tagged = Prisma.sql`(s.ad_click_id IS NOT NULL OR s.utm_source IS NOT NULL OR s.utm_campaign IS NOT NULL)`;
+    const x = Prisma.sql`
+      SELECT s.id, s.visitor_id, s.started_at, s.entry_path, s.page_views,
+             coalesce(s.utm_source, '(bilinmiyor)') AS source, coalesce(s.utm_medium, '—') AS medium,
+             coalesce(s.utm_campaign, '(kampanya adı yok)') AS campaign, s.utm_term AS term,
+             coalesce(bool_or(e.type = 'cta_click'), false) AS cta,
+             coalesce(bool_or(e.type = 'form_submit'), false) AS form,
+             coalesce(bool_or(e.type = 'sign_up'), false) AS signup
+      FROM visitor_sessions s
+      LEFT JOIN analytics_events e ON e.session_id = s.id AND e.type IN ('cta_click', 'form_submit', 'sign_up')
+      WHERE s.started_at >= ${q.from} AND s.started_at <= ${q.to} AND ${q.scope === 'paid' ? paid : tagged}
+      GROUP BY s.id`;
+    const att = Prisma.sql`
+      SELECT DISTINCT ON (o.id) o.id AS order_id, o.number, o.total_minor, o.paid_at,
+             x.id AS session_id, x.source, x.medium, x.campaign, x.term, x.entry_path
+      FROM orders o
+      JOIN visitors v ON v.user_id = o.user_id
+      JOIN x ON x.visitor_id = v.id AND x.started_at <= o.paid_at AND x.started_at >= o.paid_at - interval '30 days'
+      WHERE o.paid_at IS NOT NULL AND o.status IN ('PAID', 'PARTIALLY_REFUNDED')
+      ORDER BY o.id, x.started_at DESC`;
+    type Agg = { sessions: bigint; visitors: bigint; bounces: bigint; cta: bigint; form: bigint; signup: bigint; orders: bigint; revenue: bigint | null };
+    const aggCols = Prisma.sql`
+      count(*)::bigint AS sessions, count(DISTINCT x.visitor_id)::bigint AS visitors,
+      count(*) FILTER (WHERE x.page_views <= 1)::bigint AS bounces,
+      count(*) FILTER (WHERE x.cta)::bigint AS cta, count(*) FILTER (WHERE x.form)::bigint AS form,
+      count(*) FILTER (WHERE x.signup)::bigint AS signup,
+      count(a.order_id)::bigint AS orders, sum(a.total_minor)::bigint AS revenue`;
+    const from = Prisma.sql`FROM x LEFT JOIN att a ON a.session_id = x.id`;
+
+    const [totals] = await this.prisma.$queryRaw<Agg[]>`WITH x AS (${x}), att AS (${att}) SELECT ${aggCols} ${from}`;
+    const campaigns = await this.prisma.$queryRaw<(Agg & { source: string; medium: string; campaign: string })[]>`
+      WITH x AS (${x}), att AS (${att})
+      SELECT x.source, x.medium, x.campaign, ${aggCols} ${from} GROUP BY 1, 2, 3 ORDER BY sessions DESC LIMIT 50`;
+    const landings = await this.prisma.$queryRaw<(Agg & { path: string })[]>`
+      WITH x AS (${x}), att AS (${att})
+      SELECT x.entry_path AS path, ${aggCols} ${from} GROUP BY 1 ORDER BY sessions DESC LIMIT 20`;
+    const terms = await this.prisma.$queryRaw<(Agg & { term: string })[]>`
+      WITH x AS (${x}), att AS (${att})
+      SELECT x.term, ${aggCols} ${from} WHERE x.term IS NOT NULL GROUP BY 1 ORDER BY sessions DESC LIMIT 20`;
+    const daily = await this.prisma.$queryRaw<{ day: string; sessions: bigint; orders: bigint }[]>`
+      WITH x AS (${x}), att AS (${att})
+      SELECT to_char(date_trunc('day', x.started_at AT TIME ZONE 'Europe/Istanbul'), 'YYYY-MM-DD') AS day,
+             count(*)::bigint AS sessions, count(a.order_id)::bigint AS orders
+      ${from} GROUP BY 1 ORDER BY 1`;
+    const orders = await this.prisma.$queryRaw<{ number: string; total_minor: number; paid_at: Date; source: string; medium: string; campaign: string; term: string | null; entry_path: string }[]>`
+      WITH x AS (${x}), att AS (${att})
+      SELECT number, total_minor, paid_at, source, medium, campaign, term, entry_path FROM att ORDER BY paid_at DESC LIMIT 25`;
+
+    const n = (v: bigint | number | null | undefined) => Number(v ?? 0);
+    const row = (r: Agg) => {
+      const sessions = n(r.sessions);
+      const ordersN = n(r.orders);
+      return {
+        sessions,
+        visitors: n(r.visitors),
+        bounceRate: sessions ? n(r.bounces) / sessions : 0,
+        ctaSessions: n(r.cta),
+        forms: n(r.form),
+        signups: n(r.signup),
+        orders: ordersN,
+        revenueMinor: n(r.revenue),
+        orderRate: sessions ? ordersN / sessions : 0,
+      };
+    };
+    const empty: Agg = { sessions: 0n, visitors: 0n, bounces: 0n, cta: 0n, form: 0n, signup: 0n, orders: 0n, revenue: 0n };
+    return {
+      scope: q.scope,
+      totals: row(totals ?? empty),
+      daily: daily.map((d) => ({ day: d.day, sessions: n(d.sessions), orders: n(d.orders) })),
+      campaigns: campaigns.map((c) => ({ source: c.source, medium: c.medium, campaign: c.campaign, ...row(c) })),
+      landings: landings.map((l) => ({ path: l.path, ...row(l) })),
+      terms: terms.map((t) => ({ term: t.term, ...row(t) })),
+      orders: orders.map((o) => ({ number: o.number, totalMinor: n(o.total_minor), paidAt: o.paid_at, source: o.source, medium: o.medium, campaign: o.campaign, term: o.term, landingPath: o.entry_path })),
     };
   }
 }

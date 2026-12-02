@@ -34,7 +34,7 @@ const pct = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDi
 const dur = (ms: number | null) => (ms == null ? '—' : ms < 60_000 ? `${Math.round(ms / 1000)} sn` : `${Math.floor(ms / 60_000)} dk ${Math.round((ms % 60_000) / 1000)} sn`);
 
 /** Istanbul-local day keys between from and to (inclusive), so empty days still get a bar. */
-function dayKeys(days: number): string[] {
+export function dayKeys(days: number): string[] {
   const out: string[] = [];
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' });
   for (let i = days - 1; i >= 0; i--) out.push(fmt.format(new Date(Date.now() - i * 86400_000)));
@@ -255,9 +255,9 @@ function Funnel({ range, days, sources }: { range: { from: string; to: string };
  * data ends anchored to the baseline, recessive grid, hover tooltip, and a visually hidden
  * table for screen readers.
  */
-function DailyBars({ data, days, metric, label }: { data: Traffic['daily']; days: string[]; metric: MetricKey; label: string }) {
+export function DailyBars<D extends { day: string }>({ data, days, metric, label }: { data: D[]; days: string[]; metric: keyof D & string; label: string }) {
   const [hover, setHover] = useState<number | null>(null);
-  const byDay = new Map(data.map((d) => [d.day, d[metric]]));
+  const byDay = new Map(data.map((d) => [d.day, Number(d[metric])]));
   const values = days.map((d) => byDay.get(d) ?? 0);
   const max = Math.max(1, ...values);
   const nice = niceMax(max);
@@ -353,7 +353,7 @@ function niceMax(v: number) {
 }
 
 /** Ranked list with inline magnitude bars (single hue; the number is always printed). */
-function RankCard({ title, rows, unit }: { title: string; rows: { label: string; value: number }[]; unit: string }) {
+export function RankCard({ title, rows, unit }: { title: string; rows: { label: string; value: number }[]; unit: string }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <Card>

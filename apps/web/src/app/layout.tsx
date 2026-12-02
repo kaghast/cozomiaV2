@@ -6,6 +6,7 @@ import { getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Providers } from '@/components/providers';
 import { GoogleAnalytics } from '@/components/site/google-analytics';
+import { GoogleTagManager } from '@/components/site/google-tag-manager';
 import { Tracker } from '@/components/site/tracker';
 import { getSite } from '@/lib/cms';
 import { SITE_URL } from '@/lib/env';
@@ -40,8 +41,8 @@ export const viewport: Viewport = {
 const GA_MEASUREMENT_ID = /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? '') ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID! : null;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const messages = await getMessages();
-  const t = await getTranslations('common');
+  const [messages, t, site] = await Promise.all([getMessages(), getTranslations('common'), getSite()]);
+  const gtmId = site.settings.googleTagManagerId;
   return (
     <html lang="tr" suppressHydrationWarning className={`${sans.variable} ${display.variable} ${mono.variable}`}>
       <body className="min-h-dvh">
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Suspense fallback={null}>
               <Tracker />
               {GA_MEASUREMENT_ID ? <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} /> : null}
+              {/^GTM-[A-Z0-9]{4,12}$/.test(gtmId ?? '') ? <GoogleTagManager containerId={gtmId} /> : null}
             </Suspense>
           </Providers>
         </NextIntlClientProvider>

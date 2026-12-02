@@ -6,26 +6,29 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 /**
  * Content-Security-Policy without nonces (ADR-027): nonces would force dynamic rendering and
  * defeat ISR, so inline scripts stay allowed, but every *origin* is pinned — no third-party
- * scripts (except Google Analytics when configured, ADR-054), frames only from the two video hosts, connections only to the API, no plugins,
+ * scripts (except Google's tag hosts, loaded only after cookie consent: ADR-054/059), frames only from the two video hosts, connections only to the API, no plugins,
  * no <base> hijacking, no framing by other sites.
  */
 function contentSecurityPolicy() {
   const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000');
   const ws = `${api.protocol === 'https:' ? 'wss' : 'ws'}://${api.host}`;
   const dev = process.env.NODE_ENV !== 'production';
-  // Google Analytics 4 (ADR-054): its hosts are allowed only when a measurement id is set.
-  const ga = /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? '');
-  const gaScript = ga ? ' https://www.googletagmanager.com' : '';
-  const gaConnect = ga ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
+  // Google tags (ADR-054, ADR-059): GA4 and the Google Tag Manager container (its id is set in
+  // Site ayarları at runtime), e.g. Google Ads conversion and remarketing tags. Hosts from Google's
+  // CSP guide for GTM + Google Ads; nothing from them loads before cookie consent.
+  const googleScript = ' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com';
+  const googleConnect =
+    ' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://www.google.com.tr https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com';
+  const googleFrame = ' https://www.googletagmanager.com https://td.doubleclick.net';
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}${gaScript}`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}${googleScript}`,
     "style-src 'self' 'unsafe-inline'",
     // Media is served by the API (local driver) or an S3/CDN host (https).
     `img-src 'self' data: blob: ${api.origin} https:`,
     "font-src 'self'",
-    `connect-src 'self' ${api.origin} ${ws}${gaConnect}`,
-    'frame-src https://www.youtube-nocookie.com https://player.vimeo.com',
+    `connect-src 'self' ${api.origin} ${ws}${googleConnect}`,
+    `frame-src https://www.youtube-nocookie.com https://player.vimeo.com${googleFrame}`,
     "media-src 'self' https:",
     "object-src 'none'",
     "base-uri 'self'",

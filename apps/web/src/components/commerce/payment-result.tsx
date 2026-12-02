@@ -6,7 +6,7 @@ import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { trackConversion } from '@/components/site/consent-events';
+import { trackConversion, trackPurchase } from '@/components/site/consent-events';
 import { api } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { type BuyerOrder, CART_CHANGED_EVENT, formatTl } from '@/lib/commerce-types';
@@ -45,6 +45,12 @@ export function PaymentResult() {
     if (paid && q.data && !sessionStorage.getItem(`cz_conv_${q.data.id}`)) {
       sessionStorage.setItem(`cz_conv_${q.data.id}`, '1');
       trackConversion('form_submit', 'purchase');
+      trackPurchase({
+        transactionId: q.data.number,
+        value: q.data.totalMinor / 100,
+        currency: 'TRY',
+        items: q.data.items.map((i) => ({ id: i.id, name: i.name, price: i.totalMinor / 100 })),
+      });
     }
   }, [paid, q.data]);
 

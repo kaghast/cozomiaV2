@@ -172,6 +172,7 @@ export const searchQuerySchema = z.object({ q: z.string().trim().min(2, 'En az 2
  * `heartbeat` only keeps the visitor in the live list (never stored).
  * `form_submit` / `sign_up` are conversion markers sent after a successful submission (funnels).
  */
+export const AD_CLICK_TYPES = ['gclid', 'gbraid', 'wbraid'] as const;
 export const ANALYTICS_EVENT_TYPES = ['page_view', 'page_leave', 'cta_click', 'heartbeat', 'form_submit', 'sign_up'] as const;
 
 const pathSchema = z
@@ -204,6 +205,15 @@ export const collectSchema = z.object({
             source: z.string().max(100).optional(),
             medium: z.string().max(100).optional(),
             campaign: z.string().max(150).optional(),
+            term: z.string().max(150).optional(),
+            content: z.string().max(150).optional(),
+          })
+          .optional(),
+        /** Google Ads click id on the landing URL (auto-tagging, ADR-059). */
+        click: z
+          .object({
+            type: z.enum(AD_CLICK_TYPES),
+            id: z.string().regex(/^[A-Za-z0-9_-]{1,255}$/),
           })
           .optional(),
         /** page_leave: id of the page_view being closed and time spent on it. */
@@ -222,6 +232,11 @@ export type CollectInput = z.output<typeof collectSchema>;
 export const trafficQuerySchema = z.object({
   from: z.coerce.date(),
   to: z.coerce.date(),
+});
+
+/** Ad traffic report (ADR-059): paid clicks only, or every tagged campaign visit. */
+export const adsQuerySchema = trafficQuerySchema.extend({
+  scope: z.enum(['paid', 'all']).default('paid'),
 });
 
 export const funnelQuerySchema = trafficQuerySchema.extend({

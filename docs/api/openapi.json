@@ -1910,6 +1910,11 @@
                       }
                     }
                   },
+                  "googleTagManagerId": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 2000
+                  },
                   "googleSiteVerification": {
                     "default": "",
                     "type": "string",
@@ -6349,8 +6354,37 @@
                             "campaign": {
                               "type": "string",
                               "maxLength": 150
+                            },
+                            "term": {
+                              "type": "string",
+                              "maxLength": 150
+                            },
+                            "content": {
+                              "type": "string",
+                              "maxLength": 150
                             }
                           }
+                        },
+                        "click": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "gclid",
+                                "gbraid",
+                                "wbraid"
+                              ]
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,255}$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id"
+                          ]
                         },
                         "refId": {
                           "type": "string",
@@ -6415,6 +6449,46 @@
             "required": true,
             "in": "query",
             "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/ads": {
+      "get": {
+        "operationId": "AnalyticsController_ads",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "paid",
+              "type": "string",
+              "enum": [
+                "paid",
+                "all"
+              ]
+            }
           }
         ],
         "responses": {

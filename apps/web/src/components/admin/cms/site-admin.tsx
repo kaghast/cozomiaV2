@@ -240,6 +240,14 @@ export function SiteSettingsForm({ canEdit }: { canEdit: boolean }) {
             ))}
           </div>
           <Field
+            id="googleTagManagerId"
+            label="Google Tag Manager kimliği"
+            hint="Google Ads / Tag Manager'ın verdiği kodun tamamını ya da yalnızca GTM-XXXXXXX kimliğini yapıştırın. Etiketler yalnızca çerez onayı veren ziyaretçilerde yüklenir. Reklam trafiği: Yönetim → Reklam trafiği."
+            error={errors.googleTagManagerId}
+          >
+            <Input placeholder="GTM-XXXXXXX" value={s.googleTagManagerId} onChange={(e) => setS({ ...s, googleTagManagerId: e.target.value })} />
+          </Field>
+          <Field
             id="googleSiteVerification"
             label="Google Search Console doğrulama kodu"
             hint="Search Console → Mülk ekle → URL öneki → HTML etiketi. Meta etiketinin tamamını ya da yalnızca content değerini yapıştırın. Site haritası: /sitemap.xml"

@@ -430,3 +430,20 @@ Consequences: adding a kind = schema + descriptor + renderer, no migration; quer
   - `robots.txt` in production points to `/sitemap.xml`.
   - Every public page carries Organization + WebSite JSON-LD (name, logo, contact channels, social profiles from Site ayarları).
   - Google Analytics stays as in ADR-054. Site Kit itself is a WordPress plugin; these pieces are its equivalent here.
+
+### ADR-059 Google Tag Manager and ad traffic tracking — ACCEPTED (2026-12-02 owner request)
+- **Google Tag Manager:** the container id is set in Site ayarları. The whole snippet Google gives can be pasted, and only the `GTM-…` id is kept.
+  - Like GA4 (ADR-054), nothing from Google loads until the visitor accepts analytics or marketing cookies.
+  - Consent Mode v2 tells the container's tags what was accepted: `analytics_storage` follows the analytics choice, the three ad signals the marketing choice.
+  - dataLayer events for tags: `cz_page_view` (every page, client-side navigation included), `generate_lead`, `sign_up`, and `purchase` with `ecommerce` (transaction id = order number, value, currency TRY, items) on a paid order's result page. Google Ads conversion tags in GTM fire on `purchase`.
+  - The CSP allows Google's tag hosts (googletagmanager, googleadservices, doubleclick, google.com), because the id is set at runtime, not at build time.
+- **Ad traffic (Yönetim → Reklam trafiği, analytics.read):**
+  - The first-party tracker records the Google Ads click id (`gclid`, `gbraid`, `wbraid`), `utm_term` and `utm_content` of the landing page.
+  - A click id without UTM tags is stored as google / cpc.
+  - The landing URL is kept in memory, never stored, so a visitor who accepts cookies on a later page still counts under the ad that brought them.
+- **Report:**
+  - Paid sessions are those with a click id or a paid `utm_medium` (cpc, ppc, paid, display, cpm…). "Tüm kampanya bağlantıları" includes every tagged visit.
+  - The report shows campaigns, landing pages and keywords with sessions, single-page sessions, forms and sign-ups in the ad session, paid orders and revenue, plus a daily chart and the list of credited orders.
+  - Orders are credited by last click: the visitor's last ad session in the 30 days before payment. This needs the buyer's visitor id linked to their account, which happens after login with analytics consent.
+  - Only visitors who accept analytics cookies are counted.
+- **Data:** `visitor_sessions` gains `utm_term`, `utm_content`, `ad_click_type` and `ad_click_id`.

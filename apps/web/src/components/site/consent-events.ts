@@ -20,3 +20,16 @@ export type ConversionType = 'form_submit' | 'sign_up';
 export function trackConversion(type: ConversionType, label?: string) {
   window.dispatchEvent(new CustomEvent(CONVERSION_EVENT, { detail: { type, label } }));
 }
+
+export const PURCHASE_EVENT = 'cz:purchase';
+export interface PurchaseDetail {
+  transactionId: string;
+  value: number;
+  currency: string;
+  items: { id: string; name: string; price: number }[];
+}
+
+/** A paid order on the result page (ADR-059), for Google Tag Manager's purchase / Ads conversion. */
+export function trackPurchase(detail: PurchaseDetail) {
+  window.dispatchEvent(new CustomEvent(PURCHASE_EVENT, { detail }));
+}

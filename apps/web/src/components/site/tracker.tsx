@@ -63,6 +63,10 @@ export function Tracker() {
   const search = useSearchParams();
   const current = useRef<{ id: string; path: string; start: number } | null>(null);
   const firstView = useRef(true);
+  // Landing URL, kept in memory only: a visitor who accepts cookies on a later page still counts
+  // under the ad or campaign that brought them (ADR-059). Nothing is stored before consent.
+  const landing = useRef<URLSearchParams | null>(null);
+  if (landing.current === null && typeof window !== 'undefined') landing.current = new URLSearchParams(window.location.search);
 
   const leave = () => {
     const c = current.current;
@@ -78,7 +82,12 @@ export function Tracker() {
       if (!hasAnalyticsConsent()) return;
       leave();
       const id = crypto.randomUUID();
-      const utm = { source: search.get('utm_source') ?? undefined, medium: search.get('utm_medium') ?? undefined, campaign: search.get('utm_campaign') ?? undefined };
+      const params = firstView.current && landing.current ? landing.current : search;
+      const param = (k: string, max: number) => params.get(k)?.trim().slice(0, max) || undefined;
+      const utm = { source: param('utm_source', 100), medium: param('utm_medium', 100), campaign: param('utm_campaign', 150), term: param('utm_term', 150), content: param('utm_content', 150) };
+      // Google Ads auto-tagging adds a click id instead of UTM tags (ADR-059).
+      const clickType = (['gclid', 'gbraid', 'wbraid'] as const).find((k) => /^[A-Za-z0-9_-]{1,255}$/.test(params.get(k) ?? ''));
+      const click = clickType ? { type: clickType, id: params.get(clickType)! } : undefined;
       send([
         {
           id,
@@ -87,7 +96,8 @@ export function Tracker() {
           ts: new Date().toISOString(),
           title: document.title.slice(0, 200),
           ...(firstView.current && document.referrer ? { referrer: document.referrer } : {}),
-          ...(utm.source || utm.medium || utm.campaign ? { utm } : {}),
+          ...(Object.values(utm).some(Boolean) ? { utm } : {}),
+          ...(click ? { click } : {}),
         },
       ]);
       firstView.current = false;

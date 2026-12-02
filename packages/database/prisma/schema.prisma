@@ -992,6 +992,11 @@ model VisitorSession {
   utmSource    String?    @map("utm_source") @db.VarChar(100)
   utmMedium    String?    @map("utm_medium") @db.VarChar(100)
   utmCampaign  String?    @map("utm_campaign") @db.VarChar(150)
+  utmTerm      String?    @map("utm_term") @db.VarChar(150)
+  utmContent   String?    @map("utm_content") @db.VarChar(150)
+  /// Google Ads click id from the landing URL (ADR-059): gclid | gbraid | wbraid.
+  adClickType  String?    @map("ad_click_type") @db.VarChar(10)
+  adClickId    String?    @map("ad_click_id") @db.VarChar(255)
   device       DeviceType @default(UNKNOWN)
   browser      String?    @db.VarChar(40)
   os           String?    @db.VarChar(40)

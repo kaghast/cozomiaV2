@@ -1,4 +1,4 @@
-import { collectSchema, funnelQuerySchema, trafficQuerySchema } from '@cozomia/validation';
+import { adsQuerySchema, collectSchema, funnelQuerySchema, trafficQuerySchema } from '@cozomia/validation';
 import { Body, Controller, Get, HttpCode, HttpStatus, Module, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -43,6 +43,15 @@ export class AnalyticsController {
   async traffic(@Query(zodPipe(trafficQuerySchema)) q: z.output<typeof trafficQuerySchema>) {
     checkRange(q.from, q.to);
     return { data: await this.analytics.traffic(q.from, q.to) };
+  }
+
+  /** Ad traffic and the orders, forms and sign-ups it led to (ADR-059). */
+  @Get('analytics/ads')
+  @RequirePermissions('analytics.read')
+  @ApiZodQuery(adsQuerySchema)
+  async ads(@Query(zodPipe(adsQuerySchema)) q: z.output<typeof adsQuerySchema>) {
+    checkRange(q.from, q.to);
+    return { data: await this.analytics.ads(q) };
   }
 
   @Get('analytics/funnel')
