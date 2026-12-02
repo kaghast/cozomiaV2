@@ -6,7 +6,7 @@ export const revalidate = 300;
 
 /** Product pages built in code (ADR-050). */
 const LABS_PAGES: Record<string, { title: string; summary: string }> = {
-  personaloop: { title: 'PersonaLoop', summary: 'Create personas. Simulate people. Understand behavior.' },
+  personaloop: { title: 'PersonaLoop', summary: 'Persona oluşturun. İnsanları simüle edin. Davranışı anlayın.' },
 };
 
 const KINDS: Record<string, { label: string; load: (slug: string) => Promise<{ title: string; summary?: string | null } | null> }> = {

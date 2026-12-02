@@ -22,7 +22,7 @@ import { seedAcademy } from './seed-academy.js';
 import { seedLabsPages } from './seed-labs.js';
 import { seedNavigation } from './seed-navigation.js';
 
-export { seedAboutPage };
+export { seedAboutPage, seedLabsPages };
 
 const DEFAULT_SETTINGS: Record<string, unknown> = {
   'site.name': 'Cozomia',

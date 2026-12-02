@@ -232,29 +232,29 @@ export const formSubmissionSchema = z.object({
 export type FormSubmissionInput = z.input<typeof formSubmissionSchema>;
 
 /**
- * Early-access / waitlist form for international product pages (ADR-050, PersonaLoop): English
- * messages, no phone, a required primary use case (stored as the submission subject and the CRM
- * lead title, so interest per product area can be counted).
+ * Early-access / waitlist form for product pages (ADR-050, PersonaLoop; Turkish since 2026-12-02):
+ * no phone, a required primary use case (stored as the submission subject and the CRM lead title,
+ * so interest per product area can be counted).
  */
 export const EARLY_ACCESS_USE_CASES = [
-  'UX Research and Usability Testing',
-  'Product Design and Development',
-  'Roleplay and Professional Training',
-  'Education and Academic Research',
-  'Customer Experience and Sales',
-  'Other',
+  'UX araştırması ve kullanılabilirlik testi',
+  'Ürün tasarımı ve geliştirme',
+  'Rol oyunu ve mesleki eğitim',
+  'Eğitim ve akademik araştırma',
+  'Müşteri deneyimi ve satış',
+  'Diğer',
 ] as const;
 export const earlyAccessSchema = z.object({
-  name: z.string().trim().min(2, 'Please enter your name.').max(160, 'Please use at most 160 characters.'),
+  name: z.string().trim().min(2, 'Lütfen adınızı girin.').max(160, 'En fazla 160 karakter girebilirsiniz.'),
   email: z
     .string()
     .trim()
     .toLowerCase()
-    .pipe(z.email('Please enter a valid email address.').max(254)),
-  company: z.string().trim().max(160, 'Please use at most 160 characters.').optional(),
-  role: z.string().trim().max(160, 'Please use at most 160 characters.').optional(),
-  useCase: z.enum(EARLY_ACCESS_USE_CASES, { error: 'Please choose what you would mainly use it for.' }),
-  privacyAck: z.literal(true, { error: 'Please confirm that you have read the privacy notice.' }),
+    .pipe(z.email('Geçerli bir e-posta adresi girin.').max(254)),
+  company: z.string().trim().max(160, 'En fazla 160 karakter girebilirsiniz.').optional(),
+  role: z.string().trim().max(160, 'En fazla 160 karakter girebilirsiniz.').optional(),
+  useCase: z.enum(EARLY_ACCESS_USE_CASES, { error: 'Lütfen PersonaLoop’u en çok ne için kullanacağınızı seçin.' }),
+  privacyAck: z.literal(true, { error: 'Aydınlatma metnini okuduğunuzu onaylamanız gerekiyor.' }),
   marketingConsent: z.boolean().default(false),
   pagePath: z.string().max(500).optional(),
   /** Honeypot: real users never fill this hidden field. */

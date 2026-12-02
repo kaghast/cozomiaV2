@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { seedAboutPage } from '@cozomia/database/seed';
+import { seedAboutPage, seedLabsPages } from '@cozomia/database/seed';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, createUser, type Harness, mobileLogin } from './harness.js';
 
@@ -342,7 +342,7 @@ describe('Labs projects (ADR-049)', () => {
     expect(before.columns[1]!.items.map((x) => [x.label, x.href, x.description])).toEqual([
       ['DoInteractive', '/dointeractive', 'QR ile katılım, anonim soru, canlı yoklama'],
       ['BeyazTahta', '/beyaztahta', 'Çizerek anlatın, birlikte düşünün'],
-      ['PersonaLoop', '/personaloop', 'AI personas for roleplay and UX testing'],
+      ['PersonaLoop', '/personaloop', 'Rol oyunu ve UX testi için yapay zekâ personaları'],
     ]);
 
     // A new project that is not shown in the menu: listed on the page, not in the menu.
@@ -445,19 +445,42 @@ describe('Navigation, forms and consent', () => {
     await h.http().post('/api/v1/public/forms/contact/submissions').send({ ...body, privacyAck: false }).expect(422);
   });
 
+  it('switches PersonaLoop texts still at the English defaults to Turkish, keeping edited ones', async () => {
+    await h.prisma.formDefinition.update({
+      where: { key: 'personaloop' },
+      data: { title: 'PersonaLoop early access', successMessage: 'Kendi yazdığım mesaj.' },
+    });
+    const entry = await h.prisma.collectionItem.findFirstOrThrow({ where: { kind: 'LABS_PROJECT', title: 'PersonaLoop' } });
+    await h.prisma.collectionItem.update({
+      where: { id: entry.id },
+      data: {
+        summary: 'AI personas for roleplay training and synthetic user testing, in one platform.',
+        data: { ...(entry.data as object), menuDescription: 'AI personas for roleplay and UX testing', badge: 'Beta' },
+      },
+    });
+    await seedLabsPages(h.prisma);
+    const form = await h.prisma.formDefinition.findUniqueOrThrow({ where: { key: 'personaloop' } });
+    expect([form.title, form.successMessage]).toEqual(['PersonaLoop erken erişim', 'Kendi yazdığım mesaj.']);
+    const after = await h.prisma.collectionItem.findUniqueOrThrow({ where: { id: entry.id } });
+    expect(after.summary).toBe('Rol oyunu eğitimleri ve sentetik kullanıcı testleri için yapay zekâ personaları, tek platformda.');
+    expect(after.data).toMatchObject({ menuDescription: 'Rol oyunu ve UX testi için yapay zekâ personaları', badge: 'Beta' });
+    // Leave the seeded success message in place for the next test.
+    await h.prisma.formDefinition.update({ where: { key: 'personaloop' }, data: { successMessage: 'Teşekkürler — PersonaLoop erken erişim listesindesiniz. İlk stüdyo teste açıldığında size yazacağız.' } });
+  });
+
   it('stores early-access sign-ups without a phone, with the use case as the subject (ADR-050)', async () => {
     const base = { name: 'Ada Lovelace', email: 'Ada@Example.com', privacyAck: true };
     const bad = await h.http().post('/api/v1/public/forms/personaloop/early-access').send(base).expect(422);
-    expect(JSON.stringify(bad.body)).toContain('Please choose what you would mainly use it for.');
+    expect(JSON.stringify(bad.body)).toContain('Lütfen PersonaLoop’u en çok ne için kullanacağınızı seçin.');
     const ok = await h
       .http()
       .post('/api/v1/public/forms/personaloop/early-access')
-      .send({ ...base, useCase: 'Roleplay and Professional Training', role: 'L&D manager', company: 'Analytical Engines', marketingConsent: true, pagePath: '/personaloop' })
+      .send({ ...base, useCase: 'Rol oyunu ve mesleki eğitim', role: 'Eğitim yöneticisi', company: 'Analytical Engines', marketingConsent: true, pagePath: '/personaloop' })
       .expect(201);
-    expect(ok.body.data.message).toContain('early-access list'); // seeded with the Labs pages
+    expect(ok.body.data.message).toContain('erken erişim listesindesiniz'); // seeded with the Labs pages
     const row = await h.prisma.formSubmission.findFirstOrThrow({ where: { form: { key: 'personaloop' } } });
-    expect(row).toMatchObject({ email: 'ada@example.com', phone: null, subject: 'Roleplay and Professional Training', company: 'Analytical Engines', marketingConsent: true });
-    expect(row.message).toContain('Role / background: L&D manager');
+    expect(row).toMatchObject({ email: 'ada@example.com', phone: null, subject: 'Rol oyunu ve mesleki eğitim', company: 'Analytical Engines', marketingConsent: true });
+    expect(row.message).toContain('Rol / mesleki geçmiş: Eğitim yöneticisi');
   });
 
   it('records cookie consent choices', async () => {

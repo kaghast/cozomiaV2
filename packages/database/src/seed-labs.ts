@@ -401,23 +401,40 @@ async function seedLabsPage(db: DbClient, p: LabsPage): Promise<void> {
   });
 }
 
+/** PersonaLoop texts: the original English defaults (ADR-050) and their Turkish replacements (2026-12-02). */
+const PL_FORM = {
+  en: { title: 'PersonaLoop early access', successMessage: 'Thank you — you are on the PersonaLoop early-access list. We will write to you when the first studio opens for testing.' },
+  tr: { title: 'PersonaLoop erken erişim', successMessage: 'Teşekkürler — PersonaLoop erken erişim listesindesiniz. İlk stüdyo teste açıldığında size yazacağız.' },
+};
+const PL_ENTRY = {
+  en: { summary: 'AI personas for roleplay training and synthetic user testing, in one platform.', menuDescription: 'AI personas for roleplay and UX testing', badge: 'Early access' },
+  tr: { summary: 'Rol oyunu eğitimleri ve sentetik kullanıcı testleri için yapay zekâ personaları, tek platformda.', menuDescription: 'Rol oyunu ve UX testi için yapay zekâ personaları', badge: 'Erken erişim' },
+};
+
 /**
  * PersonaLoop (ADR-050): a coded landing page at /personaloop (not CMS blocks), its early-access
  * form and its entry in the Labs projects (education technologies, shown in the LABS menu).
- * Idempotent; never overwrites editor changes.
+ * Idempotent; never overwrites editor changes — texts still equal to the original English
+ * defaults are switched to Turkish, anything edited is left alone.
  */
 async function seedPersonaLoop(db: DbClient): Promise<void> {
-  await db.formDefinition.upsert({
-    where: { key: 'personaloop' },
-    create: {
-      key: 'personaloop',
-      title: 'PersonaLoop early access',
-      successMessage: 'Thank you — you are on the PersonaLoop early-access list. We will write to you when the first studio opens for testing.',
-    },
-    update: {},
-  });
-  const exists = await db.collectionItem.findFirst({ where: { kind: 'LABS_PROJECT', title: 'PersonaLoop', deletedAt: null }, select: { id: true } });
-  if (exists) return;
+  await db.formDefinition.upsert({ where: { key: 'personaloop' }, create: { key: 'personaloop', ...PL_FORM.tr }, update: {} });
+  await db.formDefinition.updateMany({ where: { key: 'personaloop', title: PL_FORM.en.title }, data: { title: PL_FORM.tr.title } });
+  await db.formDefinition.updateMany({ where: { key: 'personaloop', successMessage: PL_FORM.en.successMessage }, data: { successMessage: PL_FORM.tr.successMessage } });
+
+  const existing = await db.collectionItem.findFirst({ where: { kind: 'LABS_PROJECT', title: 'PersonaLoop', deletedAt: null }, select: { id: true, summary: true, data: true } });
+  if (existing) {
+    const data = { ...((existing.data ?? {}) as Record<string, string | boolean | number | null>) };
+    let changed = false;
+    for (const k of ['menuDescription', 'badge'] as const)
+      if (data[k] === PL_ENTRY.en[k]) {
+        data[k] = PL_ENTRY.tr[k];
+        changed = true;
+      }
+    const summary = existing.summary === PL_ENTRY.en.summary ? PL_ENTRY.tr.summary : undefined;
+    if (changed || summary) await db.collectionItem.update({ where: { id: existing.id }, data: { ...(summary ? { summary } : {}), ...(changed ? { data } : {}) } });
+    return;
+  }
   const last = await db.collectionItem.aggregate({ where: { kind: 'LABS_PROJECT', deletedAt: null }, _max: { sortOrder: true } });
   await db.collectionItem.create({
     data: {
@@ -425,9 +442,9 @@ async function seedPersonaLoop(db: DbClient): Promise<void> {
       status: 'PUBLISHED',
       publishedAt: new Date(),
       title: 'PersonaLoop',
-      summary: 'AI personas for roleplay training and synthetic user testing, in one platform.',
+      summary: PL_ENTRY.tr.summary,
       sortOrder: (last._max.sortOrder ?? 0) + 10,
-      data: { category: 'EDTECH', href: '/personaloop', showInMenu: true, menuDescription: 'AI personas for roleplay and UX testing', badge: 'Early access' },
+      data: { category: 'EDTECH', href: '/personaloop', showInMenu: true, menuDescription: PL_ENTRY.tr.menuDescription, badge: PL_ENTRY.tr.badge },
     },
   });
 }

@@ -60,39 +60,39 @@ export function EarlyAccessForm() {
   if (done)
     return (
       <div role="status" className="pl-done">
-        <p className="cz-label cz-accent">You’re on the list</p>
+        <p className="cz-label cz-accent">Listedesiniz</p>
         <p className="cz-h3 mt-3">{done}</p>
-        <p className="cz-muted mt-3">You can close this page — we’ll write to the e-mail address you gave us.</p>
+        <p className="cz-muted mt-3">Bu sayfayı kapatabilirsiniz — verdiğiniz e-posta adresine yazacağız.</p>
       </div>
     );
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5" aria-describedby="pl-form-note">
       <div>
-        <p className="cz-h4">Request early access</p>
+        <p className="cz-h4">Erken erişim isteyin</p>
         <p id="pl-form-note" className="mt-1.5 text-sm text-muted">
-          Fields marked * are required.
+          * ile işaretli alanlar zorunludur.
         </p>
       </div>
       {formError ? <Alert tone="danger">{formError}</Alert> : null}
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field id="pl-name" label="Name *" error={errors.name?.message}>
+        <Field id="pl-name" label="Ad soyad *" error={errors.name?.message}>
           <Input autoComplete="name" {...form.register('name')} />
         </Field>
-        <Field id="pl-email" label="Email *" error={errors.email?.message}>
+        <Field id="pl-email" label="E-posta *" error={errors.email?.message}>
           <Input type="email" autoComplete="email" inputMode="email" {...form.register('email')} />
         </Field>
-        <Field id="pl-org" label="Organization" error={errors.company?.message}>
+        <Field id="pl-org" label="Kurum" error={errors.company?.message}>
           <Input autoComplete="organization" {...form.register('company')} />
         </Field>
-        <Field id="pl-role" label="Role / professional background" error={errors.role?.message}>
-          <Input autoComplete="organization-title" placeholder="e.g. UX researcher, L&D manager" {...form.register('role')} />
+        <Field id="pl-role" label="Rol / mesleki geçmiş" error={errors.role?.message}>
+          <Input autoComplete="organization-title" placeholder="ör. UX araştırmacısı, eğitim yöneticisi" {...form.register('role')} />
         </Field>
       </div>
-      <Field id="pl-use" label="What would you primarily use PersonaLoop for? *" error={errors.useCase?.message}>
+      <Field id="pl-use" label="PersonaLoop’u en çok ne için kullanacaksınız? *" error={errors.useCase?.message}>
         <Select {...form.register('useCase')}>
           <option value="" disabled>
-            Choose one
+            Seçin
           </option>
           {EARLY_ACCESS_USE_CASES.map((u) => (
             <option key={u} value={u}>
@@ -103,18 +103,17 @@ export function EarlyAccessForm() {
       </Field>
       {/* Honeypot — hidden from people and assistive tech; bots tend to fill it. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="pl-website">Website</label>
+        <label htmlFor="pl-website">Web sitesi</label>
         <input id="pl-website" tabIndex={-1} autoComplete="off" {...form.register('website')} />
       </div>
       <div className="grid gap-1.5">
         <label className="flex gap-3 text-sm leading-relaxed">
           <Checkbox aria-invalid={errors.privacyAck ? true : undefined} {...form.register('privacyAck')} />
           <span>
-            I have read the{' '}
             <Link href="/kvkk-aydinlatma-metni" target="_blank" className="underline underline-offset-4">
-              privacy notice
+              Aydınlatma metnini
             </Link>{' '}
-            (in Turkish) and understand my details are used to manage my early-access request. *
+            okudum; bilgilerimin erken erişim talebimin yönetilmesi amacıyla işleneceğini anladım. *
           </span>
         </label>
         {errors.privacyAck ? (
@@ -125,11 +124,11 @@ export function EarlyAccessForm() {
       </div>
       <label className="flex gap-3 text-sm leading-relaxed text-muted">
         <Checkbox {...form.register('marketingConsent')} />
-        <span>Send me occasional PersonaLoop product updates by e-mail. (Optional — you can unsubscribe at any time.)</span>
+        <span>PersonaLoop ürün güncellemelerini ara sıra e-postayla almak istiyorum. (İsteğe bağlı — istediğiniz zaman vazgeçebilirsiniz.)</span>
       </label>
       <div>
-        <button type="submit" className="cz-btn cz-btn--red cz-btn--block disabled:opacity-60" disabled={isSubmitting} aria-busy={isSubmitting} data-track="cta" data-track-label="PersonaLoop · form · Request Early Access">
-          {isSubmitting ? 'Sending…' : 'Request Early Access'}
+        <button type="submit" className="cz-btn cz-btn--red cz-btn--block disabled:opacity-60" disabled={isSubmitting} aria-busy={isSubmitting} data-track="cta" data-track-label="PersonaLoop · form · Erken erişim iste">
+          {isSubmitting ? 'Gönderiliyor…' : 'Erken erişim iste'}
         </button>
       </div>
     </form>

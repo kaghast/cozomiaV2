@@ -82,7 +82,7 @@ export class PublicContentController {
   @HttpCode(HttpStatus.CREATED)
   @ApiZodBody(earlyAccessSchema)
   async earlyAccess(@Param('key') key: string, @Body(zodPipe(earlyAccessSchema)) body: z.output<typeof earlyAccessSchema>, @Req() req: AuthedRequest) {
-    const message = [`Primary use: ${body.useCase}`, body.role ? `Role / background: ${body.role}` : null, body.company ? `Organization: ${body.company}` : null].filter(Boolean).join('\n');
+    const message = [`Kullanım amacı: ${body.useCase}`, body.role ? `Rol / mesleki geçmiş: ${body.role}` : null, body.company ? `Kurum: ${body.company}` : null].filter(Boolean).join('\n');
     return {
       data: await this.site.submit(
         key,

@@ -5,17 +5,17 @@
  */
 
 const PERSONAS = [
-  { initials: 'EA', name: 'Elif, 52', trait: 'Teacher · cautious', x: 16, y: 20, tone: 'ink' },
-  { initials: 'MK', name: 'Mert, 34', trait: 'Sales lead · skeptical', x: 84, y: 18, tone: 'red' },
-  { initials: 'SN', name: 'Selin, 23', trait: 'Student · fast, impatient', x: 90, y: 66, tone: 'ink' },
-  { initials: 'DY', name: 'Deniz, 41', trait: 'Procurement · detail-driven', x: 12, y: 72, tone: 'paper' },
-  { initials: 'OB', name: 'Oğuz, 67', trait: 'Retired · low digital confidence', x: 56, y: 88, tone: 'red' },
+  { initials: 'EA', name: 'Elif, 52', trait: 'Öğretmen · temkinli', x: 16, y: 20, tone: 'ink' },
+  { initials: 'MK', name: 'Mert, 34', trait: 'Satış lideri · şüpheci', x: 84, y: 18, tone: 'red' },
+  { initials: 'SN', name: 'Selin, 23', trait: 'Öğrenci · hızlı, sabırsız', x: 90, y: 66, tone: 'ink' },
+  { initials: 'DY', name: 'Deniz, 41', trait: 'Satın alma · detaycı', x: 12, y: 72, tone: 'paper' },
+  { initials: 'OB', name: 'Oğuz, 67', trait: 'Emekli · dijitalde kendine güvensiz', x: 56, y: 88, tone: 'red' },
 ] as const;
 
 /** Hero: several personas connected to one simulation engine, feeding both studios. */
 export function HeroSimulation() {
   return (
-    <figure className="pl-sim" aria-label="Illustration: five personas connected to the PersonaLoop simulation engine, feeding the Roleplay and Synthetic User Testing studios">
+    <figure className="pl-sim" aria-label="Çizim: PersonaLoop simülasyon motoruna bağlı, Rol Oyunu ve Sentetik Kullanıcı Testi stüdyolarını besleyen beş persona">
       <svg className="pl-sim__lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <circle cx="50" cy="50" r="22" className="pl-sim__orbit" />
         <circle cx="50" cy="50" r="38" className="pl-sim__orbit pl-sim__orbit--outer" />
@@ -24,8 +24,8 @@ export function HeroSimulation() {
         ))}
       </svg>
       <div className="pl-sim__core" aria-hidden="true">
-        <span className="cz-label">Simulation</span>
-        <strong>Engine</strong>
+        <span className="cz-label">Simülasyon</span>
+        <strong>Motoru</strong>
       </div>
       {PERSONAS.map((p, i) => (
         <div key={p.initials} className="pl-sim__node" style={{ left: `${p.x}%`, top: `${p.y}%`, ['--i' as string]: i }} aria-hidden="true">
@@ -38,10 +38,10 @@ export function HeroSimulation() {
       ))}
       <figcaption className="pl-sim__out">
         <span>
-          <span className="pl-dot pl-dot--ink" aria-hidden="true" /> Roleplay · evaluation ready
+          <span className="pl-dot pl-dot--ink" aria-hidden="true" /> Rol oyunu · değerlendirme hazır
         </span>
         <span>
-          <span className="pl-dot pl-dot--red" aria-hidden="true" /> UX test · 6 findings
+          <span className="pl-dot pl-dot--red" aria-hidden="true" /> UX testi · 6 bulgu
         </span>
       </figcaption>
     </figure>
@@ -57,7 +57,7 @@ function WindowBar({ title }: { title: string }) {
         <i />
       </span>
       <span className="pl-win__title">{title}</span>
-      <span className="pl-win__badge">Illustrative</span>
+      <span className="pl-win__badge">Temsilî</span>
     </div>
   );
 }
@@ -65,8 +65,8 @@ function WindowBar({ title }: { title: string }) {
 /** Roleplay Studio: persona + scenario, conversation, evaluation summary. */
 export function RoleplayMockup() {
   return (
-    <figure className="pl-win" aria-label="Illustrative Roleplay Studio screen: a renewal negotiation with a skeptical procurement persona and its evaluation">
-      <WindowBar title="Roleplay Studio — Renewal negotiation" />
+    <figure className="pl-win" aria-label="Temsilî Rol Oyunu Stüdyosu ekranı: şüpheci bir satın alma personasıyla sözleşme yenileme müzakeresi ve değerlendirmesi">
+      <WindowBar title="Rol Oyunu Stüdyosu — Yenileme müzakeresi" />
       <div className="pl-win__body pl-rp">
         <aside className="pl-rp__side">
           <p className="pl-mini-label">Persona</p>
@@ -74,42 +74,42 @@ export function RoleplayMockup() {
             <span className="pl-avatar pl-avatar--paper pl-avatar--sm">DY</span>
             <span>
               <strong>Deniz Yılmaz</strong>
-              <span>Procurement lead · detail-driven</span>
+              <span>Satın alma yöneticisi · detaycı</span>
             </span>
           </div>
-          <p className="pl-mini-label mt-4">Scenario</p>
-          <p className="pl-rp__scenario">Annual contract renewal. Budget cut by 15%. Goal: keep the account without discounting the core plan.</p>
-          <p className="pl-mini-label mt-4">Difficulty</p>
+          <p className="pl-mini-label mt-4">Senaryo</p>
+          <p className="pl-rp__scenario">Yıllık sözleşme yenileme. Bütçe %15 kısıldı. Hedef: temel pakette indirim yapmadan müşteriyi korumak.</p>
+          <p className="pl-mini-label mt-4">Zorluk</p>
           <div className="pl-seg" role="presentation">
-            <span>Easy</span>
-            <span>Medium</span>
-            <span className="is-on">Hard</span>
+            <span>Kolay</span>
+            <span>Orta</span>
+            <span className="is-on">Zor</span>
           </div>
         </aside>
         <div className="pl-rp__chat">
           <p className="pl-msg pl-msg--them">
-            <span className="pl-msg__who">Deniz · turn 3</span>
-            Your price went up while our usage went down. Why should we renew at all?
+            <span className="pl-msg__who">Deniz · 3. tur</span>
+            Bizim kullanımımız azalırken sizin fiyatınız arttı. Neden yenileyelim ki?
           </p>
           <p className="pl-msg pl-msg--me">
-            <span className="pl-msg__who">You · turn 4</span>
-            That’s fair. Before we talk price — which part of the product did your team actually use this year?
+            <span className="pl-msg__who">Siz · 4. tur</span>
+            Haklısınız. Fiyatı konuşmadan önce — ekibiniz bu yıl ürünün hangi kısmını gerçekten kullandı?
           </p>
           <p className="pl-msg pl-msg--them">
-            <span className="pl-msg__who">Deniz · turn 5</span>
-            Mostly reporting. Honestly, half the seats were idle.
+            <span className="pl-msg__who">Deniz · 5. tur</span>
+            Çoğunlukla raporlamayı. Açıkçası lisansların yarısı boşta kaldı.
           </p>
           <div className="pl-rp__eval">
             <div className="flex items-center justify-between gap-3">
-              <p className="pl-mini-label">Evaluation summary</p>
-              <span className="pl-evidence">Evidence: turn 4</span>
+              <p className="pl-mini-label">Değerlendirme özeti</p>
+              <span className="pl-evidence">Kanıt: 4. tur</span>
             </div>
             <EvaluationBars
               rows={[
-                ['Active listening', 82],
-                ['Empathy', 74],
-                ['Persuasion', 58],
-                ['Problem-solving', 66],
+                ['Aktif dinleme', 82],
+                ['Empati', 74],
+                ['İkna', 58],
+                ['Problem çözme', 66],
               ]}
             />
           </div>
@@ -120,26 +120,26 @@ export function RoleplayMockup() {
 }
 
 const FINDINGS = [
-  { sev: 'High', who: 'Oğuz, 67', text: 'Did not notice the “Have a code?” link; abandoned the task.', where: 'Step 3 · Cart' },
-  { sev: 'Medium', who: 'Selin, 23', text: 'Applied the code, but missed that shipping was recalculated.', where: 'Step 4 · Summary' },
-  { sev: 'Low', who: 'Elif, 52', text: 'Hesitated at “Promo” vs “Gift card” wording.', where: 'Step 3 · Cart' },
+  { sev: 'high', label: 'Yüksek', who: 'Oğuz, 67', text: '“Kodunuz var mı?” bağlantısını fark etmedi; görevi yarıda bıraktı.', where: '3. adım · Sepet' },
+  { sev: 'medium', label: 'Orta', who: 'Selin, 23', text: 'Kodu uyguladı ama kargo ücretinin yeniden hesaplandığını gözden kaçırdı.', where: '4. adım · Özet' },
+  { sev: 'low', label: 'Düşük', who: 'Elif, 52', text: '“İndirim kodu” ile “Hediye kartı” ifadeleri arasında duraksadı.', where: '3. adım · Sepet' },
 ] as const;
 
 /** Synthetic User Testing Studio: input, personas, task, findings. */
 export function UsabilityMockup() {
   return (
-    <figure className="pl-win" aria-label="Illustrative Synthetic User Testing screen: three personas attempt to apply a discount code in a checkout prototype, with usability findings">
-      <WindowBar title="Synthetic User Testing — Checkout v2" />
+    <figure className="pl-win" aria-label="Temsilî Sentetik Kullanıcı Testi ekranı: üç persona bir ödeme prototipinde indirim kodu uygulamayı deniyor; kullanılabilirlik bulgularıyla">
+      <WindowBar title="Sentetik Kullanıcı Testi — Ödeme v2" />
       <div className="pl-win__body pl-ux">
         <div className="pl-ux__row">
           <div>
-            <p className="pl-mini-label">Input</p>
+            <p className="pl-mini-label">Girdi</p>
             <p className="pl-file">
-              <span aria-hidden="true">▣</span> checkout-v2.fig · 6 screens
+              <span aria-hidden="true">▣</span> odeme-v2.fig · 6 ekran
             </p>
           </div>
           <div>
-            <p className="pl-mini-label">Personas</p>
+            <p className="pl-mini-label">Personalar</p>
             <div className="pl-avatars">
               <span className="pl-avatar pl-avatar--red pl-avatar--sm">OB</span>
               <span className="pl-avatar pl-avatar--ink pl-avatar--sm">SN</span>
@@ -148,19 +148,19 @@ export function UsabilityMockup() {
           </div>
         </div>
         <div className="pl-ux__task">
-          <p className="pl-mini-label">Task</p>
-          <p>Find and apply a discount code, then complete the purchase.</p>
+          <p className="pl-mini-label">Görev</p>
+          <p>Bir indirim kodu bulup uygulayın, ardından satın almayı tamamlayın.</p>
           <div className="pl-ux__progress" aria-hidden="true">
             <span style={{ width: '100%' }} />
             <span style={{ width: '62%' }} className="is-red" />
             <span style={{ width: '88%' }} />
           </div>
-          <p className="pl-ux__meta">2 of 3 personas completed · median 6 steps</p>
+          <p className="pl-ux__meta">3 personadan 2’si tamamladı · medyan 6 adım</p>
         </div>
-        <ul className="pl-findings" aria-label="Findings">
+        <ul className="pl-findings" aria-label="Bulgular">
           {FINDINGS.map((f) => (
             <li key={f.text}>
-              <span className={`pl-sev pl-sev--${f.sev.toLowerCase()}`}>{f.sev}</span>
+              <span className={`pl-sev pl-sev--${f.sev}`}>{f.label}</span>
               <span>
                 {f.text}
                 <span className="pl-findings__meta">
@@ -170,42 +170,42 @@ export function UsabilityMockup() {
             </li>
           ))}
         </ul>
-        <p className="pl-sim-label">Simulated session — validate with real participants</p>
+        <p className="pl-sim-label">Simüle edilmiş oturum — gerçek katılımcılarla doğrulayın</p>
       </div>
     </figure>
   );
 }
 
 const TRAITS = [
-  ['Openness', 38],
-  ['Conscientiousness', 86],
-  ['Patience with technology', 30],
-  ['Need for reassurance', 78],
+  ['Açıklık', 38],
+  ['Sorumluluk bilinci', 86],
+  ['Teknolojiye sabır', 30],
+  ['Güvence ihtiyacı', 78],
 ] as const;
 
 /** Persona Engine: one example profile, the strongest visual of the page. */
 export function PersonaProfile() {
   return (
-    <figure className="pl-persona" aria-label="Example persona profile: Oğuz Bayram, 67, retired accountant with low digital confidence">
+    <figure className="pl-persona" aria-label="Örnek persona profili: Oğuz Bayram, 67, dijitalde kendine güvensiz emekli muhasebeci">
       <div className="pl-persona__head">
         <span className="pl-avatar pl-avatar--red pl-avatar--lg" aria-hidden="true">
           OB
         </span>
         <div>
-          <p className="pl-mini-label">Persona · v3 · used in 4 scenarios</p>
+          <p className="pl-mini-label">Persona · v3 · 4 senaryoda kullanıldı</p>
           <p className="pl-persona__name">Oğuz Bayram, 67</p>
-          <p className="pl-persona__role">Retired accountant · lives alone in İzmir · shops online for his grandchildren</p>
+          <p className="pl-persona__role">Emekli muhasebeci · İzmir’de yalnız yaşıyor · torunları için internetten alışveriş yapıyor</p>
         </div>
       </div>
 
       <div className="pl-persona__grid">
         <div className="pl-persona__cell">
-          <p className="pl-mini-label">Personality</p>
+          <p className="pl-mini-label">Kişilik</p>
           <ul className="pl-traits">
             {TRAITS.map(([k, v]) => (
               <li key={k}>
                 <span>{k}</span>
-                <span className="pl-trait-bar" role="img" aria-label={`${v} of 100`}>
+                <span className="pl-trait-bar" role="img" aria-label={`100 üzerinden ${v}`}>
                   <i style={{ width: `${v}%` }} />
                 </span>
               </li>
@@ -213,40 +213,40 @@ export function PersonaProfile() {
           </ul>
         </div>
         <div className="pl-persona__cell">
-          <p className="pl-mini-label">Motivation</p>
-          <p>Wants to get things right the first time. Avoids anything that “might charge the card twice”.</p>
-          <p className="pl-mini-label mt-5">Digital literacy</p>
+          <p className="pl-mini-label">Motivasyon</p>
+          <p>İşleri ilk seferde doğru yapmak ister. “Kartımdan iki kez çekebilir” diye düşündüğü her şeyden kaçınır.</p>
+          <p className="pl-mini-label mt-5">Dijital okuryazarlık</p>
           <div className="pl-scale">
-            <span className="pl-scale__steps" role="img" aria-label="2 of 5">
+            <span className="pl-scale__steps" role="img" aria-label="5 üzerinden 2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <i key={n} className={n <= 2 ? 'is-on' : undefined} />
               ))}
             </span>
-            <span>Basic · tablet user, large text</span>
+            <span>Temel · tablet kullanıcısı, büyük yazı</span>
           </div>
         </div>
         <div className="pl-persona__cell">
-          <p className="pl-mini-label">Behavioral patterns</p>
+          <p className="pl-mini-label">Davranış kalıpları</p>
           <ul className="pl-bullets">
-            <li>Reads every label before tapping</li>
-            <li>Calls his daughter when unsure</li>
-            <li>Ignores small links and icon-only buttons</li>
+            <li>Dokunmadan önce her etiketi okur</li>
+            <li>Emin olamayınca kızını arar</li>
+            <li>Küçük bağlantıları ve yalnızca simgeli düğmeleri görmezden gelir</li>
           </ul>
         </div>
         <div className="pl-persona__cell">
-          <p className="pl-mini-label">Decision-making</p>
-          <p>Slow and deliberate. Trusts familiar brands and phone support over chat. Abandons when costs change late.</p>
-          <p className="pl-mini-label mt-5">Accessibility</p>
-          <p>Reading glasses; prefers 18 px+ text and high contrast.</p>
+          <p className="pl-mini-label">Karar verme</p>
+          <p>Yavaş ve dikkatli. Tanıdık markalara, canlı sohbet yerine telefon desteğine güvenir. Maliyet son anda değişirse vazgeçer.</p>
+          <p className="pl-mini-label mt-5">Erişilebilirlik</p>
+          <p>Okuma gözlüğü kullanır; 18 px ve üstü yazıyı, yüksek kontrastı tercih eder.</p>
         </div>
       </div>
 
       <div className="pl-persona__foot">
-        <span>Consistency check · same traits in all 4 scenarios</span>
+        <span>Tutarlılık kontrolü · 4 senaryonun hepsinde aynı özellikler</span>
         <span className="pl-persona__actions" aria-hidden="true">
-          <span>Edit</span>
-          <span>Duplicate</span>
-          <span>Use in a scenario</span>
+          <span>Düzenle</span>
+          <span>Çoğalt</span>
+          <span>Senaryoda kullan</span>
         </span>
       </div>
     </figure>
@@ -256,12 +256,12 @@ export function PersonaProfile() {
 /** Score bars of the Evaluation Engine (values are illustrative). */
 export function EvaluationBars({ rows, compact = false }: { rows?: readonly (readonly [string, number])[]; compact?: boolean }) {
   const data = rows ?? [
-    ['Task success', 67],
-    ['Comprehension', 54],
-    ['Interaction friction', 41],
+    ['Görev başarısı', 67],
+    ['Anlaşılırlık', 54],
+    ['Etkileşim sürtünmesi', 41],
   ];
   return (
-    <ul className={`pl-bars${compact ? ' pl-bars--compact' : ''}`} aria-label={compact ? 'Illustrative UX metrics' : 'Illustrative evaluation scores'}>
+    <ul className={`pl-bars${compact ? ' pl-bars--compact' : ''}`} aria-label={compact ? 'Temsilî UX ölçümleri' : 'Temsilî değerlendirme puanları'}>
       {data.map(([k, v]) => (
         <li key={k}>
           <span>{k}</span>
