@@ -3138,12 +3138,12 @@
                   "useCase": {
                     "type": "string",
                     "enum": [
-                      "UX Research and Usability Testing",
-                      "Product Design and Development",
-                      "Roleplay and Professional Training",
-                      "Education and Academic Research",
-                      "Customer Experience and Sales",
-                      "Other"
+                      "UX araştırması ve kullanılabilirlik testi",
+                      "Ürün tasarımı ve geliştirme",
+                      "Rol oyunu ve mesleki eğitim",
+                      "Eğitim ve akademik araştırma",
+                      "Müşteri deneyimi ve satış",
+                      "Diğer"
                     ]
                   },
                   "privacyAck": {
@@ -6253,6 +6253,21 @@
         ]
       }
     },
+    "/api/v1/public/promotions": {
+      "get": {
+        "operationId": "PublicPromotionsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Live special-day discounts with the programmes they apply to (ADR-055).",
+        "tags": [
+          "public: catalog"
+        ]
+      }
+    },
     "/api/v1/cart": {
       "get": {
         "operationId": "CartController_get",
@@ -7856,6 +7871,50 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      },
+      "delete": {
+        "operationId": "CatalogAdminController_removePrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin: catalog"
+        ]
+      }
+    },
+    "/api/v1/admin/programs/{id}/prices/inactive": {
+      "delete": {
+        "operationId": "CatalogAdminController_purgeInactivePrices",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

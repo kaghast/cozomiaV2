@@ -1981,3 +1981,191 @@ html:has(.cz-subnav) {
 .cz-has-consent .cz-consent {
   display: none;
 }
+
+/* ==========================================================================
+   Live discounts (ADR-055): announcement strip under the header + campaign section.
+   ========================================================================== */
+:root {
+  --cz-promo-h: 0px;
+}
+html:has(.cz-promo-strip) {
+  --cz-promo-h: 44px;
+  scroll-padding-top: calc(var(--cz-header-h) + var(--cz-promo-h) + 16px);
+}
+html:has(.cz-promo-strip):has(.cz-subnav) {
+  scroll-padding-top: calc(var(--cz-header-h) + var(--cz-promo-h) + var(--cz-subnav-h) + 16px);
+}
+
+@layer components {
+  .cz-subnav {
+    top: calc(var(--cz-header-h) + var(--cz-promo-h));
+  }
+
+  .cz-promo-strip {
+    position: sticky;
+    top: var(--cz-header-h);
+    z-index: 55;
+    height: var(--cz-promo-h);
+    background: var(--cz-accent);
+    color: var(--cz-paper);
+    font-size: 0.875rem;
+  }
+  .cz-promo-strip > .cz-container {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .cz-promo-strip p {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    white-space: nowrap;
+  }
+  .cz-promo-strip__badge {
+    flex: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--cz-paper);
+    color: var(--cz-accent);
+    font-weight: 600;
+    font-size: 0.8125rem;
+  }
+  .cz-promo-strip__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cz-promo-strip__link {
+    flex: none;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .cz-promo-strip__close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: inherit;
+  }
+  .cz-promo-strip__close:hover,
+  .cz-promo-strip__close:focus-visible {
+    background: rgb(249 249 249 / 0.18);
+  }
+  @media (max-width: 640px) {
+    .cz-promo-strip p {
+      justify-content: flex-start;
+    }
+    .cz-promo-strip__text {
+      display: none;
+    }
+  }
+
+  .cz-promo {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--cz-paper);
+    background:
+      radial-gradient(55% 90% at 90% 0%, rgb(255 255 255 / 0.14), transparent 70%),
+      linear-gradient(150deg, #b22b25 0%, #8f201b 100%);
+    background-color: #a3261f;
+  }
+  .cz-promo .cz-lead {
+    color: rgb(249 249 249 / 0.88);
+  }
+  .cz-promo .cz-accent,
+  .cz-promo h2 em,
+  .cz-promo h2 .cz-accent {
+    color: var(--cz-paper);
+  }
+  .cz-promo__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: rgb(249 249 249 / 0.14);
+    font-size: 0.875rem;
+    font-weight: 500;
+    --dot: var(--cz-paper);
+  }
+  .cz-promo__deadline {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .cz-promo__deadline strong {
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2.25rem);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .cz-promo__cards {
+    display: grid;
+    gap: var(--cz-gap);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  }
+  .cz-promo__card {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 1rem;
+    align-items: center;
+    height: 100%;
+    padding: 0.75rem;
+    border-radius: var(--cz-radius-card);
+    background: var(--cz-paper);
+    color: var(--cz-ink);
+    transition: transform 0.2s ease;
+  }
+  .cz-promo__card:hover {
+    transform: translateY(-2px);
+  }
+  .cz-promo__img {
+    width: 96px;
+    height: 96px;
+    border-radius: 14px;
+    object-fit: cover;
+  }
+  .cz-promo__img--empty {
+    display: block;
+    background: linear-gradient(135deg, #f3e3e1, #e9d2cf);
+  }
+  .cz-promo__body {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+  .cz-promo__title {
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .cz-promo__price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+  }
+  .cz-promo__price s {
+    color: var(--cz-ink-muted);
+  }
+  .cz-promo__price strong {
+    color: var(--cz-accent);
+    font-size: 1.0625rem;
+  }
+  .cz-promo__pct {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--cz-accent-soft, #f6e1df);
+    color: var(--cz-accent);
+  }
+}

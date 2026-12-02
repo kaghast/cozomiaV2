@@ -1,7 +1,7 @@
 import { Alert, cn } from '@cozomia/ui';
 import { BLOCK_SCHEMAS, type BlockData, type BlockType } from '@cozomia/validation';
 import Link from 'next/link';
-import { type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, Fragment, type ReactNode } from 'react';
 import { CmsImage } from '@/components/content/cms-image';
 import { ContactForm } from '@/components/content/contact-form';
 import { RichText } from '@/components/content/rich-text';
@@ -41,7 +41,7 @@ function backgroundOf(type: BlockType, data: Record<string, unknown>): Bg | null
 
 /** Renders a page's blocks. Invalid blocks are skipped publicly and flagged in preview. */
 /** `program`: set on a programme landing page — ENROLL uses it for the live price, dates and cart (ADR-040). */
-export function Blocks({ blocks, media, preview = false, program = null }: { blocks: BlockDto[]; media: Media; preview?: boolean; program?: PublicProgram | null }) {
+export function Blocks({ blocks, media, preview = false, program = null, afterFirst = null }: { blocks: BlockDto[]; media: Media; preview?: boolean; program?: PublicProgram | null; /** Inserted after the first (usually hero) block, e.g. the campaign section. */ afterFirst?: ReactNode }) {
   let counter = 0;
   let prevBg: Bg | null = null;
   return (
@@ -65,7 +65,15 @@ export function Blocks({ blocks, media, preview = false, program = null }: { blo
         const tight = bg !== null && bg === prevBg && bg !== 'dark' && bg !== 'red';
         prevBg = bg;
         const num = data.eyebrow && !NO_CHROME.has(type) ? String(++counter).padStart(2, '0') : null;
-        return <BlockSwitch key={i} type={type} data={data} media={media} first={i === 0} chrome={{ num, tight }} program={program} />;
+        const node = <BlockSwitch key={i} type={type} data={data} media={media} first={i === 0} chrome={{ num, tight }} program={program} />;
+        if (i !== 0 || !afterFirst) return node;
+        prevBg = null;
+        return (
+          <Fragment key={i}>
+            {node}
+            {afterFirst}
+          </Fragment>
+        );
       })}
     </>
   );

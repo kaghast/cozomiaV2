@@ -16,6 +16,7 @@ import {
   OrdersAdminController,
   PaymentCallbackController,
   PublicCatalogController,
+  PublicPromotionsController,
 } from './commerce.controllers.js';
 import { CouponsService } from './coupons.service.js';
 import { INVOICE_PROVIDER, ManualInvoiceProvider } from './invoice.provider.js';
@@ -101,7 +102,7 @@ const services = [
 
 @Module({
   imports: [CmsModule, CrmModule, CommunicationModule],
-  controllers: [PublicCatalogController, CartController, CheckoutController, PaymentCallbackController, CatalogAdminController, OrdersAdminController],
+  controllers: [PublicCatalogController, PublicPromotionsController, CartController, CheckoutController, PaymentCallbackController, CatalogAdminController, OrdersAdminController],
   providers: services,
   exports: [PaymentsService, OrdersService],
 })

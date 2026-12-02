@@ -4,8 +4,9 @@ import { BuyNowButton } from '@/components/commerce/add-to-cart';
 import { CmsImage } from '@/components/content/cms-image';
 import { Icon } from '@/components/site/icon';
 import { PageIntro } from '@/components/site/page-intro';
+import { PromotionsSection } from '@/components/site/promotions-section';
 import { getSite } from '@/lib/cms';
-import { getPrograms } from '@/lib/commerce';
+import { getPrograms, getPromotions } from '@/lib/commerce';
 import { DELIVERY_LABEL, formatDate, formatTl, KIND_LABEL, PROGRAM_CATEGORIES } from '@/lib/commerce-types';
 import { buildMetadata } from '@/lib/seo';
 
@@ -15,12 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProgramsPage({ searchParams }: { searchParams: Promise<{ tur?: string }> }) {
-  const [all, { tur }] = await Promise.all([getPrograms().catch(() => []), searchParams]);
+  const [all, { tur }, promos] = await Promise.all([getPrograms().catch(() => []), searchParams, getPromotions()]);
   const category = PROGRAM_CATEGORIES.find((c) => c.key === tur) ?? null;
   const programs = category ? all.filter((p) => (category.kinds as readonly string[]).includes(p.kind)) : all;
   return (
     <>
       <PageIntro eyebrow="Academy · Açık eğitimler" title={category ? category.label : 'Eğitimler'} lead="Dönemsel, uygulamalı ve hibrit formatta programlar ve atölyeler." />
+      <PromotionsSection promos={promos} />
       <section className="cz-section cz-section--tight-top">
         <div className="cz-container">
           <nav aria-label="Eğitim türleri" className="mb-10 flex flex-wrap gap-2">

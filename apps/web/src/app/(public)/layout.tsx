@@ -5,7 +5,9 @@ import { ChatWidget } from '@/components/site/chat-widget';
 import { CONSENT_PRECHECK_SCRIPT, ConsentBanner } from '@/components/site/consent-banner';
 import { EducationSubNav, SiteEffects, SiteHeader } from '@/components/site/site-header';
 import { SiteFooter } from '@/components/site/site-footer';
+import { PromoStrip } from '@/components/site/promo-strip';
 import { TopBar } from '@/components/site/top-bar';
+import { getPromotions } from '@/lib/commerce';
 import { getSiteChrome } from '@/lib/site-chrome';
 
 /**
@@ -15,12 +17,14 @@ import { getSiteChrome } from '@/lib/site-chrome';
  * Nothing here reads cookies, so pages below can be statically generated.
  */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { settings, navigation, education, nextProgram, cookiePolicy, privacyNotice } = await getSiteChrome();
+  const [{ settings, navigation, education, nextProgram, cookiePolicy, privacyNotice }, promos] = await Promise.all([getSiteChrome(), getPromotions()]);
 
   return (
     <div className="cz-site flex min-h-dvh flex-col">
       <TopBar text={settings.topBarText} email={settings.contactEmail} phone={settings.contactPhone} />
       <SiteHeader links={navigation.HEADER} ctas={navigation.HEADER_CTA ?? []} education={education} nextProgram={nextProgram} />
+      {/* Strongest live discount (ADR-055), sticky under the header. */}
+      <PromoStrip promo={promos[0] ?? null} />
       <EducationSubNav links={education} />
       <main id="main" className="flex-1">
         {children}

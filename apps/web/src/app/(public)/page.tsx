@@ -2,7 +2,9 @@ import { type Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { CmsPage } from '@/components/content/cms-page';
+import { PromotionsSection } from '@/components/site/promotions-section';
 import { getPage, getSite } from '@/lib/cms';
+import { getPromotions } from '@/lib/commerce';
 import { buildMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,7 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function HomePage() {
   await connection();
-  const [page, site] = await Promise.all([getPage(''), getSite()]);
+  const [page, site, promos] = await Promise.all([getPage(''), getSite(), getPromotions()]);
   if (!page) notFound();
-  return <CmsPage page={page} site={site} />;
+  // Live discounts appear right after the hero (ADR-055).
+  return <CmsPage page={page} site={site} afterFirst={promos.length ? <PromotionsSection promos={promos} /> : null} />;
 }

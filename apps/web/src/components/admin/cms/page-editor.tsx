@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import { type MediaDto } from '@/lib/cms-types';
-import { BlockEditor, type EditorBlock } from './block-editor';
+import { BlockEditor, BlockOutline, type EditorBlock } from './block-editor';
 import { ExportPageButton, PAGE_NOTICE_KEY } from './page-transfer';
 import { type ContentStatus, PublishPanel, type RevisionDto } from './publish-panel';
 import { SeoFields, type SeoValue } from './seo-fields';
@@ -121,6 +121,8 @@ export function PageEditor({
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [slugTouched, setSlugTouched] = useState(!isNew);
+  /** The one expanded section, shared by the block list and the outline. */
+  const [openBlock, setOpenBlock] = useState<string | null>(null);
 
   const load = (p: PageDetail) => {
     const d = toDraft(p);
@@ -286,7 +288,7 @@ export function PageEditor({
         </Card>
 
         <div>
-          <h2 className="mb-3 text-lg font-semibold">İçerik blokları</h2>
+          <h2 className="mb-3 text-lg font-semibold">Sayfa bölümleri</h2>
           <fieldset disabled={readOnly}>
             <BlockEditor
               blocks={draft.blocks}
@@ -294,6 +296,8 @@ export function PageEditor({
               errors={errors}
               media={media}
               onMedia={(m) => setMedia((x) => ({ ...x, [m.id]: m }))}
+              openKey={openBlock}
+              onOpen={setOpenBlock}
             />
           </fieldset>
         </div>
@@ -347,8 +351,8 @@ export function PageEditor({
         </div>
       </div>
 
-      {page ? (
-        <aside className="grid content-start gap-6">
+      <aside className="grid content-start gap-6">
+        {page ? (
           <PublishPanel
             status={page.status}
             hasUnpublishedChanges={page.hasUnpublishedChanges}
@@ -380,8 +384,10 @@ export function PageEditor({
               </div>
             }
           />
-        </aside>
-      ) : null}
+        ) : null}
+        {/* Section outline: jump to a section, drag to reorder (sticky while the page scrolls). */}
+        <BlockOutline blocks={draft.blocks} errors={errors} openKey={openBlock} onOpen={setOpenBlock} onChange={readOnly ? () => undefined : (blocks) => setDraft({ ...draft, blocks })} />
+      </aside>
     </div>
   );
 }

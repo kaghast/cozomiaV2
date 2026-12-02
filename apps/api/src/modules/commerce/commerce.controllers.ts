@@ -21,7 +21,7 @@ import {
   uuidSchema,
 } from '@cozomia/validation';
 import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Inject, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -72,6 +72,19 @@ export class PublicCatalogController {
     const p = await this.catalog.publicBySlug(slug);
     if (!p) throw AppException.notFound('Program bulunamadı.');
     return { data: p };
+  }
+}
+
+@ApiTags('public: catalog')
+@Public()
+@Controller('public/promotions')
+export class PublicPromotionsController {
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Live special-day discounts with the programmes they apply to (ADR-055).' })
+  async list() {
+    return { data: await this.catalog.publicPromotions() };
   }
 }
 
@@ -362,6 +375,19 @@ export class CatalogAdminController {
   @ApiZodBody(priceUpdateSchema)
   async updatePrice(@Param('id', idParam) id: string, @Body(zodPipe(priceUpdateSchema)) body: z.output<typeof priceUpdateSchema>, @CurrentUser() user: AuthUser) {
     return { data: await this.catalog.updatePrice(id, body, user.id) };
+  }
+
+  @Delete('prices/:id')
+  @RequirePermissions('catalog.manage')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removePrice(@Param('id', idParam) id: string, @CurrentUser() user: AuthUser) {
+    await this.catalog.removePrice(id, user.id);
+  }
+
+  @Delete('programs/:id/prices/inactive')
+  @RequirePermissions('catalog.manage')
+  async purgeInactivePrices(@Param('id', idParam) id: string, @CurrentUser() user: AuthUser) {
+    return { data: await this.catalog.purgeInactivePrices(id, user.id) };
   }
 
   @Get('coupons')

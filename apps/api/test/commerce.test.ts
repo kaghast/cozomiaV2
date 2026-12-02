@@ -382,3 +382,50 @@ describe('Gift programmes (ADR-041)', () => {
     expect((await h.prisma.enrollment.findUniqueOrThrow({ where: { id: gift.id } })).status).toBe('CANCELLED');
   });
 });
+
+describe('Price deletion', () => {
+  it('deletes unsold prices, keeps sold ones, and clears out inactive prices in one go', async () => {
+    const { programId, productId, cohortId } = await createProgram('fiyat-silme', { amount: 1000 });
+    const prices = async () => (await h.http().get(`/api/v1/admin/programs/${programId}`).set(auth(admin)).expect(200)).body.data.product.prices as { id: string; amountMinor: number; isActive: boolean }[];
+    const sold = (await prices())[0]!;
+    await createUser(h, 'fiyat@example.com');
+    const buyer = (await mobileLogin(h, 'fiyat@example.com')).accessToken;
+    await buy(buyer, { productId, cohortId });
+
+    const refused = await h.http().delete(`/api/v1/admin/prices/${sold.id}`).set(auth(admin)).expect(409);
+    expect(JSON.stringify(refused.body)).toContain('pasifleştirin');
+    await h.http().delete(`/api/v1/admin/prices/${sold.id}`).set(auth(content)).expect(403);
+
+    const extra = (await h.http().post(`/api/v1/admin/programs/${programId}/prices`).set(auth(admin)).send({ amount: 900 }).expect(201)).body.data;
+    await h.http().delete(`/api/v1/admin/prices/${extra.id}`).set(auth(admin)).expect(204);
+    expect((await prices()).map((p) => p.id)).not.toContain(extra.id);
+
+    const stale = (await h.http().post(`/api/v1/admin/programs/${programId}/prices`).set(auth(admin)).send({ amount: 800 }).expect(201)).body.data;
+    for (const id of [sold.id, stale.id]) await h.http().patch(`/api/v1/admin/prices/${id}`).set(auth(admin)).send({ isActive: false }).expect(200);
+    const purged = (await h.http().delete(`/api/v1/admin/programs/${programId}/prices/inactive`).set(auth(admin)).expect(200)).body.data;
+    expect(purged).toEqual({ deleted: 1, kept: 1 });
+    expect((await prices()).map((p) => p.id)).toEqual([sold.id]);
+  });
+});
+
+describe('Live promotions (ADR-055)', () => {
+  it('lists running discounts with the programmes they apply to, strongest first', async () => {
+    const { programId } = await createProgram('kampanyali', { amount: 1000 });
+    const now = Date.now();
+    const rule = (body: object) => h.http().post('/api/v1/admin/pricing-rules').set(auth(admin)).send(body).expect(201).then((r) => r.body.data.id as string);
+    const strong = await rule({ name: '23 Nisan', percent: 20, startsAt: new Date(now - 3600_000).toISOString(), endsAt: new Date(now + 86_400_000).toISOString(), programIds: [programId] });
+    const weak = await rule({ name: 'Bahar', percent: 10, startsAt: new Date(now - 3600_000).toISOString(), endsAt: new Date(now + 86_400_000).toISOString() });
+    const future = await rule({ name: 'Yılbaşı', percent: 30, startsAt: new Date(now + 5 * 86_400_000).toISOString(), endsAt: new Date(now + 6 * 86_400_000).toISOString() });
+
+    const promos = (await h.http().get('/api/v1/public/promotions').expect(200)).body.data as { id: string; percent: number; allPrograms: boolean; programs: { slug: string; amountMinor: number; regularMinor: number }[] }[];
+    expect(promos.map((p) => p.id)).toEqual([strong, weak]); // not started yet → not listed
+    expect(promos[0]).toMatchObject({ percent: 20, allPrograms: false, programs: [{ slug: 'kampanyali', amountMinor: 80_000, regularMinor: 100_000 }] });
+    // The stronger rule wins for its programme, so the 10 % rule lists every other programme only.
+    expect(promos[1]!.allPrograms).toBe(true);
+    expect(promos[1]!.programs.map((p) => p.slug)).not.toContain('kampanyali');
+    expect(promos[1]!.programs.length).toBeGreaterThan(0);
+
+    for (const id of [strong, weak, future]) await h.http().delete(`/api/v1/admin/pricing-rules/${id}`).set(auth(admin)).expect(204);
+    expect((await h.http().get('/api/v1/public/promotions').expect(200)).body.data).toEqual([]);
+  });
+});

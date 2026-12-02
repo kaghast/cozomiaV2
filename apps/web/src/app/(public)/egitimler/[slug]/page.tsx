@@ -6,9 +6,11 @@ import { AddToCart } from '@/components/commerce/add-to-cart';
 import { CmsImage } from '@/components/content/cms-image';
 import { ContactForm } from '@/components/content/contact-form';
 import { Icon } from '@/components/site/icon';
+import { PromotionsSection } from '@/components/site/promotions-section';
 import { SubNav } from '@/components/site/site-header';
 import { getCollection, getForm, getSite } from '@/lib/cms';
-import { getProgram, getPrograms } from '@/lib/commerce';
+import { getProgram, getPrograms, getPromotions } from '@/lib/commerce';
+import { type Promotion } from '@/lib/promotions';
 import { DELIVERY_LABEL, formatDate, formatTl, KIND_LABEL, type PublicProgram } from '@/lib/commerce-types';
 import { buildMetadata } from '@/lib/seo';
 
@@ -54,7 +56,7 @@ function liveTokens(p: PublicProgram) {
 }
 
 /** Programme with a CMS landing page: its sections, live values filled in, under the education subnav. */
-function LandingPage({ p }: { p: PublicProgram }) {
+function LandingPage({ p, promos }: { p: PublicProgram; promos: Promotion[] }) {
   const fill = liveTokens(p);
   const blocks = p.landing!.blocks.filter((b) => b.isVisible !== false).map((b) => ({ ...b, data: fill(b.data) }));
   const links = blocks
@@ -65,16 +67,16 @@ function LandingPage({ p }: { p: PublicProgram }) {
   return (
     <article>
       <SubNav title="Eğitimler" titleHref="/egitimler" label="Eğitim menüsü" links={links} cta={{ label: p.purchasable ? 'Kayıt ol' : 'Bilgi al', href: `#${enroll?.anchor ?? 'kayit'}` }} />
-      <Blocks blocks={blocks as never} media={p.landing!.media} program={p} />
+      <Blocks blocks={blocks as never} media={p.landing!.media} program={p} afterFirst={promos.length ? <PromotionsSection promos={promos} current={p.id} /> : null} />
     </article>
   );
 }
 
 export default async function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const p = await getProgram(slug);
+  const [p, promos] = await Promise.all([getProgram(slug), getPromotions()]);
   if (!p) notFound();
-  if (p.landing?.blocks.length) return <LandingPage p={p} />;
+  if (p.landing?.blocks.length) return <LandingPage p={p} promos={promos} />;
   const [faq, quotes, infoForm] = await Promise.all([
     getCollection('FAQ', p.slug).catch(() => []),
     getCollection('TESTIMONIAL', p.slug).catch(() => []),
@@ -163,6 +165,9 @@ export default async function ProgramPage({ params }: { params: Promise<{ slug: 
           ) : null}
         </div>
       </header>
+
+      {/* Live discounts (ADR-055): this programme's own first, then others. */}
+      <PromotionsSection promos={promos} current={p.id} />
 
       {p.description ? (
         <section id="genel-bakis" className="cz-section">

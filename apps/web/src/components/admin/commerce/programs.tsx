@@ -10,11 +10,12 @@ import {
   PROGRAM_KINDS,
   programUpsertSchema,
 } from '@cozomia/validation';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, CardTitle, Checkbox, EmptyState, Field, Input, Label, Select, Spinner, Table, Td, Textarea, Th, type Tone } from '@cozomia/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, CardTitle, Checkbox, ConfirmDialog, EmptyState, Field, Input, Label, Select, Spinner, Table, Td, Textarea, Th, type Tone } from '@cozomia/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { Controller } from 'react-hook-form';
 import { Pagination } from '@/components/admin/pagination';
 import { MediaPicker } from '@/components/admin/cms/media-picker';
@@ -508,7 +509,16 @@ function PricesPanel({ program, canManage }: { program: ProgramDto; canManage: b
     mutationFn: (p: Price) => api(`/admin/prices/${p.id}`, { method: 'PATCH', body: { isActive: !p.isActive } }),
     onSuccess: refresh,
   });
+  const remove = useMutation({
+    mutationFn: (p: Price) => api(`/admin/prices/${p.id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+  const purge = useMutation({
+    mutationFn: () => api<{ data: { deleted: number; kept: number } }>(`/admin/programs/${program.id}/prices/inactive`, { method: 'DELETE' }).then((r) => r.data),
+    onSuccess: refresh,
+  });
   const prices = program.product?.prices ?? [];
+  const inactiveCount = prices.filter((p) => !p.isActive).length;
   const cohortName = (id: string | null) => (id ? (program.cohorts.find((c) => c.id === id)?.name ?? '—') : 'Tüm dönemler');
   return (
     <Card>
@@ -532,9 +542,29 @@ function PricesPanel({ program, canManage }: { program: ProgramDto; canManage: b
         </CardBody>
       ) : null}
       <CardBody className="text-sm text-muted">
-        KDV dahil fiyatlar. Plan kaydedilince aynı kapsamdaki etkin fiyatlar pasifleşir ve yenileri oluşur; satılmış fiyatlar siparişlerde aynen kalır. Özel gün indirimleri yalnızca normal fiyata uygulanır (Yönetim → <Link href="/yonetim/fiyatlandirma">Fiyatlandırma</Link>).
+        KDV dahil fiyatlar. Plan kaydedilince aynı kapsamdaki etkin fiyatlar pasifleşir ve yenileri oluşur. Hiç satılmamış bir fiyatı tamamen silebilirsiniz; satılmış fiyatlar sipariş kayıtları için saklanır, yalnızca pasifleştirilebilir. Özel gün indirimleri yalnızca normal fiyata uygulanır (Yönetim → <Link href="/yonetim/fiyatlandirma">Fiyatlandırma</Link>).
+        {canManage && inactiveCount ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <ConfirmDialog
+              trigger={
+                <Button size="sm" variant="outline" loading={purge.isPending}>
+                  <Trash2 /> Pasif fiyatları temizle ({inactiveCount})
+                </Button>
+              }
+              title="Pasif fiyatlar silinsin mi?"
+              description="Hiç satılmamış pasif fiyatlar kalıcı olarak silinir. Satış yapılmış olanlar sipariş kayıtları için saklanır."
+              confirmLabel="Sil"
+              onConfirm={() => purge.mutate()}
+            />
+            {purge.data ? (
+              <span role="status">
+                {purge.data.deleted} fiyat silindi{purge.data.kept ? `, satışı olan ${purge.data.kept} fiyat saklandı` : ''}.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </CardBody>
-      {toggle.error ? <Alert tone="danger">{errorMessage(toggle.error)}</Alert> : null}
+      {toggle.error || remove.error || purge.error ? <Alert tone="danger">{errorMessage(toggle.error ?? remove.error ?? purge.error)}</Alert> : null}
       {prices.length ? (
         <Table>
           <thead>
@@ -557,9 +587,22 @@ function PricesPanel({ program, canManage }: { program: ProgramDto; canManage: b
                 <Td>{p.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Pasif</Badge>}</Td>
                 <Td className="text-right">
                   {canManage ? (
-                    <Button size="sm" variant="ghost" onClick={() => toggle.mutate(p)} disabled={toggle.isPending}>
-                      {p.isActive ? 'Pasifleştir' : 'Etkinleştir'}
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => toggle.mutate(p)} disabled={toggle.isPending}>
+                        {p.isActive ? 'Pasifleştir' : 'Etkinleştir'}
+                      </Button>
+                      <ConfirmDialog
+                        trigger={
+                          <Button size="sm" variant="ghost" aria-label={`${formatTl(p.amountMinor)} fiyatını sil`} title="Sil" disabled={remove.isPending}>
+                            <Trash2 />
+                          </Button>
+                        }
+                        title="Fiyat silinsin mi?"
+                        description={`${formatTl(p.amountMinor)} (${p.earlyDays !== null ? (p.label ?? `${p.earlyDays} gün kala`) : (p.label ?? 'Normal fiyat')}) kalıcı olarak silinir. Bu fiyatla satış yapıldıysa silinmez; o durumda pasifleştirin.`}
+                        confirmLabel="Sil"
+                        onConfirm={() => remove.mutate(p)}
+                      />
+                    </div>
                   ) : null}
                 </Td>
               </tr>

@@ -40,7 +40,7 @@ export function loadPricingRules(tx: Tx, now = new Date()) {
 
 function priceDto(e: ReturnType<typeof effectivePrice>) {
   const { row, amountMinor, regularMinor, label, validTo } = e!;
-  return { id: row.id, amountMinor, currency: row.currency, label, validTo, regularMinor, earlyBird: row.earlyDays !== null, specialDay: e!.ruleId !== null };
+  return { id: row.id, amountMinor, currency: row.currency, label, validTo, regularMinor, earlyBird: row.earlyDays !== null, specialDay: e!.ruleId !== null, ruleId: e!.ruleId };
 }
 
 const programInclude = {
@@ -205,7 +205,65 @@ export class CatalogService {
     return p;
   }
 
+  /**
+   * Deletes a price for good. Only prices that were never sold: an order line keeps the price it
+   * was bought at (refunds and invoices rely on it), so a sold price can only be deactivated.
+   * Cart lines holding the price are removed with it.
+   */
+  async removePrice(id: string, actorId: string) {
+    const before = await this.prisma.price.findUnique({ where: { id } });
+    if (!before) throw AppException.notFound('Fiyat bulunamadı.');
+    if (await this.prisma.orderItem.count({ where: { priceId: id } }))
+      throw AppException.conflict('Bu fiyatla satış yapılmış; sipariş kayıtları için saklanıyor. Silmek yerine pasifleştirin.');
+    await this.prisma.price.delete({ where: { id } });
+    await this.audit.record({ actorUserId: actorId, action: 'catalog.price.delete', entityType: 'price', entityId: id, before });
+    await this.revalidate.trigger('catalog');
+  }
+
+  /** Deletes the programme's inactive prices that were never sold; returns how many were deleted and kept. */
+  async purgeInactivePrices(programId: string, actorId: string) {
+    const p = await this.get(programId);
+    if (!p.product) return { deleted: 0, kept: 0 };
+    const inactive = await this.prisma.price.findMany({ where: { productId: p.product.id, isActive: false }, select: { id: true, _count: { select: { orderItems: true } } } });
+    const ids = inactive.filter((x) => x._count.orderItems === 0).map((x) => x.id);
+    if (ids.length) {
+      await this.prisma.price.deleteMany({ where: { id: { in: ids } } });
+      await this.audit.record({ actorUserId: actorId, action: 'catalog.price.purge', entityType: 'program', entityId: programId, after: { deleted: ids } });
+      await this.revalidate.trigger('catalog');
+    }
+    return { deleted: ids.length, kept: inactive.length - ids.length };
+  }
+
   /* ───────────── public ───────────── */
+
+  /**
+   * Live special-day discounts for the site (ADR-055): the promotion strip under the header and the
+   * campaign sections on the home and programme pages. A rule is listed with the programmes it
+   * actually discounts right now (where several rules are live, the highest percentage wins per
+   * programme, so a weaker rule may end up with none and is left out).
+   */
+  async publicPromotions() {
+    const now = new Date();
+    const live = (await loadPricingRules(this.prisma, now)).filter((r) => r.startsAt <= now);
+    if (!live.length) return [];
+    const cards = await this.publicList({});
+    const prices = (c: (typeof cards)[number]) => [c.price, ...c.cohorts.map((x) => (x.purchasable ? x.price : null))].filter((x): x is NonNullable<typeof x> => Boolean(x));
+    return live
+      .sort((a, b) => b.percent - a.percent || a.endsAt.getTime() - b.endsAt.getTime())
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        percent: r.percent,
+        startsAt: r.startsAt,
+        endsAt: r.endsAt,
+        allPrograms: r.programIds.length === 0,
+        programs: cards.flatMap((c) => {
+          const hit = prices(c).filter((x) => x.ruleId === r.id).sort((a, b) => a.amountMinor - b.amountMinor)[0];
+          return hit ? [{ id: c.id, title: c.title, slug: c.slug, kind: c.kind, summary: c.summary, cover: c.cover, amountMinor: hit.amountMinor, regularMinor: hit.regularMinor }] : [];
+        }),
+      }))
+      .filter((r) => r.programs.length);
+  }
 
   async publicList(q: { kind?: string }) {
     const rows = await this.prisma.program.findMany({

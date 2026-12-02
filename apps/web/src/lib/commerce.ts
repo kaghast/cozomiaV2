@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { API_INTERNAL_URL } from './env';
 import { type PublicProgram } from './commerce-types';
+import { type Promotion } from './promotions';
 
 /** Catalog reads for Server Components (ISR, same `cms` tag the API revalidates on catalog changes). */
 const REVALIDATE = 60;
@@ -18,4 +19,6 @@ async function get<T>(path: string): Promise<T | null> {
 }
 
 export const getPrograms = cache(async () => (await get<PublicProgram[]>('/programs')) ?? []);
+/** Live special-day discounts (ADR-055); an empty list when the API is unreachable. */
+export const getPromotions = cache(async () => (await get<Promotion[]>('/promotions').catch(() => null)) ?? []);
 export const getProgram = cache((slug: string) => get<PublicProgram>(`/programs/${encodeURIComponent(slug)}`));
